@@ -7,9 +7,9 @@ const pscore=p=>p.caught.reduce((n,id)=>n+(card(id)?.points||0),0);
 const orbs=ts=>ts.map(t=>'<span class="orb official small" data-type="'+esc(t)+'" title="'+esc(labels[t]||t)+'"></span>').join('');
 function stop(){clearInterval(tick);root=null;match=null;selected=null;lastRound=0;}
 function clock(){if(!root?.isConnected||!match)return;const s=match,n=Date.now()+offset,fmt=t=>{const v=Math.max(0,Math.ceil((t-n)/1000));return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')};const el=root.querySelector('#onlineClock');if(el)el.textContent=s.phase==='coin'?'Münzwurf: '+fmt(s.coinDeadline):s.phase==='play'?'Spielzeit '+fmt(s.endAt)+' · Aktion '+fmt(s.actionAt):'Partie beendet';}
-function render(el,s,action){if(root!==el){stop();root=el;tick=setInterval(clock,250);}if(match?.id!==s.id)selected=null;const old=match;match=s;send=action;offset=s.serverNow-Date.now();const you=s.you,opp=1-you,own=s.players[you],enemy=s.players[opp],active=s.phase==='play'&&s.turn===you;const act=(name,body={})=>send(name,{revision:s.revision,...body});const result=s.winner==='draw'?'Unentschieden':s.winner===you?'Du hast gewonnen!':'Dein Gegner hat gewonnen.';
+function render(el,s,action,force=false){if(root!==el){stop();root=el;tick=setInterval(clock,250);}if(match?.id!==s.id)selected=null;const old=match;match=s;send=action;offset=s.serverNow-Date.now();const you=s.you,opp=1-you,own=s.players[you],enemy=s.players[opp],active=s.phase==='play'&&s.turn===you;const act=(name,body={})=>send(name,{revision:s.revision,...body});const result=s.winner==='draw'?'Unentschieden':s.winner===you?'Du hast gewonnen!':'Dein Gegner hat gewonnen.';
 if(selected!==null&&!own.hand.some(e=>e.id===selected))selected=null;
-if(old&&old.id===s.id&&old.revision===s.revision){clock();return;}
+if(!force&&old&&old.id===s.id&&old.revision===s.revision){clock();return;}
 let h='<h2>Pokémon Catch · Online</h2><p id="onlineClock" style="font-weight:bold;font-size:18px"></p>';
 h+='<div class="statSummary"><b>'+esc(s.names[opp])+'<small>'+pscore(enemy)+' / '+s.goal+' Punkte · '+enemy.handCount+' Handkarten</small></b><b>'+esc(s.names[you])+'<small>'+pscore(own)+' / '+s.goal+' Punkte</small></b></div>';
 if(s.phase==='coin'){h+='<h3>Wer beginnt?</h3>'+(you===0?'<button data-coin="heads">Kopf</button> <button data-coin="tails">Zahl</button>':'<p>Dein Gegner wählt Kopf oder Zahl.</p>');}
@@ -23,7 +23,7 @@ h+='<p><button id="onlineRefresh">Aktualisieren</button> '+(s.phase==='finished'
 root.innerHTML=h;clock();
 root.querySelectorAll('[data-coin]').forEach(b=>b.onclick=()=>act('coin',{choice:b.dataset.coin}));
 root.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>zoom(card(b.dataset.zoom)));
-root.querySelectorAll('[data-energy]').forEach(b=>{b.onclick=()=>{selected=Number(b.dataset.energy);const same=match;match=null;render(root,same,send)};b.ondragstart=e=>{e.dataTransfer.setData('text/plain',b.dataset.energy);e.dataTransfer.effectAllowed='move';};});
+root.querySelectorAll('[data-energy]').forEach(b=>{b.onclick=()=>{selected=Number(b.dataset.energy);render(root,match,send,true)};b.ondragstart=e=>{e.dataTransfer.setData('text/plain',b.dataset.energy);e.dataTransfer.effectAllowed='move';};});
 root.querySelectorAll('[data-slot]').forEach(b=>{b.ondragover=e=>{if(active)e.preventDefault()};b.ondrop=e=>{e.preventDefault();const id=Number(e.dataTransfer.getData('text/plain'));if(active&&own.hand.some(x=>x.id===id))act('play',{id,slot:Number(b.dataset.slot)})};});
 root.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{if(selected!==null)act('play',{id:selected,slot:Number(b.dataset.play)})});
 root.querySelector('#onlineRefresh').onclick=()=>send('current');
