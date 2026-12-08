@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { MINI_DECKS, MINI_DECK_CARDS } from '../site/src/mini-tcg-catalog.js';
 import { attackDamage, createMiniTcgMatch, damageAmount, energyUnits, maxHp, missingEnergy, retreatCost, retreatPayments } from '../site/src/mini-tcg-match.js';
 import { attacks, trainers } from '../site/src/mini-tcg-match-effects.js';
+import { miniCardActionAreas } from '../site/src/mini-tcg-card-areas.js';
+import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniConditions } from '../site/src/mini-tcg-conditions.js';
 
 function complete(flow) {
   for (const _ of flow) { /* These effects do not require a choice. */ }
@@ -12,6 +14,7 @@ const makeRules = (p, q, shuffled = []) => ({
   p, q, cards: MINI_DECK_CARDS,
   pokemon: id => MINI_DECK_CARDS[id].kind === 'pokemon',
   shuffle(cards) { shuffled.push([...cards]); cards.reverse(); },
+  shuffleHand(player) { player.deck.push(...player.hand.splice(0)); this.shuffle(player.deck); },
   draw(player, count) { player.hand.push(...player.deck.splice(0, count)); },
   deal(source, target, amount, options) { target.damage += amount; target.options = options; },
   benched: player => player.bench,
@@ -140,10 +143,10 @@ test('costs in Bug Out and Psychic leave some printed attacks out of reach withi
   assert.ok(missingEnergy(unit('TWM/38', 0, psychic), 'R') > 0);
 });
 
-function controlledTurn(configure, tiebreaker = false) {
+function controlledTurn(configure, tiebreaker = false, captureMotion = false) {
   let seed = 21843;
   const match = createMiniTcgMatch(['fire', 'solrock'], {
-    first: 1, tiebreaker, random() {
+    first: 1, tiebreaker, captureMotion, random() {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     },
@@ -309,4 +312,135 @@ test('a Basic Pokémon goes to the selected Bench space and fills that space onl
   pickAction(match, a => a.kind === 'attach' && a.card === 'HS/116' && a.target === target);
   assert.deepEqual(target.energy, ['HS/116']);
   assert.deepEqual(p.active.energy, []);
+});
+
+test('every supported Pokémon print defines complete, separate card action rectangles', () => {
+  for (const [id, card] of Object.entries(MINI_DECK_CARDS)) {
+    if (card.kind !== 'pokemon') continue;
+    const layout = miniCardActionAreas(id);
+    assert.ok(layout, 'Missing printed areas for ' + id);
+    assert.equal(layout.attacks.length, card.attacks.length, id);
+    assert.equal(Boolean(layout.ability), Boolean(card.ability), id);
+    const areas = [...(layout.ability ? [layout.ability] : []), ...layout.attacks, layout.retreat];
+    let bottom = 0;
+    for (const [x, y, right, nextBottom] of areas) {
+      assert.ok(x >= 0 && right <= 100 && x < right && y >= bottom && nextBottom > y && nextBottom <= 100, id);
+      bottom = nextBottom;
+    }
+  }
+});
+
+test('conditions use separate poison and burn markers, shared rotation, and the correct recovery windows', () => {
+  const p = unit('BRS/21', 0);
+  applyMiniCondition(p, 'poison', 4);
+  applyMiniCondition(p, 'burn', 4);
+  applyMiniCondition(p, 'confused', 4);
+  applyMiniCondition(p, 'paralyzed', 4);
+  assert.equal(p.confused, undefined);
+  assert.equal(canAttackOrRetreat(p), false);
+  checkMiniConditions(p, 4, 1, () => true);
+  assert.equal(p.damage, 30);
+  assert.equal(p.burn, undefined);
+  assert.equal(p.paralyzed, true);
+  checkMiniConditions(p, 5, 0, () => false);
+  assert.equal(p.damage, 40);
+  assert.equal(canAttackOrRetreat(p), true);
+  applyMiniCondition(p, 'asleep', 6);
+  checkMiniConditions(p, 6, 1, () => false);
+  assert.equal(canAttackOrRetreat(p), false);
+  clearMiniConditions(p);
+  assert.ok(!p.asleep && !p.poison);
+});
+
+test('Phandra exposes only the top two cards and puts the unchosen card under the deck', () => {
+  const match = controlledTurn(p => {
+    p.active = unit('TWM/129', 0);
+    p.deck = ['HS/118', 'BRS/21', 'HS/116', 'PAL/191'];
+  }, false, true);
+  pickAction(match, a => a.kind === 'ability' && a.card === 'TWM/129');
+  assert.equal(match.decision.prompt, 'recon');
+  assert.deepEqual(match.decision.view.cards, ['BRS/21', 'HS/116']);
+  pickAction(match, a => a.card === 'HS/116');
+  assert.equal(match.state.players[0].hand.at(-1), 'HS/116');
+  assert.equal(match.state.players[0].deck.at(-1), 'BRS/21');
+});
+
+test('Grandiras presents the complete looked-at batch and only makes Basic Energy selectable', () => {
+  const cards = ['BRS/21', 'HS/118', 'SVI/191', 'PAL/191', 'HS/120', 'TWM/128'];
+  const match = controlledTurn(p => {
+    p.active = unit('DLR/75', 0);
+    p.bench = [unit('ASC/153', 0), null, null];
+    p.deck = ['HS/116', ...cards, 'BRS/24'];
+  }, false, true);
+  const p = match.state.players[0];
+  pickAction(match, a => a.kind === 'ability' && a.card === 'DLR/75');
+  assert.deepEqual(match.decision.view.cards, cards);
+  assert.deepEqual(match.decision.options.filter(a => a.kind === 'card').map(a => a.card), ['HS/118', 'HS/120']);
+  pickAction(match, a => a.card === 'HS/120');
+  pickAction(match, a => a.target === p.bench[0]);
+  pickAction(match, a => a.kind === 'pass');
+  assert.deepEqual(p.bench[0].energy, ['HS/120']);
+  assert.ok(cards.filter(id => id !== 'HS/120').every(id => p.deck.includes(id)));
+});
+
+test('Rocko shows the complete search deck and exposes only Basic Pokémon after selecting a Basic', () => {
+  const match = controlledTurn(p => {
+    p.active = unit('MEG/75', 0);
+    p.hand = ['JTG/146'];
+    p.deck = ['HS/120', 'BRS/21', 'HS/116', 'BRS/24', 'BRS/25'];
+  }, false, true);
+  pickAction(match, a => a.kind === 'play' && a.card === 'JTG/146');
+  assert.deepEqual(match.decision.view.cards, ['BRS/21', 'HS/116', 'BRS/24', 'BRS/25']);
+  assert.deepEqual(match.decision.options.filter(a => a.kind === 'card').map(a => a.card), ['BRS/21', 'BRS/24', 'BRS/25']);
+  pickAction(match, a => a.card === 'BRS/21');
+  assert.deepEqual(match.decision.view.cards, ['HS/116', 'BRS/24', 'BRS/25']);
+  assert.deepEqual(match.decision.options.filter(a => a.kind === 'card').map(a => a.card), ['BRS/24']);
+});
+
+test('the drawn prize identifies the actual position and hand refresh plays in sequence', () => {
+  const m = controlledTurn((p, q) => {
+    p.active = unit('BRS/126', 0, ['HS/116', 'HS/116', 'HS/116']);
+    q.active = unit('MEG/72', 1);
+    q.bench = [unit('MEG/74', 1), null, null];
+  }, false, true);
+  m.takeMotion();
+  pickAction(m, a => a.kind === 'attack');
+  pickAction(m, a => a.kind === 'prize' && a.index === 1);
+  assert.deepEqual(m.takeMotion()[0], {kind:'prize', player:0, index:1});
+
+  const fresh = controlledTurn(p => {
+    p.hand = ['MEG/119', 'HS/120'];
+    p.deck = Array(10).fill('MEG/75');
+  }, false, true);
+  fresh.takeMotion();
+  pickAction(fresh, a => a.kind === 'play' && a.card === 'MEG/119');
+  assert.deepEqual(fresh.takeMotion(), [
+    { kind: 'shuffleHand', player: 0, count: 2 },
+    { kind: 'draw', player: 0, count: 6 },
+  ]);
+});
+
+test('an opponent mulligan reveals only the rejected hand before mixing and drawing', () => {
+  let match;
+  for (let initial = 1; initial < 100; initial++) {
+    let seed = initial;
+    const trial = createMiniTcgMatch(['fire', 'solrock'], {
+      first: 1, captureMotion: true, random() {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      },
+    });
+    if (trial.decision.prompt === 'mulliganReveal') { match = trial; break; }
+  }
+  assert.ok(match);
+  assert.equal(match.decision.player, 0);
+  assert.equal(match.decision.shownBy, 1);
+  assert.equal(match.decision.revealed.length, 4);
+  assert.ok(match.decision.revealed.every(id => MINI_DECK_CARDS[id].stage !== 0));
+  match.takeMotion();
+  match.dispatch(0);
+  assert.deepEqual(match.takeMotion().slice(0, 2), [
+    { kind: 'shuffleHand', player: 1, count: 4 },
+    { kind: 'draw', player: 1, count: 4 },
+  ]);
 });

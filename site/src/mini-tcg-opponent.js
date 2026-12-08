@@ -320,6 +320,11 @@ function choiceValue(state, p, q, prompt, option, strategy) {
   if (prompt === 'searchHand' || prompt === 'recover' || prompt === 'recon' || prompt === 'recoverEnergy') {
     return option.kind === 'pass' ? 0 : chooseCard(state, p, q, id, strategy);
   }
+  if (prompt === 'beatScalesCards') {
+    if (option.kind === 'pass') return 0;
+    return Math.max(0, ...field(p).filter(u => cardOf(u).type === 'Dragon')
+      .map(u => attachmentValue(state, p, q, u, id, strategy))) + 1;
+  }
   if (prompt === 'accelerate' || prompt.startsWith('beatScales:')) {
     if (!u) return 0;
     const source = prompt.split(':')[1] ?? p.discard.find(basicEnergy) ?? p.hand.find(energy);

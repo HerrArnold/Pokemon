@@ -211,13 +211,6 @@
 }
 .miniEmpty { display: grid; place-items: center; border-style: dashed; color: #d0e2dc; font-size: .76rem; }
 .miniActive .miniCardFace, .miniActive .miniEmpty, .miniActive .miniCovered { border-color: #cbdf9c; }
-.miniRetreat {
-  position: absolute; right: 2px; bottom: 7%;
-  display: grid; place-items: center; min-width: 30px; min-height: 30px; padding: 2px 3px;
-  border: 1px solid #dfcb88; border-radius: 5px; background: #132e36; color: #fff1b3;
-  font-weight: 800; font-size: .75rem; line-height: 1;
-}
-.miniRetreat:disabled { opacity: .8; border-color: #9bb0b0; color: #bacdca; }
 .miniPile {
   display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; gap: 4px; color: inherit;
   width: min(100%, calc(var(--mini-card) * .99)); padding: 0; border: 0; background: transparent;
@@ -343,7 +336,6 @@
 /* Keep card text clear while marking the status at its edge. */
 .miniNote:empty { display: none; }
 .miniSlotCard .miniCardFace { position: relative; z-index: 1; }
-.miniSlotCard .miniRetreat { z-index: 3; }
 .miniDamageMarker, .miniToolArt {
   position: absolute; top: 50%; z-index: 2;
   transform: translateY(-50%);
@@ -396,4 +388,129 @@
 .miniComputerFly {
   position: fixed; z-index: 1000; pointer-events: none;
   object-fit: contain; border-radius: 7px; filter: drop-shadow(0 8px 15px #0008);
+}
+
+/* Direct card controls are anchored to the measured print. */
+.miniPreviewImage, .miniEffectSource { position: relative; }
+.miniEffectSource { width: fit-content; max-width: 100%; align-self: center; justify-self: center; }
+.miniEffectSource .miniEffectCard { display: block; width: auto; max-width: 100%; height: auto; }
+.miniCardHit {
+  position: absolute; z-index: 4; padding: 0; margin: 0;
+  border: 1.5px solid #d8f6b0df; border-radius: clamp(3px, .55vw, 9px);
+  background: #edffb51c; cursor: pointer;
+}
+.miniCardHit.miniHit-ability { border-color: #98f7cfeb; background: #69f0b21f; }
+.miniCardHit.miniHit-retreat { border-color: #ffe29cd9; background: #ffe39329; }
+button.miniCardHit:hover, button.miniCardHit:focus-visible {
+  background: #ffffba43; outline: 2px solid #fff5be; outline-offset: 1px;
+}
+.miniAbilityRead { pointer-events: none; }
+.miniCardInspectModal .miniModalActions:empty { display: none; }
+
+.miniTrainerField {
+  grid-area: 5 / 1 / 7 / -1; position: relative; align-self: stretch;
+  z-index: -1; pointer-events: none; border-radius: 10px;
+}
+.miniTrainerField.miniDropTarget {
+  outline: 1px dashed #e9d994a8; outline-offset: -2px; background: #dec35a12;
+}
+.miniTrainerField.miniDropReady { background: #dec35a29; box-shadow: inset 0 0 20px #dec35a27; }
+.miniResolving .miniField, .miniResolving .miniMessageActions { pointer-events: none; }
+.miniDealing .miniFoeHandCards, .miniDealing .miniOwnHandCards { visibility: hidden; }
+
+.miniOpponentHand { flex-direction: column; align-items: center; gap: 2px; min-height: 23px; }
+.miniFoeHandCards { min-height: 12px; }
+.miniHand { display: grid; justify-items: center; gap: 1px; overflow: visible; padding-block: 1px 3px; }
+.miniHandCount {
+  display: grid; place-items: center; min-width: 20px; min-height: 15px; padding: 0 4px;
+  background: #132d34; color: #fff4cb; border-radius: 5px;
+  font-size: .7rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+.miniHand > .miniOwnHandCards { display: block; min-width: 0; width: 100%; overflow-x: auto; padding: 4px 4px 3px; }
+.miniOwnHandCards > div { display: flex; justify-content: center; gap: 5px; width: max-content; min-width: 100%; }
+
+.miniConditionWash { position: absolute; inset: 0; z-index: 2; border-radius: 6px; overflow: hidden; pointer-events: none; }
+.miniStatus-poison { --condition: #99ed6d; --effect-color: #75b45e; }
+.miniStatus-burn { --condition: #ff976a; --effect-color: #f87139; }
+.miniStatus-asleep { --condition: #87d5ff; --effect-color: #79b8f4; }
+.miniStatus-paralyzed { --condition: #ffe475; --effect-color: #ffc351; }
+.miniStatus-confused { --condition: #c9a9ff; --effect-color: #bd8cff; }
+.miniConditionOverlay {
+  position: absolute; inset: 0; opacity: .72;
+  background: radial-gradient(ellipse at 55% 52%, transparent 38%, color-mix(in srgb, var(--effect-color) 37%, transparent));
+  animation: miniConditionPulse 2.7s ease-in-out infinite alternate;
+}
+.miniConditionOverlay i {
+  position: absolute; top: 29%; right: 14%; color: var(--condition); text-shadow: 0 1px 5px #13222a;
+  font-size: clamp(13px, 2.2vw, 26px); font-style: normal; font-weight: 900; line-height: 1;
+  animation: miniStatusFloat 2.3s ease-in-out infinite alternate;
+}
+.miniConditionOverlay i:nth-child(2) { top: 58%; right: 66%; font-size: .9em; animation-delay: .35s; }
+.miniConditionOverlay.miniStatus-burn {
+  background: radial-gradient(ellipse at 30% 105%, #ef623dc9, transparent 52%),
+    radial-gradient(ellipse at 80% 105%, #ffc37095, transparent 51%);
+}
+.miniConditionOverlay.miniStatus-burn i { font-size: 0; top: 62%; }
+.miniConditionOverlay.miniStatus-burn i::after { content: '🔥'; font-size: clamp(12px, 1.8vw, 22px); }
+.miniConditionOverlay.miniStatus-burn i:nth-child(2) { top: 69%; right: 68%; }
+.miniConditionTokens {
+  position: absolute; top: 12%; left: 4%; z-index: 3; display: flex; gap: 2px; pointer-events: none;
+}
+.miniConditionToken {
+  display: grid; place-items: center; min-width: 18px; height: 18px; padding: 1px 3px;
+  border: 1px solid var(--condition); border-radius: 50%; color: var(--condition);
+  background: #15262f; font-size: .68rem; font-weight: 900; line-height: 1;
+}
+.miniPreviewImage .miniConditionToken { min-width: 24px; height: 24px; font-size: .88rem; }
+@keyframes miniConditionPulse { from { opacity: .46; } to { opacity: .78; } }
+@keyframes miniStatusFloat { from { transform: translateY(4px) rotate(-10deg); } to { transform: translateY(-4px) rotate(8deg); } }
+.miniEvolutionFlash { animation: miniEvolutionLight .45s ease-out both; }
+@keyframes miniEvolutionLight {
+  0%, 100% { filter: none; }
+  30% { filter: brightness(1.55) drop-shadow(0 0 9px #eaefb6c0); }
+}
+
+.miniTableFly {
+  position: fixed; display: block; aspect-ratio: 23/32; z-index: 1100;
+  pointer-events: none; perspective: 640px; filter: drop-shadow(0 5px 8px #0c182799);
+}
+.miniTableFlyCard, .miniFaceRevealInner {
+  display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
+}
+.miniTableFlyCard img, .miniRevealBack, .miniRevealFront {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  border-radius: 6px; overflow: hidden; object-fit: contain; backface-visibility: hidden;
+}
+.miniFlightBack, .miniRevealBack { transform: rotateY(180deg); }
+.miniFaceReveal { display: block; width: 100%; aspect-ratio: 23/32; perspective: 760px; }
+.miniFaceRevealInner { animation: miniTurnFaceUp .38s cubic-bezier(.22,.72,.32,1) both; }
+@keyframes miniTurnFaceUp { from { transform: rotateY(180deg); } to { transform: rotateY(0); } }
+
+.miniCardSelection { width: min(940px, 95vw); }
+.miniCardSelection h2 { margin: 2px 0 7px; font-size: clamp(1.125rem, 2.4vw, 1.45rem); }
+.miniCardSelection p { margin: 0 0 7px; color: #deede5; }
+.miniCardSelection .miniSelectionSource { color: var(--gold); font-size: .8rem; }
+.miniCardPool {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(82px, 100%), 1fr));
+  gap: 8px; margin: 10px 0 3px; max-height: min(61dvh, 570px); overflow: auto; padding: 5px;
+}
+.miniPeekPool { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; }
+.miniPeekPool > * { width: min(135px, 39vw); flex: 0 1 135px; }
+.miniCardPool > * {
+  display: grid; grid-template-rows: min-content 1fr; align-items: start; border: 1px solid #8cacaa64;
+  border-radius: 7px; padding: 3px; min-width: 0; gap: 4px;
+}
+.miniCardPool img, .miniMulliganCards img { display: block; width: 100%; aspect-ratio: 23/32; object-fit: contain; }
+.miniCardPool small { display: block; line-height: 1.1; text-align: center; overflow-wrap: anywhere; color: #eaf5ee; }
+.miniCardPool .miniPoolEligible { border-color: #f6d77e; outline: 1px solid #f6d77e; background: #4d4b35; }
+.miniCardPool .miniPoolEligible:hover, .miniCardPool .miniPoolEligible:focus-visible { background: #666043; }
+.miniPoolUnavailable { background: #172d35; }
+.miniPoolUnavailable img { opacity: .79; }
+.miniSelectionActions { display: flex; justify-content: center; margin-top: 7px; }
+.miniMulliganCards { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; padding: 5px 0; }
+.miniMulliganCards button { width: min(19vw, 112px); min-width: 58px; padding: 2px; }
+.miniMulliganPreview { display: grid; justify-items: center; margin-top: 5px; }
+.miniMulliganPreview .miniInspectCard { max-height: 34dvh; }
+@media (prefers-reduced-motion: reduce) {
+  .miniConditionOverlay, .miniConditionOverlay i, .miniEvolutionFlash, .miniFaceRevealInner { animation: none; }
 }

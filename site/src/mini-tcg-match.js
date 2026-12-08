@@ -1,5 +1,6 @@
 import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
 import { MINI_TCG_SETUP } from './mini-tcg-setup.js';
+import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniConditions } from './mini-tcg-conditions.js';
 import { abilities, attacks, evolutionTriggers, stadiums, trainers } from './mini-tcg-match-effects.js';
 
 const { openingHandSize: handSize, prizeCount: prizeSize, benchSlots: benchSize } = MINI_TCG_SETUP;
@@ -64,8 +65,17 @@ function shuffle(state, items) {
   }
 }
 
-function draw(player, number) {
-  player.hand.push(...player.deck.splice(0, Math.max(0, number)));
+function draw(state, player, number, record = true) {
+  const drawn = player.deck.splice(0, Math.max(0, number));
+  player.hand.push(...drawn);
+  if (record && drawn.length) state.motion?.push({ kind: 'draw', player: player.index, count: drawn.length });
+}
+
+function shuffleHandIntoDeck(state, player, silent = false) {
+  const returned = player.hand.splice(0);
+  player.deck.push(...returned);
+  if (!silent) state.motion?.push({ kind: 'shuffleHand', player: player.index, count: returned.length });
+  shuffle(state, player.deck);
 }
 
 function newUnit(state, owner, id) {
@@ -84,8 +94,7 @@ function bench(state, player, id, index = player.bench.indexOf(null)) {
 }
 
 function resetActiveEffects(unit) {
-  delete unit.poison;
-  delete unit.confused;
+  clearMiniConditions(unit);
   delete unit.blockedTurn;
   delete unit.screechTurn;
 }
@@ -110,11 +119,11 @@ const unitChoice = (unit, kind = 'target') => ({ kind, target: unit });
 const cardChoice = (card, index, zone) => ({ kind: 'card', card, index, zone });
 const pass = { kind: 'pass' };
 
-function* choose(player, prompt, options, { optional = false, source = null } = {}) {
-  if (!options.length) return null;
+function* choose(player, prompt, options, { optional = false, source = null, showEmpty = false, view = null, force = false } = {}) {
+  if (!options.length && !showEmpty) return null;
   const choices = optional ? [...options, pass] : options;
-  if (choices.length === 1 && !['action', 'starter', 'prize', 'promote'].includes(prompt)) return choices[0];
-  const index = yield { player: player.index, prompt, options: choices, optional, source };
+  if (choices.length === 1 && !showEmpty && !force && !['action', 'starter', 'prize', 'promote'].includes(prompt)) return choices[0];
+  const index = yield { player: player.index, prompt, options: choices, optional, source, view };
   if (!Number.isInteger(index) || !choices[index]) throw new RangeError('Invalid decision');
   return choices[index] === pass ? null : choices[index];
 }
@@ -139,6 +148,7 @@ function* evolve(r, target, id, fromHand) {
   target.stack.push(id);
   target.evolvedTurn = r.state.turn;
   resetActiveEffects(target);
+  r.state.motion?.push({ kind: 'evolve', unit: target.id });
   const trigger = fromHand && evolutionTriggers[id];
   if (trigger) {
     const previousSource = r.source;
@@ -183,11 +193,12 @@ function rulesFor(state) {
   const r = {
     state, p, q, cards, field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, source: null,
     space: player => benchSize - benched(player).length, shuffle: items => shuffle(state, items),
+    shuffleHand: player => shuffleHandIntoDeck(state, player),
     coin: () => {
       const heads = state.random() < 0.5;
       state.event = { kind: 'coin', heads };
       return heads;
-    }, draw, remove,
+    }, draw: (player, n) => draw(state, player, n), remove,
     reveal: id => { state.event = { kind: 'reveal', id }; },
     switch: (player, target) => switchActive(state, player, target),
     bench: (player, id) => bench(state, player, id),
@@ -198,6 +209,9 @@ function rulesFor(state) {
       target.damage += report.total;
       state.attackResult = { ...report, target: cardOf(target).name };
     },
+    inflict(target, condition) {
+      if (active(state, target)) applyMiniCondition(target, condition, state.turn);
+    },
     placeCounters(target, points) {
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
@@ -206,8 +220,22 @@ function rulesFor(state) {
     oldEnough: target => oldEnough(state, p, target),
     candy: (target, id) => basic(target.stack.at(-1)) && stage2Basics.get(cards[id].species) === cardOf(target).species && oldEnough(state, p, target),
     pickUnits: (player, prompt, units, optional = false) => choose(player, prompt, units.map(unit => unitChoice(unit)), { optional, source: r.source }),
-    pickCards: (player, prompt, zone, filter, optional = false) => choose(player, prompt,
-      player[zone].flatMap((id, index) => filter(id, index) ? [cardChoice(id, index, zone)] : []), { optional, source: r.source }),
+    pickCards(player, prompt, zone, filter, optional = false) {
+      const pool = player[zone];
+      const options = pool.flatMap((id, index) => filter(id, index) ? [cardChoice(id, index, zone)] : []);
+      const view = state.motion && player.index === 0 ? { kind: 'grid', zone, cards: pool.slice() } : null;
+      return choose(player, prompt, options, {
+        optional, source: r.source, view,
+        showEmpty: Boolean(view && optional && pool.length && zone === 'deck'),
+      });
+    },
+    pickLookedAtCards(player, prompt, pool, filter, { optional = false, showEmpty = false } = {}) {
+      const options = pool.flatMap((id, index) => filter(id, index) ? [cardChoice(id, index, 'peek')] : []);
+      const view = state.motion && player.index === 0 ? { kind: 'peek', zone: 'deck', cards: pool.slice() } : null;
+      return choose(player, prompt, options, {
+        optional, source: r.source, view, force: Boolean(view), showEmpty: Boolean(view && showEmpty),
+      });
+    },
     choose: (player, prompt, options, settings) => choose(player, prompt, options, { ...settings, source: r.source }),
   };
   return r;
@@ -224,6 +252,7 @@ function* settleKnockouts(state) {
     for (let i = 0; i < losses[1 - player.index].length && player.prizes.length; i++) {
       const choice = yield* choose(player, 'prize', player.prizes.map((_, index) => ({ kind: 'prize', index })));
       player.hand.push(remove(player.prizes, choice.index));
+      state.motion?.push({ kind: 'prize', player: player.index, index: choice.index });
     }
   }
   const goals = state.players.map(p => Number(!p.prizes.length) + Number(!field(state.players[1 - p.index]).length));
@@ -274,12 +303,12 @@ function legalActions(r) {
   }
   const stadium = stadiums[state.stadium?.id];
   if (stadium && !state.usedStadium.has(state.stadium.id) && stadium.legal(r)) actions.push({ kind: 'useStadium', card: state.stadium.id });
-  if (!state.retreated && benched(p).length) {
+  if (!state.retreated && canAttackOrRetreat(p.active) && benched(p).length) {
     for (const payment of retreatPayments(p.active)) {
       for (const target of benched(p)) actions.push({ kind: 'retreat', target, payment });
     }
   }
-  if (state.turn !== 1 && p.active.blockedTurn !== state.turn) {
+  if (state.turn !== 1 && canAttackOrRetreat(p.active) && p.active.blockedTurn !== state.turn) {
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
       if (!missingEnergy(p.active, attack.cost)) actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
@@ -357,12 +386,19 @@ function* opening(state) {
   const starting = state.players[state.current];
   const second = state.players[1 - state.current];
   for (const player of [starting, second]) {
-    do {
-      player.deck.push(...player.hand.splice(0));
-      shuffle(state, player.deck);
-      draw(player, handSize);
-      if (!player.hand.some(basic)) player.mulligans++;
-    } while (!player.hand.some(basic));
+    shuffle(state, player.deck);
+    draw(state, player, handSize);
+    while (!player.hand.some(basic)) {
+      player.mulligans++;
+      if (state.motion) {
+        yield {
+          player: 0, prompt: 'mulliganReveal', shownBy: player.index, revealed: player.hand.slice(),
+          options: [{ kind: 'confirm' }],
+        };
+      }
+      shuffleHandIntoDeck(state, player);
+      draw(state, player, handSize);
+    }
     const target = yield* choose(player, 'starter', player.hand.flatMap((id, i) => basic(id) ? [cardChoice(id, i, 'hand')] : []));
     player.active = newUnit(state, player.index, remove(player.hand, target.index));
     while (benched(player).length < benchSize) {
@@ -380,7 +416,7 @@ function* opening(state) {
     if (n > 0) {
       const choices = Array.from({ length: Math.min(n, player.deck.length) + 1 }, (_, number) => ({ kind: 'draw', number }));
       const action = yield* choose(player, 'mulliganDraw', choices);
-      draw(player, action.number);
+      draw(state, player, action.number);
     }
   }
 }
@@ -396,7 +432,7 @@ function* playMatch(state) {
       state.result = { winner: 1 - p.index, reason: 'deck' };
       break;
     }
-    draw(p, 1);
+    draw(state, p, 1);
     const r = rulesFor(state);
     let action;
     do {
@@ -412,7 +448,7 @@ function* playMatch(state) {
       unit.energy = unit.energy.filter(id => id !== 'WHT/86');
     }
     for (const player of state.players) {
-      if (player.active?.poison) player.active.damage += 10;
+      if (player.active) checkMiniConditions(player.active, state.turn, state.current, r.coin);
     }
     yield* settleKnockouts(state);
     state.current = 1 - state.current;
@@ -420,11 +456,12 @@ function* playMatch(state) {
   return state.result;
 }
 
-export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false } = {}) {
+export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false } = {}) {
   const decks = deckIds.map(id => MINI_DECKS.find(deck => deck.id === id));
   if (decks.length !== 2 || decks.some(d => !d) || ![0, 1].includes(first)) throw new Error('Choose two Mini-TCG decks and a starting player');
   const state = {
     turn: 0, nextId: 1, current: first, random, tiebreaker, result: null, stadium: null, powerBoost: 0,
+    motion: captureMotion ? [] : null,
     players: decks.map((deck, index) => ({
       index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], prizes: [],
       deck: Object.entries(deck.cards).flatMap(([id, n]) => Array(n).fill(id)),
@@ -435,6 +472,7 @@ export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, t
   let step = flow.next();
   return {
     state,
+    takeMotion() { return state.motion?.splice(0) ?? []; },
     get decision() { return step.done ? null : step.value; },
     dispatch(index) {
       if (step.done) throw new Error('Match is finished');

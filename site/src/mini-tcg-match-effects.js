@@ -77,13 +77,11 @@ export const trainers = {
     r.draw(r.p, 7);
   }),
   "Lillie's Determination": effect(canRefresh, function* (r) {
-    r.p.deck.push(...r.p.hand.splice(0));
-    r.shuffle(r.p.deck);
+    r.shuffleHand(r.p);
     r.draw(r.p, r.p.prizes.length === 6 ? 8 : 6);
   }),
   Copycat: effect(canRefresh, function* (r) {
-    r.p.deck.push(...r.p.hand.splice(0));
-    r.shuffle(r.p.deck);
+    r.shuffleHand(r.p);
     r.draw(r.p, r.q.hand.length);
   }),
   Kofu: effect(r => r.p.hand.length >= 3, function* (r) {
@@ -168,15 +166,21 @@ export const abilities = {
   }),
   'DLR/75': effect(deckHasCards, function* (r) {
     const top = r.p.deck.splice(0, 6);
-    for (const id of [...top].filter(r.basicEnergy)) {
-      const pick = yield* r.pickUnits(r.p, 'beatScales:' + id, r.field(r.p).filter(u => r.cardOf(u).type === 'Dragon'), true);
-      if (pick) r.attach(pick.target, top.splice(top.indexOf(id), 1)[0]);
+    let firstChoice = true;
+    while (top.length) {
+      const choice = yield* r.pickLookedAtCards(r.p, 'beatScalesCards', top, r.basicEnergy, {
+        optional: true, showEmpty: firstChoice,
+      });
+      if (!choice) break;
+      firstChoice = false;
+      const pick = yield* r.pickUnits(r.p, 'beatScales:' + choice.card, r.field(r.p).filter(u => r.cardOf(u).type === 'Dragon'));
+      r.attach(pick.target, top.splice(choice.index, 1)[0]);
     }
     r.p.deck.push(...top);
     r.shuffle(r.p.deck);
   }),
   'TWM/129': effect(deckHasCards, function* (r) {
-    const pick = yield* r.pickCards(r.p, 'recon', 'deck', (_, index) => index < 2);
+    const pick = yield* r.pickLookedAtCards(r.p, 'recon', r.p.deck.slice(0, 2), any);
     r.p.hand.push(r.remove(r.p.deck, pick.index));
     if (r.p.deck.length) r.p.deck.push(r.p.deck.shift());
   }),
@@ -295,7 +299,7 @@ export const attacks = {
     r.deal(attacker, target, n);
     r.p.hand.push(...r.removeUnit(r.p, attacker));
   }, bugOut],
-  'DLR/58': [function* (r, attacker, target) { target.poison = true; }, bugOut],
+  'DLR/58': [function* (r, attacker, target) { r.inflict(target, 'poison'); }, bugOut],
   'PBL/9': [function* (r) { r.q.discard.push(...r.q.deck.splice(0, 1)); }, bugOut],
   '30C/110': [function* (r, attacker, target) { target.screechTurn = r.state.turn + 2; }],
   'ASC/153': [function* (r, attacker, target, n) {
@@ -321,7 +325,7 @@ export const attacks = {
     }
   }, function* (r, attacker, target, n) {
     r.deal(attacker, target, n);
-    target.confused = true;
+    r.inflict(target, 'confused');
   }],
   'TWM/38': [function* (r, attacker, target) {
     r.deal(attacker, target, 30 * r.q.hand.length);
