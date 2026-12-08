@@ -1,7 +1,7 @@
 /* Online MES: authoritative server state, shared visual language with local MES. */
 window.TCGMESOnline=(()=>{
 let root=null,s=null,send=null,clock=null,offset=0,busy=false,drag=null,coinId=null,coinTimer=null,coinOpen=false,shownEnd=null,lastRevision=-1,epoch=0;
-const esc=escapeStat,top=m=>m?.cards.at(-1),name=t=>t==='grass'?'Bisasam':'Pikachu',now=()=>Date.now()+offset,fmt=ms=>{const n=Math.max(0,Math.ceil(ms/1000));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
+const esc=escapeStat,top=m=>m?.cards.at(-1),name=t=>MESEngine.deckNames[t],now=()=>Date.now()+offset,fmt=ms=>{const n=Math.max(0,Math.ceil(ms/1000));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 const image=(c,cls='')=>'<img class="mesCard '+cls+'" draggable="false" src="'+esc(path(c.image))+'" alt="'+esc(c.name||'')+'">';
 const back=()=>image({image:'cards/back.webp',name:'Verdeckte Karte'});
 const own=()=>s&&!s.paused&&!s.spectator&&s.phase==='play'&&s.turn===s.you&&now()>=s.startAt&&now()<Math.min(s.actionAt,s.endAt)&&!busy&&!coinOpen;

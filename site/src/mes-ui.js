@@ -1,6 +1,47 @@
 (()=>{const root=document.createElement('main');root.id='mesArena';root.hidden=true;document.body.append(root);const launch=document.createElement('button');launch.className='primary';launch.textContent='Mein erstes Spiel →';launch.id='mesLaunch';$('start').before(launch);document.querySelector('#home .muted').textContent='Pokémon TCG – weitere Spielmodi folgen';let match=null,epoch=0,locked=false,profile='',difficulty='normal',deck='grass',dragging=null,message='',recorded=false,other='lightning',training=null;
-const cardHTML=(c,cls='')=>`<img class="mesCard ${cls}" draggable="false" src="${path(c.image)}" alt="${c.name||''}">`;const back=(owner=1)=>cardHTML({image:owner===0?ownSleeve():cpuSleeve(other),name:'Verdeckte Karte'});const icon=t=>`<span class="orb official" data-type="${t}"></span>`;const close=()=>{$('modal').classList.remove('coinLocked');$('modal').close()};const names={grass:'Bisasam',lightning:'Pikachu'};
-launch.onclick=()=>{const d=info(`<h2>Mein erstes Spiel</h2><div class="mesSelect"><label>Dein Deck<select id="mesDeck"><option value="grass">Bisasam</option><option value="lightning">Pikachu</option></select></label><label>Gegner<select id="mesOpponent"><option value="lightning">Pikachu</option><option value="grass">Bisasam</option></select></label></div><div class="mesSelect">${cardHTML(MESEngine.cards.Bisasam)}${cardHTML(MESEngine.cards.Pikachu)}</div><label>Schwierigkeit<select id="mesDifficulty"><option value="easy">Einfach</option><option value="normal" selected>Normal</option><option value="pro">Profi</option></select></label><button class="primary" id="mesStart">Spielen</button>`);d.querySelector('#mesDeck').onchange=e=>d.querySelector('#mesOpponent').value=e.target.value==='grass'?'lightning':'grass';d.querySelector('#mesStart').onclick=()=>{deck=d.querySelector('#mesDeck').value;other=d.querySelector('#mesOpponent').value;profile=$('account').value;difficulty=d.querySelector('#mesDifficulty').value;close();startMatch()}};
+const cardHTML=(c,cls='')=>`<img class="mesCard ${cls}" draggable="false" src="${path(c.image)}" alt="${c.name||''}">`;const back=(owner=1)=>cardHTML({image:owner===0?ownSleeve():cpuSleeve(other),name:'Verdeckte Karte'});const icon=t=>`<span class="orb official" data-type="${t}"></span>`;const close=()=>{$('modal').classList.remove('coinLocked');$('modal').close()};const names=MESEngine.deckNames;
+launch.onclick = () => {
+  const options = Object.entries(names)
+    .map(([type, name]) => `<option value="${type}">${name}</option>`)
+    .join('');
+  const d = info(`<h2>Mein erstes Spiel</h2>
+    <div class="mesSelect">
+      <label>Dein Deck<select id="mesDeck">${options}</select></label>
+      <label>Gegner<select id="mesOpponent">${options}</select></label>
+    </div>
+    <div class="mesSelect" id="mesDeckPreview"></div>
+    <label>Schwierigkeit<select id="mesDifficulty">
+      <option value="easy">Einfach</option>
+      <option value="normal" selected>Normal</option>
+      <option value="pro">Profi</option>
+    </select></label>
+    <button class="primary" id="mesStart">Spielen</button>`);
+  const own = d.querySelector('#mesDeck');
+  const opponent = d.querySelector('#mesOpponent');
+  const preview = d.querySelector('#mesDeckPreview');
+  opponent.value = 'lightning';
+  function showPreview() {
+    preview.innerHTML = [own.value, opponent.value]
+      .map(type => cardHTML(MESEngine.cards[names[type]]))
+      .join('');
+  }
+  own.onchange = () => {
+    if (own.value === opponent.value) {
+      opponent.value = own.value === 'grass' ? 'lightning' : 'grass';
+    }
+    showPreview();
+  };
+  opponent.onchange = showPreview;
+  showPreview();
+  d.querySelector('#mesStart').onclick = () => {
+    deck = own.value;
+    other = opponent.value;
+    profile = $('account').value;
+    difficulty = d.querySelector('#mesDifficulty').value;
+    close();
+    startMatch();
+  };
+};
 function startMatch(){training=null;$('home').hidden=true;root.hidden=false;match=null;recorded=false;message='';epoch++;render();flip(true,heads=>{match=MESEngine.create([deck,other],heads?0:1);render();computer()})}
 function flip(choose,cb){locked=true;const token=epoch;$('modal').classList.add('coinLocked');const d=info(`<div class="coinIntro"><h2>${choose?'Kopf oder Zahl?':'Münzwurf'}</h2><div class="coinStage"><div class="coin"><div class="coinFace heads"></div><div class="coinFace tails"></div></div></div><div class="coinChoices">${choose?'<button data-choice="heads">Kopf</button><button data-choice="tails">Zahl</button>':''}</div><p class="coinResult"></p></div>`);const coin=d.querySelector('.coin');setCoin(coin,choose||match?.state.turn===1?cpuCoin(other):ownCoin());function go(choice){const result=Math.random()<.5?'heads':'tails';d.querySelectorAll('[data-choice]').forEach(b=>{b.disabled=true;b.classList.toggle('chosen',b.dataset.choice===choice)});coin.style.setProperty('--end',(result==='heads'?1440:1620)+'deg');coin.classList.add('flipping');setTimeout(()=>{if(token!==epoch)return;coin.classList.remove('flipping');coin.dataset.result=result;coin.style.transform='none';d.querySelector('.coinResult').textContent=(result==='heads'?'Kopf!':'Zahl!')+(choose?(choice===result?' Du beginnst.':' Der Computer beginnt.'):'');setTimeout(()=>{if(token!==epoch)return;close();locked=false;cb(choose?choice===result:result==='heads')},choose?3000:1100)},2600)}if(choose)d.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>go(b.dataset.choice));else go(null)}
 function render(){const s=match?.state;root.innerHTML=`<header><div class="brand">MEIN ERSTES SPIEL</div><b>${!s?'Münzwurf':s.winner!==null?'Spiel beendet':s.turn===0?'Du bist dran!':'Computer ist dran'}</b><div class="tools"><button id="mesRules">?</button><button id="mesExit">Verlassen</button></div></header><div class="mesTable"><aside id="mesLeft"></aside><section class="mesField"><div id="mesEnemyHand" class="mesEnemyHand"></div><div id="mesEnemyBench" class="mesBench"></div><div id="mesActives" class="mesActives"></div><div id="mesOwnBench" class="mesBench"></div><div id="mesHand" class="mesHand"></div></section><aside id="mesRight"></aside></div>`;root.querySelector('#mesExit').onclick=()=>{if(locked)return;if(s&&s.winner===null&&!confirm('Partie verlassen?'))return;if(s&&s.winner===null&&training===null)stat('aborted');training=null;epoch++;match=null;root.hidden=true;$('home').hidden=false};root.querySelector('#mesRules').onclick=()=>{if(!locked)showMESRules()};if(!s)return;const [p,q]=s.players;
