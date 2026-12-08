@@ -178,3 +178,13 @@ button.miniPrize:not(:disabled){outline:2px solid var(--gold)}
   .miniPositions{gap:3px}
   .miniSlot{padding:1px}
 }
+
+.miniDeckSelect{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.miniDeckSelect select{width:100%}
+.miniDeckPreview img{display:block;margin:auto;width:min(28vw,116px);aspect-ratio:23/32;object-fit:contain}
+.miniMiddle{display:flex;align-items:center;justify-content:center;gap:8px;min-height:3px}
+.miniMiddle::before,.miniMiddle::after{content:"";height:1px;background:#8bb2ad77;flex:1}
+.miniChoices{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:start}
+.miniChoices button{max-width:110px;display:grid;gap:4px;justify-items:center;padding:6px;font-size:.8rem}
+.miniChoices img{width:48px;aspect-ratio:23/32;object-fit:contain}
+.miniStackStatus{flex-wrap:wrap;white-space:normal}
