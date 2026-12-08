@@ -65,3 +65,13 @@
 
 .arenaNav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 18px;padding:8px;background:#10252ee8;border:1px solid #8bb2ad55;border-radius:12px}.arenaNav button{font-size:14px;flex:1 1 auto;padding:9px 12px;white-space:nowrap}.arenaNav button[aria-current="page"]{border-color:var(--gold);color:var(--gold);background:#38483e}.modalNav{margin:0 25px 16px 0}.modalNav button{font-size:12px;padding:6px 8px}
 #tierLogin{display:grid;gap:12px}#tierLogin input{font:inherit;padding:10px;background:#122831;color:white;border:1px solid #63817e;border-radius:6px}#loginStatus{min-height:1em;font-size:14px;color:#f6d77e}#syncStatus{font-size:11px;color:#b5ceca;padding:5px}#syncStatus:empty{display:none}
+
+/* Shared Catch discard: one card per represented energy type. */
+.discardSummaryModal{width:min(640px,78vw)}
+.discardSummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:16px;margin:16px 0 8px}
+.discardTile{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 8px;background:#1a2e38;border:1px solid #ffffff22;border-radius:12px;text-align:center}
+.discardTileImage{position:relative;width:76px;max-width:100%}
+.discardTileImage img{display:block;width:100%;height:auto;border-radius:6px;box-shadow:0 4px 10px #0006}
+.discardCount{position:absolute;bottom:-6px;right:-6px;min-width:34px;height:34px;padding:0 6px;border:2px solid #18252b;border-radius:999px;background:var(--gold);color:#18252b;font-size:20px;font-weight:900;display:grid;place-items:center;box-shadow:0 2px 8px #0007}
+.discardLabel{font-size:13px;color:#d9e8e5;font-weight:700}
+@media(max-width:520px){.discardSummaryModal{width:min(340px,76vw)}.discardSummary{grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:10px}.discardTileImage{width:64px}}
