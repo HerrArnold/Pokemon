@@ -98,3 +98,5 @@
 
 /* Online MES shares the offline arena layout. */
 .mesOnlineArena{height:100dvh;background:radial-gradient(ellipse,#385b4e,#10242e 80%);overflow:hidden}.mesOnlineArena header{height:54px;display:flex;align-items:center;justify-content:space-between;padding:8px 18px;background:#10232d}.mesOnlineArena .mesTable aside{overflow:auto}.mesOnlineArena .mesStatus{gap:5px}.mesOnlineArena .mesStatus .actionClock{font-size:clamp(27px,3vw,42px)}
+
+.deckChoiceNeeded{border:2px solid #f6d77e;background:#473c24;padding:14px;border-radius:12px}.deckChoiceNeeded select{border:2px solid #f6d77e}.classroomAccess{margin-bottom:20px;text-align:left}.accessLocked{color:#ff9292;font-weight:900}.accessOpen{color:#8be2ab;font-weight:800}.lockAction{border:2px solid #df7777;color:#ffc0c0}.studioCreate label[hidden],.newMenu label[hidden],.newMenu button[hidden]{display:none!important}
