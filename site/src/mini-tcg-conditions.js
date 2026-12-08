@@ -27,14 +27,21 @@ export function canAttackOrRetreat(unit) {
   return !unit.asleep && !unit.paralyzed;
 }
 
-export function checkMiniConditions(unit, turn, currentPlayer, heads) {
-  if (unit.poison) unit.damage += 10;
-  if (unit.burn) {
-    unit.damage += 20;
-    if (heads()) delete unit.burn;
+export function checkMiniConditions(activeUnits, turn, currentPlayer, heads, onDamage = () => {}) {
+  const units = Array.isArray(activeUnits) ? activeUnits : [activeUnits];
+  for (const unit of units.filter(unit => unit.poison)) {
+    unit.damage += 10;
+    onDamage('poison', 10, unit);
   }
-  if (unit.asleep && heads()) delete unit.asleep;
-  if (unit.paralyzed && unit.owner === currentPlayer && turn > unit.paralyzedTurn) {
+  for (const unit of units.filter(unit => unit.burn)) {
+    unit.damage += 20;
+    onDamage('burn', 20, unit);
+    if (heads('burn', unit)) delete unit.burn;
+  }
+  for (const unit of units.filter(unit => unit.asleep)) {
+    if (heads('sleep', unit)) delete unit.asleep;
+  }
+  for (const unit of units.filter(unit => unit.paralyzed && unit.owner === currentPlayer && turn > unit.paralyzedTurn)) {
     delete unit.paralyzed;
     delete unit.paralyzedTurn;
   }

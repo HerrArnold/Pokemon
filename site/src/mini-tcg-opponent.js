@@ -1,5 +1,5 @@
 import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
-import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, missingEnergy, pokemon, remainingHp } from './mini-tcg-match.js';
+import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, missingEnergy, pokemon, providesMiniEnergy, remainingHp } from './mini-tcg-match.js';
 
 const deckCards = Object.fromEntries(MINI_DECKS.map(deck => [deck.id, Object.keys(deck.cards)]));
 const signature = {
@@ -41,7 +41,7 @@ function attackValue(state, player, unit, attack, index, opponent) {
       break;
     case 'BRS/94':
       if (index === 0) {
-        base = 30 * unit.energy.filter(id => cards[id].type === 'Darkness').length;
+        base = 30 * unit.energy.filter(id => providesMiniEnergy(unit, id, 'D')).length;
         if (benched(opponent).some(other => remainingHp(state, other) <= base)) bonus = 105;
       }
       break;
@@ -53,7 +53,7 @@ function attackValue(state, player, unit, attack, index, opponent) {
     case 'BRS/8': if (index === 0) base *= field(player).filter(p => cardOf(p).stage).length; break;
     case 'BRS/11': if (index === 0 && unit.evolvedTurn === state.turn) base += 90; break;
     case 'BRS/79':
-      base += 60 * unit.energy.filter(id => cards[id].type === 'Fighting').length;
+      base += 60 * unit.energy.filter(id => providesMiniEnergy(unit, id, 'F')).length;
       penalty = 25;
       break;
     case 'BRS/110':
@@ -299,7 +299,7 @@ function choiceValue(state, p, q, prompt, option, strategy) {
     if (prompt === 'returnBench') return value;
     if (prompt === 'snipe') {
       if (!u) return -10;
-      const power = damageAmount(state, p.active, u, 30 * p.active.energy.filter(e => cards[e].type === 'Darkness').length);
+      const power = damageAmount(state, p.active, u, 30 * p.active.energy.filter(e => providesMiniEnergy(p.active, e, 'D')).length);
       return power >= remainingHp(state, u) ? 300 + value : power + (u === q.active ? 10 : 0) + value / 3;
     }
     if (!u) return 50;
@@ -332,6 +332,7 @@ function choiceValue(state, p, q, prompt, option, strategy) {
     if (remainingHp(state, u) <= 20) return -2;
     return (source ? attachmentValue(state, p, q, u, source, strategy) : 10) + 8;
   }
+  if (prompt === 'rareCandyTarget') return unitValue(state, p, q, u, strategy);
   if (prompt === 'searchEnergyAttach' || prompt === 'searchEvolution' || prompt === 'rareCandy') return option.kind === 'pass' ? -1 : 50 + signatureValue(p, id);
   if (prompt === 'evolutionDraw') return option.kind === 'pass' ? p.deck.length < 4 ? 4 : 0 : 3;
   if (prompt === 'mulliganDraw') return option.number;

@@ -1,3 +1,10 @@
+const stadiumEffectAreas = {
+  'BRS/144': [8.5, 60, 93, 79],
+  'ASC/203': [6.8, 62, 93.7, 77.5],
+};
+
+export const miniStadiumEffectArea = id => stadiumEffectAreas[id];
+
 // Percentages of the full German card scan. Each measured row includes its full effect text.
 const measuredCards = {
   '30C/110': { attacks: [[57.3,74.1],[75.2,80.2]], retreat: [60.2,85.8,96.5,89.7] },

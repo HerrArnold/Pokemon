@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MINI_DECKS, MINI_DECK_CARDS } from '../site/src/mini-tcg-catalog.js';
 import { attackDamage, createMiniTcgMatch, damageAmount, energyUnits, maxHp, missingEnergy, retreatCost, retreatPayments } from '../site/src/mini-tcg-match.js';
-import { attacks, trainers } from '../site/src/mini-tcg-match-effects.js';
-import { miniCardActionAreas } from '../site/src/mini-tcg-card-areas.js';
+import { attacks, stadiums, trainers } from '../site/src/mini-tcg-match-effects.js';
+import { miniCardActionAreas, miniStadiumEffectArea } from '../site/src/mini-tcg-card-areas.js';
 import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniConditions } from '../site/src/mini-tcg-conditions.js';
 
 function complete(flow) {
@@ -13,6 +13,7 @@ const unit = (id, owner, energy = []) => ({ owner, stack: [id], energy, damage: 
 const makeRules = (p, q, shuffled = []) => ({
   p, q, cards: MINI_DECK_CARDS,
   pokemon: id => MINI_DECK_CARDS[id].kind === 'pokemon',
+  *reveal() {},
   shuffle(cards) { shuffled.push([...cards]); cards.reverse(); },
   shuffleHand(player) { player.deck.push(...player.hand.splice(0)); this.shuffle(player.deck); },
   draw(player, count) { player.hand.push(...player.deck.splice(0, count)); },
@@ -124,9 +125,9 @@ test('Screech applies on the next own turn, and Fade Out returns the full stack 
   complete(attacks['30C/110'][0](r, miniras, defender));
   assert.equal(defender.screechTurn, 6);
   p.active = wadribie;
-  r.removeUnit = (player, attacker) => {
+  r.returnUnit = (player, attacker, zone) => {
     player.active = null;
-    return [...attacker.stack, ...attacker.energy];
+    player[zone].push(...attacker.stack, ...attacker.energy);
   };
   complete(attacks['DLR/6'][0](r, wadribie, defender, 10));
   assert.equal(defender.damage, 10);
@@ -395,6 +396,12 @@ test('Rocko shows the complete search deck and exposes only Basic Pokémon after
   pickAction(match, a => a.card === 'BRS/21');
   assert.deepEqual(match.decision.view.cards, ['HS/116', 'BRS/24', 'BRS/25']);
   assert.deepEqual(match.decision.options.filter(a => a.kind === 'card').map(a => a.card), ['BRS/24']);
+  pickAction(match, a => a.card === 'BRS/24');
+  assert.equal(match.decision.prompt, 'publicReveal');
+  assert.deepEqual(match.decision.revealed, ['BRS/21', 'BRS/24']);
+  assert.deepEqual(match.decision.destinations, ['hand', 'hand']);
+  match.dispatch(0);
+  assert.ok(match.state.players[0].hand.includes('BRS/24'));
 });
 
 test('the drawn prize identifies the actual position and hand refresh plays in sequence', () => {
@@ -406,7 +413,7 @@ test('the drawn prize identifies the actual position and hand refresh plays in s
   m.takeMotion();
   pickAction(m, a => a.kind === 'attack');
   pickAction(m, a => a.kind === 'prize' && a.index === 1);
-  assert.deepEqual(m.takeMotion()[0], {kind:'prize', player:0, index:1});
+  assert.deepEqual(m.takeMotion().find(event => event.kind === 'prize'), {kind:'prize', player:0, index:1});
 
   const fresh = controlledTurn(p => {
     p.hand = ['MEG/119', 'HS/120'];
@@ -443,4 +450,152 @@ test('an opponent mulligan reveals only the rejected hand before mixing and draw
     { kind: 'shuffleHand', player: 1, count: 4 },
     { kind: 'draw', player: 1, count: 4 },
   ]);
+});
+
+test('Panferno pauses before damage and exposes the exact top five and their destinations for either player', () => {
+  for (const owner of [0, 1]) {
+    const shown = ['BRS/24', 'HS/116', 'BRS/144', 'HS/116', 'BRS/150'];
+    const rest = ['BRS/25', 'HS/116'];
+    const match = controlledTurn((p, q) => {
+      const striker = owner ? q : p;
+      const defender = owner ? p : q;
+      striker.active = unit('BRS/26', owner, ['HS/116']);
+      striker.deck = ['BRS/130', ...shown, ...rest];
+      striker.discard = [];
+      defender.active = unit('BRS/8', 1 - owner);
+      defender.bench = [unit('BRS/6', 1 - owner), null, null];
+    }, false, true);
+    if (owner) {
+      pickAction(match, a => a.kind === 'end');
+      assert.equal(match.decision.player, 1);
+    }
+    const striker = match.state.players[owner];
+    const defender = match.state.players[1 - owner].active;
+    pickAction(match, a => a.kind === 'attack' && a.attackIndex === 0);
+    assert.equal(match.decision.player, 0);
+    assert.equal(match.decision.shownBy, owner);
+    assert.equal(match.decision.prompt, 'publicReveal');
+    assert.deepEqual(match.decision.revealed, shown);
+    assert.deepEqual(match.decision.destinations, ['deck', 'discard', 'deck', 'discard', 'deck']);
+    assert.equal(defender.damage, 0);
+    assert.deepEqual(striker.discard, []);
+    match.dispatch(0);
+    assert.equal(defender.damage, 320);
+    assert.deepEqual(striker.discard, ['HS/116', 'HS/116']);
+    assert.deepEqual([...striker.deck].sort(), [...rest, 'BRS/24', 'BRS/144', 'BRS/150'].sort());
+  }
+});
+
+test('Magma Basin highlights distinct benched Fire Pokémon even when the art is identical', () => {
+  const match = controlledTurn(p => {
+    p.active = unit('BRS/21', 0);
+    p.bench = [unit('BRS/21', 0, ['HS/116']), null, unit('BRS/21', 0)];
+    p.discard = ['HS/116', 'HS/116', 'HS/120'];
+    p.hand = ['BRS/144'];
+  }, false, true);
+  const p = match.state.players[0];
+  pickAction(match, a => a.kind === 'stadium');
+  pickAction(match, a => a.kind === 'useStadium');
+  assert.equal(match.decision.prompt, 'accelerate');
+  assert.deepEqual(match.decision.options.map(a => a.target), [p.bench[0], p.bench[2]]);
+  assert.notEqual(match.decision.options[0].target, match.decision.options[1].target);
+  pickAction(match, a => a.target === p.bench[2]);
+  assert.deepEqual(p.bench[0].energy, ['HS/116']);
+  assert.deepEqual(p.bench[2].energy, ['HS/116']);
+  assert.equal(p.bench[2].damage, 20);
+  assert.deepEqual(p.discard, ['HS/116', 'HS/120']);
+  assert.equal(match.decision.prompt, 'action');
+  assert.ok(!match.decision.options.some(a => a.kind === 'useStadium'));
+});
+
+test('Rare Candy always asks which eligible Pokémon to evolve and keeps the attached cards', () => {
+  for (const evolution of [false, true]) {
+    const match = controlledTurn(p => {
+      p.active = { ...unit('BRS/24', 0, ['HS/116']), putOnTurn: 0 };
+      p.bench = [unit('BRS/24', 0), unit('BRS/6', 0), null];
+      p.bench[0].putOnTurn = 2;
+      p.hand = ['SSH/180', ...(evolution ? ['BRS/26'] : [])];
+      p.deck = ['BRS/130', 'HS/116', 'BRS/25'];
+    }, false, true);
+    const p = match.state.players[0];
+    p.turns = 2;
+    // Build the action list again after setting up the second own turn.
+    pickAction(match, a => a.kind === 'end');
+    pickAction(match, a => a.kind === 'end');
+    const candy = match.decision.options.findIndex(a => a.kind === 'play' && a.card === 'SSH/180');
+    if (!evolution) {
+      assert.equal(candy, -1);
+      continue;
+    }
+    p.bench[0].putOnTurn = match.state.turn;
+    match.dispatch(candy);
+    assert.equal(match.decision.prompt, 'rareCandyTarget');
+    assert.deepEqual(match.decision.options.map(a => a.target), [p.active]);
+    assert.equal(p.active.stack.at(-1), 'BRS/24');
+    match.dispatch(0);
+    assert.deepEqual(p.active.stack, ['BRS/24', 'BRS/26']);
+    assert.deepEqual(p.active.energy, ['HS/116']);
+  }
+});
+
+test('Webarak inflicts poison and Feelinara causes a real heads/tails check on the next attack', () => {
+  const poison = controlledTurn((p, q) => {
+    p.active = unit('DLR/58', 0, ['HS/121']);
+    q.active = unit('BRS/8', 1);
+  }, false, true);
+  poison.takeMotion();
+  pickAction(poison, a => a.kind === 'attack' && a.attackIndex === 0);
+  assert.equal(poison.state.players[1].active.poison, true);
+  assert.equal(poison.state.players[1].active.damage, 10);
+  assert.deepEqual(poison.takeMotion().filter(event => event.condition === 'poison').map(event => [event.kind, event.damage]),
+    [['condition', undefined], ['conditionDamage', 10]]);
+  pickAction(poison, a => a.kind === 'end');
+  assert.equal(poison.state.players[1].active.damage, 20);
+
+  for (const heads of [true, false]) {
+    const confuse = controlledTurn((p, q) => {
+      p.active = unit('SFA/22', 0, ['HS/119', 'HS/119', 'HS/119']);
+      q.active = unit('BRS/8', 1, ['HS/115', 'HS/115']);
+    }, false, true);
+    confuse.takeMotion();
+    const [p, q] = confuse.state.players;
+    pickAction(confuse, a => a.kind === 'attack' && a.attackIndex === 1);
+    assert.equal(q.active.confused, true);
+    confuse.state.random = () => heads ? .1 : .9;
+    confuse.takeMotion();
+    pickAction(confuse, a => a.kind === 'attack' && a.attackIndex === 0);
+    const coin = confuse.takeMotion().find(event => event.kind === 'coin');
+    assert.equal(coin.reason, 'confusion');
+    assert.equal(coin.heads, heads);
+    assert.equal(q.active.damage, heads ? 90 : 120);
+    assert.equal(p.active.damage, heads ? 50 : 0);
+  }
+});
+
+test('every usable Stadium defines a printed effect region, with passive Stadium effects staying automatic', () => {
+  for (const id of Object.keys(stadiums)) {
+    const [left, top, right, bottom] = miniStadiumEffectArea(id);
+    assert.ok(left > 0 && right < 100 && top >= 56 && bottom < 86 && right > left && bottom > top);
+  }
+  assert.equal(miniStadiumEffectArea('SSP/177'), undefined);
+});
+
+test('Bug Out shows the bottom seven to both sides before moving Pokémon and other cards to their destinations', () => {
+  const bottom = ['ASC/198', 'DLR/27', 'DLR/6', 'DLR/58', 'PBL/9', 'HS/115', 'JTG/146'];
+  const match = controlledTurn((p, q) => {
+    p.active = unit('DLR/3', 0, ['HS/115']);
+    p.deck = ['BRS/130', 'HS/118', ...bottom];
+    p.discard = [];
+    q.active = unit('BRS/8', 1);
+    q.bench = [unit('BRS/120', 1), null, null];
+  }, false, true);
+  pickAction(match, a => a.kind === 'attack' && a.attackIndex === 1);
+  assert.equal(match.decision.prompt, 'publicReveal');
+  assert.equal(match.decision.label, 'bottom');
+  assert.deepEqual(match.decision.revealed, bottom);
+  assert.deepEqual(match.decision.destinations, ['discard', 'deck', 'deck', 'deck', 'deck', 'discard', 'discard']);
+  match.dispatch(0);
+  const p = match.state.players[0];
+  assert.deepEqual(p.discard, ['ASC/198', 'HS/115', 'JTG/146']);
+  assert.deepEqual(p.deck.slice().sort(), ['HS/118', 'DLR/27', 'DLR/6', 'DLR/58', 'PBL/9'].sort());
 });

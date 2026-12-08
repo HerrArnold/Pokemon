@@ -514,3 +514,31 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .miniConditionOverlay, .miniConditionOverlay i, .miniEvolutionFlash, .miniFaceRevealInner { animation: none; }
 }
+
+.miniCardHit.miniHit-stadium { border-color: #b9f5ce; background: #96eb9c2b; }
+.miniStadiumInspect { width: fit-content; margin: auto; }
+
+.miniPublicCards {
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center;
+  gap: clamp(4px, 1vw, 10px); margin: 12px 0;
+}
+.miniPublicCards button {
+  display: grid; gap: 4px; width: min(115px, 27vw); padding: 4px; border: 1px solid #8cacaa80;
+  border-radius: 8px; background: #1a3540; transition: width .18s ease;
+}
+.miniPublicCards button:hover, .miniPublicCards button:focus-visible { border-color: var(--gold); }
+.miniPublicCards button.miniRevealedZoom { width: min(245px, 48vw); }
+.miniPublicCards img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.miniPublicCards small { line-height: 1.1; overflow-wrap: anywhere; color: #fff; }
+.miniPublicCards button > span:last-child {
+  padding: 3px; border-radius: 4px; color: #fff8d5; background: #353c2f; font-size: .72rem;
+}
+.miniPublicReveal .miniSelectionActions { position: sticky; bottom: 0; padding: 5px; background: #162d37; }
+.miniCoinDialog .coinIntro { min-width: min(330px, 72vw); }
+.miniCoinDialog .coinIntro h2 { font-size: 1.22rem; }
+.miniCoinDialog .coinStage { height: 215px; }
+.miniCoinDialog .coin { width: 144px; height: 144px; }
+.miniCoinDialog .coinResult { font-size: 1.05rem; }
+@media (prefers-reduced-motion: reduce) {
+  .miniPublicCards button { transition: none; }
+}

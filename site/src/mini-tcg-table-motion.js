@@ -67,6 +67,10 @@ async function fly(from, to, src, { width, delay = 0, duration, flipTo }, signal
   }
 }
 
+function discardPile(root, owner) {
+  return root.querySelector((owner ? '.miniOpponentDiscard' : '.miniYourDiscard') + ' .miniPileFace');
+}
+
 function deckAndHand(root, owner) {
   return {
     deck: root.querySelector((owner ? '.miniOpponentDeck' : '.miniYourDeck') + ' .miniPileFace'),
@@ -75,13 +79,43 @@ function deckAndHand(root, owner) {
 }
 
 export function animateMiniPeek(root, decision, back, signal) {
-  if (decision?.view?.kind !== 'peek' || decision.player !== 0 || reduceMotion()) return null;
-  const { deck } = deckAndHand(root, 0);
+  if (reduceMotion()) return null;
+  const publicReveal = decision.prompt === 'publicReveal';
+  if (!publicReveal && (decision.view?.kind !== 'peek' || decision.player !== 0)) return null;
+  const owner = publicReveal ? decision.shownBy : decision.player;
+  const origin = decision.zone === 'discard' ? discardPile(root, owner) : deckAndHand(root, owner).deck;
   const line = root.querySelector('.miniFieldLine');
+  if (!line) return null;
   const [x, y] = center(line);
-  const count = decision.view.cards.length;
-  return Promise.all(decision.view.cards.map((_, i) =>
-    fly(deck, [x + (i - (count - 1) / 2) * 57, y], back, { width: 51, delay: i * 48, duration: 305 }, signal)));
+  const pool = publicReveal ? decision.revealed : decision.view.cards;
+  return Promise.all(pool.map((_, i) =>
+    fly(origin, [x + (i - (pool.length - 1) / 2) * 57, y], back, { width: 51, delay: i * 48, duration: 305 }, signal)));
+}
+
+function shuffleCards(deck, signal) {
+  if (!deck) return null;
+  return move(deck, [
+    { transform: 'translateX(0)' }, { transform: 'translateX(-4px) rotate(-4deg)' },
+    { transform: 'translateX(4px) rotate(4deg)' }, { transform: 'translateX(0)' },
+  ], { duration: 290, easing: 'ease-in-out' }, signal);
+}
+
+export function animateMiniPublicReveal(root, decision, choice, back, signal) {
+  if (decision.prompt !== 'publicReveal' || choice.kind !== 'confirm' || reduceMotion()) return null;
+  const { deck, hand } = deckAndHand(root, decision.shownBy);
+  const discard = discardPile(root, decision.shownBy);
+  const rows = [...root.querySelectorAll('[data-mini-revealed]')].map(center);
+  root.querySelector('.miniEffectDialog')?.close();
+  return (async () => {
+    for (const zone of ['discard', 'hand', 'deck']) {
+      const indices = decision.destinations?.flatMap((dest, i) => dest === zone ? [i] : []) ?? [];
+      if (!indices.length) continue;
+      const destination = { deck, discard, hand }[zone];
+      await Promise.all(indices.map((index, order) => fly(rows[index], destination, cards[decision.revealed[index]].image,
+        { width: 65, delay: order * 85, duration: 485, flipTo: zone === 'deck' ? back : null }, signal)));
+      if (zone === 'deck') await shuffleCards(deck, signal);
+    }
+  })();
 }
 
 export function animateMiniRecon(root, decision, choice, back, signal) {
@@ -104,16 +138,17 @@ export function animateMiniRecon(root, decision, choice, back, signal) {
 
 export function animateMiniSelection(root, decision, action, back, signal) {
   if (decision.view?.kind !== 'grid' || action.kind !== 'card' || reduceMotion()) return null;
-  if (!['searchHand', 'recover', 'searchBench'].includes(decision.prompt)) return null;
+  if (!['searchBench', 'discard', 'bottom'].includes(decision.prompt)) return null;
   const source = root.querySelector('[data-mini-pool-index="' + action.index + '"]');
   if (!source) return null;
-  const { hand } = deckAndHand(root, decision.player);
+  const { deck } = deckAndHand(root, decision.player);
   const vacant = [...root.querySelectorAll('[data-seat="0"] .miniEmpty')].find(el => el.parentElement.dataset.slot !== '-1');
-  const destination = decision.prompt === 'searchBench' ? vacant : hand;
+  const destination = { searchBench: vacant, discard: discardPile(root, decision.player), bottom: deck }[decision.prompt];
   if (!destination) return null;
   const point = center(source);
   root.querySelector('.miniEffectDialog')?.close();
-  return fly(point, destination, cards[action.card].image ?? back, { width: 53, duration: 315 }, signal);
+  return fly(point, destination, cards[action.card].image, { width: 53, duration: 315,
+    flipTo: decision.prompt === 'bottom' ? back : null }, signal);
 }
 
 export function animateMiniAction(root, state, decision, action, signal) {
@@ -138,15 +173,68 @@ export function animateMiniAction(root, state, decision, action, signal) {
   if (!action.payment.length) return null;
   const energy = state.players[owner].active.energy;
   const from = active.parentElement.querySelector('.miniEnergyCounts') ?? active;
-  const discard = root.querySelector((owner ? '.miniOpponentDiscard' : '.miniYourDiscard') + ' .miniPileFace');
+  const discard = discardPile(root, owner);
   return Promise.all(action.payment.map((index, i) =>
     fly(from, discard, cards[energy[index]].image, { width: 44, delay: i * 80, duration: 320 }, signal)));
 }
 
+const coinText = {
+  attack: ['Münzwurf für die Attacke', '', ''],
+  confusion: ['Münzwurf wegen Verwirrung', 'Die Attacke gelingt.', 'Die Attacke scheitert. Das Pokémon erhält 3 Schadensmarken.'],
+  burn: ['Münzwurf wegen Verbrennung', 'Die Verbrennung endet.', 'Das Pokémon bleibt verbrannt.'],
+  sleep: ['Münzwurf wegen Schlaf', 'Das Pokémon wacht auf.', 'Das Pokémon schläft weiter.'],
+};
+
+function waitForMotion(ms, signal) {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise(resolve => {
+    const cancel = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+export async function animateMiniCoin(root, event, signal) {
+  if (signal.aborted) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'miniEffectDialog miniCoinDialog';
+  dialog.setAttribute('aria-labelledby', 'miniCoinTitle');
+  dialog.innerHTML = '<div class="coinIntro"><h2 id="miniCoinTitle"></h2><div class="coinStage">' +
+    '<div class="coin"><div class="coinFace heads"></div><div class="coinFace tails"></div></div></div>' +
+    '<p class="coinResult" role="status"></p></div>';
+  const [title, heads, tails] = coinText[event.reason];
+  dialog.querySelector('h2').textContent = title + ' · ' + event.name;
+  dialog.addEventListener('cancel', e => e.preventDefault());
+  const coin = dialog.querySelector('.coin');
+  const reduced = reduceMotion();
+  root.append(dialog);
+  dialog.showModal();
+  try {
+    if (!reduced) {
+      coin.style.setProperty('--end', event.heads ? '1440deg' : '1620deg');
+      coin.classList.add('flipping');
+      await waitForMotion(2600, signal);
+    }
+    if (signal.aborted) return;
+    coin.classList.remove('flipping');
+    coin.dataset.result = event.heads ? 'heads' : 'tails';
+    dialog.querySelector('.coinResult').textContent = (event.heads ? 'Kopf! ' + heads : 'Zahl! ' + tails).trim();
+    await waitForMotion(1100, signal);
+  } finally {
+    dialog.remove();
+  }
+}
+
 export function animateMiniTransfers(root, events, back, signal, played) {
-  if (reduceMotion()) return null;
-  const moves = events.filter(event => ['draw', 'shuffleHand', 'prize'].includes(event.kind) &&
-    (event.kind === 'prize' || event.count));
+  const reduced = reduceMotion();
+  const moves = events.filter(event => event.kind === 'coin' || ['condition', 'conditionDamage'].includes(event.kind) ||
+    (!reduced && (['prize', 'attach', 'switch', 'discardHand', 'discardAttached', 'knockout', 'returnUnit'].includes(event.kind) || (['draw', 'shuffleHand'].includes(event.kind) && event.count))));
   if (!moves.length) return null;
 
   return (async () => {
@@ -155,7 +243,50 @@ export function animateMiniTransfers(root, events, back, signal, played) {
       const owner = event.player;
       const { deck, hand } = deckAndHand(root, owner);
       const note = root.querySelector('.miniNote');
-      if (event.kind === 'prize') {
+      if (event.kind === 'coin') {
+        await animateMiniCoin(root, event, signal);
+      } else if (event.kind === 'condition' || event.kind === 'conditionDamage') {
+        const card = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');
+        const cause = { poison: 'Gift', burn: 'Verbrennung', confused: 'Verwirrung' }[event.condition] ?? event.condition;
+        note.textContent = event.kind === 'conditionDamage' ? event.name + ' erhält ' + event.damage + ' Schaden durch ' + cause + '.' :
+          event.name + ' erhält den Zustand «' + cause + '».';
+        if (!reduced && card) await move(card, [{ filter: 'brightness(1)' }, { filter: event.condition === 'poison' ?
+          'drop-shadow(0 0 13px #9bd050)' : 'drop-shadow(0 0 13px #c896ff)' }, { filter: 'brightness(1)' }], { duration: 450 }, signal);
+        await waitForMotion(event.kind === 'conditionDamage' ? 850 : 550, signal);
+      } else if (event.kind === 'discardHand' || event.kind === 'discardAttached' || event.kind === 'knockout') {
+        const discard = discardPile(root, owner);
+        const source = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');
+        const departing = event.cards ?? [event.card];
+        const cardsInHand = event.kind === 'discardHand' && owner === 0 ? [...root.querySelectorAll('[data-mini-hand]')]
+          .filter(btn => played?.kind !== 'play' || Number(btn.dataset.miniHand) !== played.index) : [];
+        if (event.kind === 'knockout') note.textContent = cards[event.card].name + ' ist kampfunfähig.';
+        await Promise.all(departing.map((id, i) => fly(cardsInHand[i] ?? source ?? hand, discard, cards[id].image,
+          { width: 48, delay: i * 65, duration: 380 }, signal)));
+      } else if (event.kind === 'returnUnit') {
+        const source = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');
+        const destination = event.zone === 'hand' ? hand : deck;
+        await Promise.all(event.cards.slice().reverse().map((id, i) => fly(source, destination, cards[id].image,
+          { width: 50, delay: i * 60, duration: 440, flipTo: event.zone === 'deck' || owner ? back : null }, signal)));
+        if (event.zone === 'deck') await shuffleCards(deck, signal);
+      } else if (event.kind === 'attach') {
+        const slot = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');
+        const from = event.source === 'discard' ? discardPile(root, owner) : event.source === 'deck' ? deck :
+          root.querySelector('[data-unit="' + event.source + '"] .miniEnergyCounts');
+        await fly(from, slot, cards[event.card].image, { width: 53, duration: 420 }, signal);
+      } else if (event.kind === 'switch') {
+        const next = root.querySelector('[data-unit="' + event.target + '"] .miniSlotCard');
+        const previous = root.querySelector('[data-unit="' + event.active + '"] .miniSlotCard');
+        const active = root.querySelector(seatSlot(owner, -1));
+        if (next && active) {
+          const [x, y] = center(next);
+          const [toX, toY] = center(previous ?? active);
+          const travel = (node, dx, dy) => node && move(node, [
+            { transform: 'translate(0,0)', opacity: 1 },
+            { transform: 'translate(' + dx + 'px,' + dy + 'px)', opacity: .85 },
+          ], { duration: 375, easing: endEase, fill: 'forwards' }, signal);
+          await Promise.all([travel(next, toX - x, toY - y), travel(previous, x - toX, y - toY)]);
+        }
+      } else if (event.kind === 'prize') {
         note.textContent = owner ? 'Der Computer nimmt eine Preiskarte.' : 'Du nimmst eine Preiskarte.';
         const position = root.querySelector((owner ? '.miniOpponentPrices' : '.miniYourPrices') +
           ' [data-prize-index="' + event.index + '"]');
@@ -174,12 +305,7 @@ export function animateMiniTransfers(root, events, back, signal, played) {
           const src = card?.querySelector('img').src ?? back;
           return fly(card ?? hand, deck, src, { width: owner ? 35 : 47, delay: i * 58, duration: 350, flipTo: card ? back : null }, signal);
         }));
-        if (deck) {
-          await move(deck, [
-            { transform: 'translateX(0)' }, { transform: 'translateX(-4px) rotate(-4deg)' },
-            { transform: 'translateX(4px) rotate(4deg)' }, { transform: 'translateX(0)' },
-          ], { duration: 230, easing: 'ease-in-out' }, signal);
-        }
+        await shuffleCards(deck, signal);
       }
     }
   })();

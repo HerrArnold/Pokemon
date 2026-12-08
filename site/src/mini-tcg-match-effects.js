@@ -7,27 +7,34 @@ function* take(r, zone, prompt, filter, limit, receive, { optional = false, firs
   for (let i = 0; i < limit; i++) {
     const pick = yield* r.pickCards(r.p, prompt, zone, filter, optional && (!firstRequired || i > 0));
     if (!pick) break;
-    yield* receive(r.remove(r.p[zone], pick.index));
+    receive(r.remove(r.p[zone], pick.index));
   }
 }
 
 function* searchHand(r, filter, n = 1, optional = true) {
-  yield* take(r, 'deck', 'searchHand', filter, n, function* (id) { r.reveal(id); r.p.hand.push(id); }, { optional });
+  const found = [];
+  yield* take(r, 'deck', 'searchHand', filter, n, id => found.push(id), { optional });
+  yield* finishSearch(r, found);
+}
+
+function* finishSearch(r, found) {
+  yield* r.reveal(r.p, found, { destinations: found.map(() => 'hand') });
+  r.p.hand.push(...found);
   r.shuffle(r.p.deck);
 }
 
 function* searchBench(r, filter, n) {
-  yield* take(r, 'deck', 'searchBench', filter, Math.min(n, r.space(r.p)), function* (id) { r.bench(r.p, id); }, { optional: true });
+  yield* take(r, 'deck', 'searchBench', filter, Math.min(n, r.space(r.p)), id => r.bench(r.p, id), { optional: true });
   r.shuffle(r.p.deck);
 }
 
 function* recycle(r, filter, n, zone) {
   const received = [];
-  yield* take(r, 'discard', zone === 'deck' ? 'recycle' : 'recover', filter, n, function* (id) { received.push(id); },
+  yield* take(r, 'discard', zone === 'deck' ? 'recycle' : 'recover', filter, n, id => received.push(id),
     { optional: n > 1, firstRequired: true });
+  yield* r.reveal(r.p, received, { zone: 'discard', destinations: received.map(() => zone), label: 'recover' });
   r.p[zone].push(...received);
   if (zone === 'deck' && received.length) r.shuffle(r.p.deck);
-  if (zone === 'hand') for (const id of received) r.reveal(id);
 }
 
 function attachFromDiscard(filterEnergy, filterPokemon, damage = 0) {
@@ -36,7 +43,7 @@ function attachFromDiscard(filterEnergy, filterPokemon, damage = 0) {
     function* (r) {
       const { target } = yield* r.pickUnits(r.p, 'accelerate', r.benched(r.p).filter(unit => filterPokemon(r, unit)));
       const pick = yield* r.pickCards(r.p, 'recoverEnergy', 'discard', id => filterEnergy(r, id));
-      r.attach(target, r.remove(r.p.discard, pick.index));
+      r.attach(target, r.remove(r.p.discard, pick.index), 'discard');
       target.damage += damage;
     },
   );
@@ -73,7 +80,7 @@ export const trainers = {
   Cheren: drawThree,
   "Korrina's Focus": effect(r => deckHasCards(r) && r.p.hand.length <= 6, drawTo(6)),
   "Professor's Research": effect(r => deckHasCards(r) || r.p.hand.length > 1, function* (r) {
-    r.p.discard.push(...r.p.hand.splice(0));
+    r.discardHand(r.p);
     r.draw(r.p, 7);
   }),
   "Lillie's Determination": effect(canRefresh, function* (r) {
@@ -85,7 +92,7 @@ export const trainers = {
     r.draw(r.p, r.q.hand.length);
   }),
   Kofu: effect(r => r.p.hand.length >= 3, function* (r) {
-    yield* take(r, 'hand', 'bottom', any, 2, function* (id) { r.p.deck.push(id); });
+    yield* take(r, 'hand', 'bottom', any, 2, id => r.p.deck.push(id));
     r.draw(r.p, 4);
   }),
   "Boss's Orders": benchSwitch(true),
@@ -100,35 +107,39 @@ export const trainers = {
   "Poké Pad": search((r, id) => r.pokemon(id)),
   "Team Rocket's Petrel": search((r, id) => !r.pokemon(id) && !r.energy(id)),
   "Ultra Ball": effect(r => r.p.hand.length >= 3 && deckHasCards(r), function* (r) {
-    yield* take(r, 'hand', 'discard', any, 2, function* (id) { r.p.discard.push(id); });
+    yield* take(r, 'hand', 'discard', any, 2, id => r.p.discard.push(id));
     yield* searchHand(r, r.pokemon);
   }),
   Gloria: effect(r => r.space(r.p) && deckHasCards(r), function* (r) { yield* searchBench(r, r.basic, 3); }),
   "Brock's Scouting": effect(deckHasCards, function* (r) {
     const first = yield* r.pickCards(r.p, 'searchHand', 'deck', r.pokemon, true);
+    const found = [];
     if (first) {
-      r.reveal(first.card);
-      r.p.hand.push(r.remove(r.p.deck, first.index));
+      found.push(r.remove(r.p.deck, first.index));
       if (r.basic(first.card)) {
         const second = yield* r.pickCards(r.p, 'searchHand', 'deck', r.basic, true);
-        if (second) {
-          r.reveal(second.card);
-          r.p.hand.push(r.remove(r.p.deck, second.index));
-        }
+        if (second) found.push(r.remove(r.p.deck, second.index));
       }
     }
-    r.shuffle(r.p.deck);
+    yield* finishSearch(r, found);
   }),
   Hilda: effect(deckHasCards, function* (r) {
-    yield* take(r, 'deck', 'searchHand', id => r.pokemon(id) && r.cards[id].stage > 0, 1, function* (id) { r.reveal(id); r.p.hand.push(id); }, { optional: true });
-    yield* searchHand(r, r.energy);
+    const found = [];
+    yield* take(r, 'deck', 'searchHand', id => r.pokemon(id) && r.cards[id].stage > 0, 1, id => found.push(id), { optional: true });
+    yield* take(r, 'deck', 'searchHand', r.energy, 1, id => found.push(id), { optional: true });
+    yield* finishSearch(r, found);
   }),
   "Colress's Tenacity": effect(deckHasCards, function* (r) {
-    yield* take(r, 'deck', 'searchHand', id => r.cards[id].kind === 'Stadium', 1, function* (id) { r.reveal(id); r.p.hand.push(id); }, { optional: true });
-    yield* searchHand(r, r.energy);
+    const found = [];
+    yield* take(r, 'deck', 'searchHand', id => r.cards[id].kind === 'Stadium', 1, id => found.push(id), { optional: true });
+    yield* take(r, 'deck', 'searchHand', r.energy, 1, id => found.push(id), { optional: true });
+    yield* finishSearch(r, found);
   }),
   "Rare Candy": effect(r => candyPairs(r).length > 0, function* (r) {
-    const { target, index } = yield* r.choose(r.p, 'rareCandy', candyPairs(r));
+    const pairs = candyPairs(r);
+    const { target } = yield* r.pickUnits(r.p, 'rareCandyTarget', [...new Set(pairs.map(pair => pair.target))]);
+    const choices = [...new Map(pairs.filter(pair => pair.target === target).map(pair => [pair.card, pair])).values()];
+    const { index } = yield* r.choose(r.p, 'rareCandy', choices);
     yield* r.evolve(target, r.remove(r.p.hand, index), true);
   }),
   "Fresh Water Set": effect(r => r.field(r.p).some(u => u.damage), function* (r) {
@@ -156,7 +167,7 @@ export const abilities = {
   'BRS/79': effect(any, function* (r, unit) {
     unit.damage += 20;
     const pick = yield* r.pickCards(r.p, 'searchEnergyAttach', 'deck', id => r.basicEnergy(id) && r.cards[id].type === 'Fighting', true);
-    if (pick) r.attach(unit, r.remove(r.p.deck, pick.index));
+    if (pick) r.attach(unit, r.remove(r.p.deck, pick.index), 'deck');
     r.shuffle(r.p.deck);
   }),
   'DLR/28': effect(deckHasCards, function* (r) {
@@ -174,7 +185,7 @@ export const abilities = {
       if (!choice) break;
       firstChoice = false;
       const pick = yield* r.pickUnits(r.p, 'beatScales:' + choice.card, r.field(r.p).filter(u => r.cardOf(u).type === 'Dragon'));
-      r.attach(pick.target, top.splice(choice.index, 1)[0]);
+      r.attach(pick.target, top.splice(choice.index, 1)[0], 'deck');
     }
     r.p.deck.push(...top);
     r.shuffle(r.p.deck);
@@ -212,7 +223,7 @@ export const evolutionTriggers = {
 const discardOneAttack = function* (r, attacker, target, n) {
   r.deal(attacker, target, n);
   const pick = yield* r.choose(r.p, 'discardAttached', attacker.energy.map((card, index) => ({ kind: 'card', card, index, zone: 'attached' })));
-  if (pick) r.p.discard.push(r.remove(attacker.energy, pick.index));
+  if (pick) r.discardAttached(attacker, [r.remove(attacker.energy, pick.index)]);
 };
 const coinDamage = function* (r, attacker, target, n) { if (r.coin()) r.deal(attacker, target, n); };
 const recoil = damage => function* (r, attacker, target, n) {
@@ -220,9 +231,12 @@ const recoil = damage => function* (r, attacker, target, n) {
   attacker.damage += damage;
 };
 const bugOut = function* (r, attacker, target) {
-  const bottom = r.p.deck.splice(-7);
+  const bottom = r.p.deck.slice(-7);
+  const destinations = bottom.map(id => r.pokemon(id) ? 'deck' : 'discard');
+  yield* r.reveal(r.p, bottom, { destinations, label: 'bottom' });
+  r.p.deck.splice(-bottom.length);
   const pokemon = bottom.filter(r.pokemon);
-  const hits = pokemon.filter(id => ['DLR/3', 'DLR/6', 'DLR/58', 'PBL/9'].includes(id)).length;
+  const hits = pokemon.filter(id => r.cards[id].attacks.some(attack => attack.name === r.cards['DLR/3'].attacks[1].name)).length;
   r.deal(attacker, target, 50 * hits);
   r.p.discard.push(...bottom.filter(id => !r.pokemon(id)));
   r.p.deck.push(...pokemon);
@@ -233,7 +247,10 @@ export const attacks = {
   'BRS/24': [discardOneAttack],
   'BRS/25': [null, discardOneAttack],
   'BRS/26': [function* (r, attacker, target) {
-    const top = r.p.deck.splice(0, 5);
+    const top = r.p.deck.slice(0, 5);
+    const destinations = top.map(id => r.energy(id) ? 'discard' : 'deck');
+    yield* r.reveal(r.p, top, { destinations, label: 'top' });
+    r.p.deck.splice(0, top.length);
     const energy = top.filter(r.energy);
     r.deal(attacker, target, 80 * energy.length);
     r.p.discard.push(...energy);
@@ -241,7 +258,7 @@ export const attacks = {
     if (top.length > energy.length) r.shuffle(r.p.deck);
   }, function* (r, attacker, target, n) {
     r.deal(attacker, target, n);
-    r.p.discard.push(...attacker.energy.splice(0));
+    r.discardAttached(attacker, attacker.energy.splice(0));
   }],
   'BRS/21': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n + (attacker.damage > 0 ? 70 : 0), { ignoreWeakness: true });
@@ -249,7 +266,7 @@ export const attacks = {
   'BRS/92': [function* (r) { yield* searchBench(r, r.basic, 1); }],
   'BRS/94': [function* (r, attacker) {
     const { target } = yield* r.pickUnits(r.p, 'snipe', r.field(r.q));
-    r.deal(attacker, target, 30 * attacker.energy.filter(id => r.cards[id].type === 'Darkness').length);
+    r.deal(attacker, target, 30 * attacker.energy.filter(id => r.providesEnergy(attacker, id, 'D')).length);
   }],
   'BRS/90': [coinDamage],
   'BRS/116': [draw(2), function* (r, attacker, target, n) {
@@ -257,7 +274,7 @@ export const attacks = {
     if (attacker.energy.some(r.basicEnergy) && r.benched(r.p).length) {
       const pick = yield* r.pickUnits(r.p, 'accelerate', r.benched(r.p));
       const source = yield* r.choose(r.p, 'transferAttached', attacker.energy.flatMap((card, index) => r.basicEnergy(card) ? [{ kind: 'card', card, index, zone: 'attached' }] : []));
-      r.attach(pick.target, r.remove(attacker.energy, source.index));
+      r.attach(pick.target, r.remove(attacker.energy, source.index), attacker.id);
     }
   }],
   'BRS/121': [coinDamage],
@@ -268,10 +285,11 @@ export const attacks = {
     r.deal(attacker, target, n + (attacker.evolvedTurn === r.state.turn ? 90 : 0));
   }],
   'BRS/79': [function* (r, attacker, target, n) {
-    const discarded = attacker.energy.filter(id => r.cards[id].type === 'Fighting');
+    const fighting = id => r.providesEnergy(attacker, id, 'F');
+    const discarded = attacker.energy.filter(fighting);
     r.deal(attacker, target, n + 60 * discarded.length);
-    r.p.discard.push(...discarded);
-    attacker.energy = attacker.energy.filter(id => r.cards[id].type !== 'Fighting');
+    r.discardAttached(attacker, discarded);
+    attacker.energy = attacker.energy.filter(id => !fighting(id));
   }],
   'BRS/110': [function* (r, attacker) {
     if (r.coin()) {
@@ -285,7 +303,7 @@ export const attacks = {
     if (!r.p.discard.some(r.basicEnergy)) return;
     const pick = yield* r.pickUnits(r.p, 'accelerate', r.benched(r.p), true);
     if (!pick) return;
-    yield* take(r, 'discard', 'recoverEnergy', r.basicEnergy, 2, function* (id) { r.attach(pick.target, id); },
+    yield* take(r, 'discard', 'recoverEnergy', r.basicEnergy, 2, id => r.attach(pick.target, id, 'discard'),
       { optional: true });
   }, function* (r, attacker, target, n) {
     r.deal(attacker, target, n + (r.cardOf(target).stage ? 30 : 0));
@@ -297,10 +315,13 @@ export const attacks = {
   }, bugOut],
   'DLR/6': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n);
-    r.p.hand.push(...r.removeUnit(r.p, attacker));
+    r.returnUnit(r.p, attacker, 'hand');
   }, bugOut],
   'DLR/58': [function* (r, attacker, target) { r.inflict(target, 'poison'); }, bugOut],
-  'PBL/9': [function* (r) { r.q.discard.push(...r.q.deck.splice(0, 1)); }, bugOut],
+  'PBL/9': [function* (r) {
+    yield* r.reveal(r.q, r.q.deck.slice(0, 1), { destinations: ['discard'], label: 'mill' });
+    r.q.discard.push(...r.q.deck.splice(0, 1));
+  }, bugOut],
   '30C/110': [function* (r, attacker, target) { target.screechTurn = r.state.turn + 2; }],
   'ASC/153': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n + (attacker.movedTurn === r.state.turn ? 90 : 0));
@@ -320,7 +341,7 @@ export const attacks = {
     if (!r.coin()) return;
     const pick = yield* r.pickUnits(r.p, 'returnBench', r.benched(r.q));
     if (pick) {
-      r.q.deck.push(...r.removeUnit(r.q, pick.target));
+      r.returnUnit(r.q, pick.target, 'deck');
       r.shuffle(r.q.deck);
     }
   }, function* (r, attacker, target, n) {

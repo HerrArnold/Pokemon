@@ -24,6 +24,8 @@ export function energyUnits(unit, cardId) {
   }
 }
 
+export const providesMiniEnergy = (unit, id, symbol) => [...energyUnits(unit, id)].some(type => type === symbol || type === '*');
+
 export function missingEnergy(unit, cost) {
   const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id)]);
   let missing = 0;
@@ -102,6 +104,8 @@ function resetActiveEffects(unit) {
 function switchActive(state, player, target) {
   const index = player.bench.indexOf(target);
   if (index < 0) throw new Error('Switch target is unavailable');
+  state.motion?.push({ kind: 'switch', player: player.index, active: player.active?.id, target: target.id,
+    name: cardOf(target).name });
   if (player.active) resetActiveEffects(player.active);
   player.bench[index] = player.active;
   player.active = target;
@@ -194,38 +198,71 @@ function rulesFor(state) {
     state, p, q, cards, field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, source: null,
     space: player => benchSize - benched(player).length, shuffle: items => shuffle(state, items),
     shuffleHand: player => shuffleHandIntoDeck(state, player),
-    coin: () => {
+    discardHand(player) {
+      const discarded = player.hand.splice(0);
+      if (discarded.length) state.motion?.push({ kind: 'discardHand', player: player.index, cards: discarded });
+      player.discard.push(...discarded);
+    },
+    discardAttached(target, discarded) {
+      const player = state.players[target.owner];
+      if (discarded.length) state.motion?.push({ kind: 'discardAttached', player: target.owner, unit: target.id, cards: discarded });
+      player.discard.push(...discarded);
+    },
+    coin: (reason = 'attack', unit = p.active) => {
       const heads = state.random() < 0.5;
       state.event = { kind: 'coin', heads };
+      state.motion?.push({ kind: 'coin', heads, reason, name: cardOf(unit).name });
       return heads;
     }, draw: (player, n) => draw(state, player, n), remove,
-    reveal: id => { state.event = { kind: 'reveal', id }; },
+    *reveal(player, shown, { zone = 'deck', destinations, label = 'search' } = {}) {
+      if (!shown.length || !state.motion) return;
+      yield {
+        player: 0, prompt: 'publicReveal', source: r.source,
+        shownBy: player.index, zone, label, revealed: shown.slice(), destinations,
+        options: [{ kind: 'confirm' }],
+      };
+    },
     switch: (player, target) => switchActive(state, player, target),
     bench: (player, id) => bench(state, player, id),
     evolve: (target, id, fromHand = false) => evolve(r, target, id, fromHand),
-    removeUnit: removeFromField,
+    returnUnit(player, unit, zone) {
+      const departing = removeFromField(player, unit);
+      player[zone].push(...departing);
+      state.motion?.push({ kind: 'returnUnit', player: player.index, unit: unit.id, cards: departing, zone });
+    },
+    providesEnergy: providesMiniEnergy,
     deal(attacker, target, base, options) {
       const report = attackDamage(state, attacker, target, base, options);
       target.damage += report.total;
       state.attackResult = { ...report, target: cardOf(target).name };
     },
     inflict(target, condition) {
-      if (active(state, target)) applyMiniCondition(target, condition, state.turn);
+      if (!active(state, target)) return;
+      applyMiniCondition(target, condition, state.turn);
+      state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
     },
     placeCounters(target, points) {
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
     },
-    attach: (target, id) => target.energy.push(id),
+    attach(target, id, source) {
+      if (source) state.motion?.push({ kind: 'attach', player: target.owner, unit: target.id, card: id, source });
+      target.energy.push(id);
+    },
     oldEnough: target => oldEnough(state, p, target),
     candy: (target, id) => basic(target.stack.at(-1)) && stage2Basics.get(cards[id].species) === cardOf(target).species && oldEnough(state, p, target),
-    pickUnits: (player, prompt, units, optional = false) => choose(player, prompt, units.map(unit => unitChoice(unit)), { optional, source: r.source }),
+    pickUnits: (player, prompt, units, optional = false) => choose(player, prompt, units.map(unit => unitChoice(unit)), {
+      optional, source: r.source, force: Boolean(state.motion && player.index === 0),
+    }),
     pickCards(player, prompt, zone, filter, optional = false) {
       const pool = player[zone];
       const options = pool.flatMap((id, index) => filter(id, index) ? [cardChoice(id, index, zone)] : []);
+      if (prompt === 'recoverEnergy' && !optional && options.length && options.every(a => a.card === options[0].card)) {
+        return choose(player, prompt, options.slice(0, 1));
+      }
       const view = state.motion && player.index === 0 ? { kind: 'grid', zone, cards: pool.slice() } : null;
       return choose(player, prompt, options, {
-        optional, source: r.source, view,
+        optional, source: r.source, view, force: Boolean(view && options.length && zone === 'deck'),
         showEmpty: Boolean(view && optional && pool.length && zone === 'deck'),
       });
     },
@@ -245,6 +282,7 @@ function* settleKnockouts(state) {
   const losses = state.players.map(player => field(player).filter(unit => remainingHp(state, unit) <= 0));
   for (const player of state.players) {
     for (const unit of losses[player.index]) {
+      state.motion?.push({ kind: 'knockout', player: player.index, unit: unit.id, card: unit.stack.at(-1) });
       player.discard.push(...removeFromField(player, unit));
     }
   }
@@ -264,7 +302,7 @@ function* settleKnockouts(state) {
     state.result = { winner: Number(state.players[1].prizes.length < state.players[0].prizes.length), reason: 'tiebreaker' };
     return;
   }
-  for (const index of [state.current, 1 - state.current]) {
+  for (const index of [1 - state.current, state.current]) {
     const player = state.players[index];
     if (!player.active) {
       const choice = yield* choose(player, 'promote', benched(player).map(unit => unitChoice(unit)));
@@ -340,7 +378,7 @@ function* apply(r, action) {
         for (let i = 0; i < 2 && r.space(p); i++) {
           const pick = yield* r.pickCards(p, 'searchBench', 'deck', id => basic(id) && cards[id].type === 'Psychic', true);
           if (!pick) break;
-          bench(state, p, remove(p.deck, pick.index));
+          r.bench(p, remove(p.deck, pick.index));
         }
         r.shuffle(p.deck);
       }
@@ -372,7 +410,7 @@ function* apply(r, action) {
       break;
     case 'attack':
       state.attackResult = null;
-      if (p.active.confused && !r.coin()) r.placeCounters(p.active, 30);
+      if (p.active.confused && !r.coin('confusion', p.active)) r.placeCounters(p.active, 30);
       else {
         const run = attacks[card]?.[action.attackIndex];
         if (run) yield* run(r, p.active, target, action.attack.damage);
@@ -444,12 +482,11 @@ function* playMatch(state) {
     if (state.result) break;
     for (const unit of field(p)) {
       const ignition = unit.energy.filter(id => id === 'WHT/86');
-      p.discard.push(...ignition);
+      r.discardAttached(unit, ignition);
       unit.energy = unit.energy.filter(id => id !== 'WHT/86');
     }
-    for (const player of state.players) {
-      if (player.active) checkMiniConditions(player.active, state.turn, state.current, r.coin);
-    }
+    checkMiniConditions(state.players.map(player => player.active).filter(Boolean), state.turn, state.current, r.coin,
+      (condition, damage, unit) => state.motion?.push({ kind: 'conditionDamage', condition, damage, unit: unit.id, name: cardOf(unit).name }));
     yield* settleKnockouts(state);
     state.current = 1 - state.current;
   }
