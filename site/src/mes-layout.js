@@ -9,7 +9,7 @@ window.layoutMES=function(root){
   const pile=player.querySelector('.mesPiles'),deck=pile?.querySelector('.mesPile:not(button)'),discard=pile?.querySelector('button');
   if(!deck||!discard)return;
   deck.classList.add('mesBoardPile','mesBoardDeck',i?'mesOwnPile':'mesEnemyPile');discard.classList.add('mesBoardPile','mesBoardDiscard',i?'mesOwnPile':'mesEnemyPile');
-  field.append(deck,discard);pile.remove();
+  for(const [el,label] of [[deck,i?'Mein Deck':'Deck vom Gegner'],[discard,i?'Mein Ablagestapel':'Ablagestapel vom Gegner']]){const small=el.querySelector('small');if(small)small.textContent=label;el.setAttribute('aria-label',label);}field.append(deck,discard);pile.remove();
   const points=player.querySelector('.mesPoints'),num=points?.querySelectorAll('.won').length??0;
   if(points){const score=document.createElement('strong');score.className='mesBigScore';score.textContent=num+' / 3 Punkte';points.before(score);}
   const zone=zones.find(z=>Number(z.dataset.owner)===(i?0:1));if(zone){zone.classList.add('mesEnergyZone');player.append(zone);}
