@@ -3,7 +3,8 @@ import { cardOf, createMiniTcgMatch, maxHp, remainingHp } from './mini-tcg-match
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
-const deckNames = Object.fromEntries(MINI_DECKS.map(d => [d.id, d.name]));
+const deckLabel = deck => deck.name + ' (' + deck.type + ')';
+const deckLabels = Object.fromEntries(MINI_DECKS.map(deck => [deck.id, deckLabel(deck)]));
 const back = () => '<img draggable="false" src="' + escapeStat(path('cards/back.webp')) + '" alt="">';
 const image = (id, cls = '') => '<img class="' + cls + '" draggable="false" decoding="async" src="' +
   escapeStat(cards[id].image) + '" alt="' + escapeStat(cards[id].name) + '">';
@@ -42,7 +43,7 @@ let root, match, timer, lastOptions, message, dragged;
 const unitAt = (seat, slot) => slot === -1 ? match.state.players[seat].active : match.state.players[seat].bench[slot];
 
 export function openMiniTcg() {
-  const options = MINI_DECKS.map(d => '<option value="' + d.id + '">' + h(d.name) + '</option>').join('');
+  const options = MINI_DECKS.map(d => '<option value="' + d.id + '">' + h(deckLabel(d)) + '</option>').join('');
   const select = (key, label) => '<div><label>' + label + '<select name="' + key + '">' + options +
     '</select></label><div data-deck-preview="' + key + '" class="miniDeckPreview"></div></div>';
   const modal = info('<form class="miniDecks"><h2>Kleines TCG</h2><p>30 Karten · 3 Preise · 3 Bankplätze · 4 Starthandkarten</p>' +
@@ -183,7 +184,7 @@ function side(player, decision) {
       : '<span class="miniPrize" aria-hidden="true">' + back() + '</span>';
   }).join('');
   return '<section class="miniSide' + (player.index ? '' : ' miniOwn') + '"><div class="miniSideInfo"><h2>' +
-    (player.index ? 'Computer' : 'Du') + ' · ' + h(deckNames[player.deckId]) + '</h2><p>Deckstapel ' +
+    (player.index ? 'Computer' : 'Du') + ' · ' + h(deckLabels[player.deckId]) + '</h2><p>Deckstapel ' +
     player.deck.length + ' · Hand ' + player.hand.length + '</p>' + (player.discard.length ?
     '<button type="button" data-discard="' + player.index + '">Ablagestapel (' + player.discard.length + ')</button>'
     : '<p>Ablagestapel 0</p>') + '</div><div class="miniPositions">' + positions(player) +

@@ -1,7 +1,8 @@
 export const MINI_DECKS = [
   {
     "id": "fire",
-    "name": "Feuer · Panferno",
+    "name": "Magma-Meute",
+    "type": "Feuer",
     "cards": {
       "BRS/24": 2,
       "BRS/25": 2,
@@ -23,7 +24,8 @@ export const MINI_DECKS = [
   },
   {
     "id": "darkness",
-    "name": "Unlicht · Olangaar",
+    "name": "Schatten-Schurken",
+    "type": "Unlicht",
     "cards": {
       "BRS/92": 2,
       "BRS/93": 2,
@@ -44,7 +46,8 @@ export const MINI_DECKS = [
   },
   {
     "id": "grass",
-    "name": "Pflanze · Chelterrar",
+    "name": "Baum-Bande",
+    "type": "Pflanze",
     "cards": {
       "BRS/120": 2,
       "BRS/121": 2,
@@ -66,7 +69,8 @@ export const MINI_DECKS = [
   },
   {
     "id": "lucario",
-    "name": "Kampf · Lucario",
+    "name": "Aura-Asse",
+    "type": "Kampf",
     "cards": {
       "BRS/78": 2,
       "BRS/79": 2,
@@ -89,7 +93,8 @@ export const MINI_DECKS = [
   },
   {
     "id": "bug-out",
-    "name": "Käfer · Maskeregen",
+    "name": "Käfer-Klub",
+    "type": "Pflanze",
     "cards": {
       "DLR/27": 2,
       "DLR/28": 2,
@@ -110,7 +115,8 @@ export const MINI_DECKS = [
   },
   {
     "id": "dragon",
-    "name": "Drachen · Grandiras",
+    "name": "Drachen-Donner",
+    "type": "Drache",
     "cards": {
       "30C/110": 2,
       "30C/111": 2,
@@ -132,7 +138,8 @@ export const MINI_DECKS = [
   },
   {
     "id": "solrock",
-    "name": "Kampf · Sonnfel",
+    "name": "Sonnen-Steine",
+    "type": "Kampf",
     "cards": {
       "MEG/72": 2,
       "MEG/73": 2,
@@ -152,7 +159,8 @@ export const MINI_DECKS = [
   },
   {
     "id": "psychic",
-    "name": "Psycho · Simsala",
+    "name": "Gedanken-Gilde",
+    "type": "Psycho",
     "cards": {
       "MEG/54": 2,
       "MEG/55": 2,
