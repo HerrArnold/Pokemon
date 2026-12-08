@@ -1,4 +1,5 @@
 (function(g){
+if(g.MESEngine)return;
 const cards={};
 function mon(name,type,hp,from,attacks){cards[name]={name,type,hp,from,attacks,kind:'pokemon',image:'cards/MES '+name+'.webp'}}
 const a=(name,cost,damage,effect='',value=0)=>({name,cost,damage,effect,value});

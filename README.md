@@ -97,3 +97,5 @@ Das kleine TCG hat 30 Karten und im Multiplayer 15 Minuten Spielzeit. Die Startw
 | Trank | 2 | Trank | 2 |
 | Tausch | 2 | Tausch | 2 |
 | **Total** | **30** | **Total** | **30** |
+
+Im Entwicklungszweig ist eine lokale Testpartie unter «Gegen Computer spielen → Kleines TCG» möglich. Die Handkarten unterstützen Anklicken und Ziehen. Die Vorschau zeigt gegnerische Handkarten und unerworbene Preise nur verdeckt. Das 30-Karten-Format wird in der Online-Lobby und in Turnieren erst angeboten, wenn der Mehrspielerablauf angeschlossen ist.

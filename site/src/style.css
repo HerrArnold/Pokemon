@@ -129,3 +129,52 @@
 .tournamentPanel th,.tournamentPanel td{text-align:left;padding:8px 6px;border-bottom:1px solid #8bb2ad55}
 .tournamentPanel .tournamentWinning{color:var(--gold)}
 .tournamentPanel [data-tournament-body]{display:grid;gap:12px}
+
+/* Local Mini-TCG board */
+.miniBoard{min-height:0;height:100dvh;overflow:auto;background:radial-gradient(ellipse at 50% 34%,#254849,#101e27 72%);padding:0 16px 16px}
+.miniHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #98b9b144}
+.miniHeader h1,.miniSide h2{font-size:1.1rem;letter-spacing:normal;margin:0;line-height:1.3}
+.miniMessage{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1050px;margin:8px auto}
+.miniMessage p{margin:0;font-size:.95rem;color:#e1eee8}
+.miniField{max-width:1050px;margin:auto;display:grid;gap:8px}
+.miniSide{display:grid;grid-template-columns:minmax(125px,1fr) minmax(0,3fr) minmax(125px,1fr);align-items:center;gap:10px;padding:10px;border:1px solid #8bb2ad45;border-radius:15px;background:#10252eb3}
+.miniSide.miniOwn{border-color:#8bb2ad88}
+.miniSideInfo{align-self:start;display:grid;gap:6px;font-size:.9rem}
+.miniSideInfo p{margin:0;color:#bcd3ce}
+.miniSideInfo button{justify-self:start}
+.miniPositions{display:flex;gap:5px;align-items:flex-start;justify-content:center;min-width:0}
+.miniSlot{display:flex;flex-direction:column;align-items:center;justify-content:start;padding:3px;width:min(24%,106px);min-width:0}
+.miniSlot>small,.miniPrices>small{color:#c6dbd7;display:block;text-align:center;padding-top:3px}
+.miniSlot button,.miniHand button,.miniPrize{border:1px solid #9cc5b755;border-radius:9px;padding:0;background:#112730;display:block;overflow:hidden;width:100%;aspect-ratio:5/7}
+.miniSlot button img,.miniHand button img,.miniPrize img{width:100%;height:100%;object-fit:contain;display:block}
+.miniSlot .miniEmpty{width:100%;aspect-ratio:5/7;display:grid;place-items:center;border:1px dashed #8bb2ad77;border-radius:9px;color:#b5c9c3;font-size:.8rem}
+.miniActive button,.miniActive .miniEmpty{border:2px solid #cbdf9c}
+.miniSlot.miniDropReady{outline:2px solid #f6d77e;outline-offset:2px}
+.miniStackStatus{margin:4px 0 0;display:flex;gap:3px;align-items:center;justify-content:center;font-size:clamp(9px,1.2vw,12px);white-space:nowrap}
+.miniStackStatus img{height:14px;width:11px;object-fit:contain}
+.miniPrices{display:grid;gap:5px;align-self:start}
+.miniPrizeRow{display:grid;grid-template-columns:repeat(3,minmax(0,42px));gap:4px;justify-content:center}
+.miniPrize{opacity:.95}
+.miniPrize:disabled{opacity:1;cursor:default}
+button.miniPrize:not(:disabled){outline:2px solid var(--gold)}
+.miniHand{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:4px}
+.miniHand button{width:clamp(47px,7vw,76px);min-width:0}
+.miniHand button:focus-visible,.miniSlot button:focus-visible,.miniPrize:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.miniHand button.miniCanPlay{border-color:#dfba67}
+.miniModalActions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.miniModalActions button,.miniMessage button{flex-shrink:0}
+.miniInspectCard{max-width:min(70vw,380px);max-height:60vh;width:auto;display:block;margin:auto}
+.miniDecks label{display:grid;gap:5px;margin-bottom:10px}
+.miniNotice{font-weight:bold;color:var(--gold)}
+@media(max-width:680px){
+  .miniBoard{padding:0 7px 10px}
+  .miniHeader h1{font-size:1rem}
+  .miniSide{grid-template-columns:minmax(0,4fr) minmax(85px,1.2fr);gap:6px;padding:6px}
+  .miniSideInfo{grid-column:1/-1;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .miniSideInfo h2{font-size:.9rem}
+  .miniSideInfo p{font-size:.8rem}
+  .miniSideInfo button{margin-left:auto}
+  .miniSideInfo button,.miniMessage button{padding:5px 8px}
+  .miniPositions{gap:3px}
+  .miniSlot{padding:1px}
+}
