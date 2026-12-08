@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MINI_DECKS, MINI_DECK_CARDS } from '../site/src/mini-tcg-catalog.js';
-import { attackDamage, createMiniTcgMatch, damageAmount, energyUnits, maxHp, missingEnergy, retreatCost, retreatPayments } from '../site/src/mini-tcg-match.js';
+import { attackDamage, createMiniTcgMatch, damageAmount, energyUnits, maxHp, miniHandRestriction, missingEnergy, retreatCost, retreatPayments } from '../site/src/mini-tcg-match.js';
 import { attacks, stadiums, trainers } from '../site/src/mini-tcg-match-effects.js';
 import { miniCardActionAreas, miniStadiumEffectArea } from '../site/src/mini-tcg-card-areas.js';
 import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniConditions } from '../site/src/mini-tcg-conditions.js';
+import { applyMiniTurnEffect, hasMiniTurnEffect, miniTurnEffects } from '../site/src/mini-tcg-turn-effects.js';
 
 function complete(flow) {
   for (const _ of flow) { /* These effects do not require a choice. */ }
@@ -97,7 +98,8 @@ test('one Luminous Energy cannot pay two symbols, and Ignition only triples on a
 test('Gravity Mountain reduces phase two HP, and weakness only applies in the Active Spot', () => {
   const attacker = unit('MEG/72', 0);
   const defender = unit('BRS/120', 1);
-  const state = { stadium: { id: 'SSP/177' }, players: [{ active: attacker }, { active: defender }], powerBoost: 30, turn: 2 };
+  const state = { stadium: { id: 'SSP/177' }, players: [{ active: attacker }, { active: defender }], turn: 2 };
+  applyMiniTurnEffect(state.players[0], 'fightingDamageBonus', 2, { amount: 30 });
   assert.equal(maxHp(state, unit('BRS/8', 0)), 160);
   assert.equal(maxHp(state, unit('BRS/7', 0)), 100);
   assert.equal(damageAmount(state, attacker, defender, 10), 80);
@@ -122,8 +124,9 @@ test('Screech applies on the next own turn, and Fade Out returns the full stack 
   const p = { active: miniras, hand: [] };
   const r = makeRules(p, {});
   r.state = { turn: 4 };
+  r.affect = (subject, kind, { turn, amount }) => applyMiniTurnEffect(subject, kind, turn, { amount });
   complete(attacks['30C/110'][0](r, miniras, defender));
-  assert.equal(defender.screechTurn, 6);
+  assert.deepEqual(miniTurnEffects(defender, 6).map(({ kind, amount }) => [kind, amount]), [['attackDamageTaken', 30]]);
   p.active = wadribie;
   r.returnUnit = (player, attacker, zone) => {
     player.active = null;
@@ -171,8 +174,10 @@ function pickAction(match, predicate) {
 
 test('damage records the attacker bonus, weakness or resistance, then the defending bonus in that order', () => {
   const attacker = unit('MEG/72', 0);
-  const defender = { ...unit('BRS/120', 1), screechTurn: 4 };
-  const state = { players: [{ active: attacker }, { active: defender }], powerBoost: 30, turn: 4 };
+  const defender = unit('BRS/120', 1);
+  const state = { players: [{ active: attacker }, { active: defender }], turn: 4 };
+  applyMiniTurnEffect(state.players[0], 'fightingDamageBonus', 4, { amount: 30 });
+  applyMiniTurnEffect(defender, 'attackDamageTaken', 4, { amount: 30 });
   assert.deepEqual(attackDamage(state, attacker, defender, 40),
     { base: 40, bonus: 30, weakness: 2, resistance: 0, after: 30, total: 170 });
   defender.stack = ['BRS/126'];
@@ -598,4 +603,89 @@ test('Bug Out shows the bottom seven to both sides before moving Pokémon and ot
   const p = match.state.players[0];
   assert.deepEqual(p.discard, ['ASC/198', 'HS/115', 'JTG/146']);
   assert.deepEqual(p.deck.slice().sort(), ['HS/118', 'DLR/27', 'DLR/6', 'DLR/58', 'PBL/9'].sort());
+});
+
+test('a retreat lock blocks manual payments and ends on the Bench while an Item can still switch Pokémon', () => {
+  const match = controlledTurn(p => {
+    p.active = unit('BRS/21', 0, ['HS/116']);
+    p.bench = [unit('BRS/126', 0), null, null];
+    p.hand = ['SVI/194'];
+    applyMiniTurnEffect(p.active, 'retreatLock', 2);
+  });
+  const p = match.state.players[0];
+  const locked = p.active;
+  assert.ok(!match.decision.options.some(a => a.kind === 'retreat'));
+  pickAction(match, a => a.kind === 'play' && a.card === 'SVI/194');
+  assert.equal(p.bench[0], locked);
+  assert.equal(locked.turnEffects, undefined);
+  assert.equal(p.bench[0].energy.length, 1);
+});
+
+test('Item and hand evolution locks affect only their player and expire without excluding other kinds of cards', () => {
+  const match = controlledTurn((p, q) => {
+    p.turns = 1;
+    p.active = { ...unit('BRS/24', 0), putOnTurn: 0 };
+    p.bench = [unit('BRS/21', 0), null, null];
+    p.hand = ['BRS/150', 'BRS/25', 'BRS/26', 'SSH/180', 'BRS/130', 'BLK/79', 'HS/116', 'BRS/126'];
+    p.deck = ['HS/116', 'HS/116', 'HS/116'];
+    q.deck = ['HS/120', 'HS/120', 'HS/120'];
+    applyMiniTurnEffect(p, 'itemLock', 2);
+    applyMiniTurnEffect(p, 'evolutionLock', 2);
+  });
+  const [p, q] = match.state.players;
+  assert.ok(match.decision.options.some(a => a.kind === 'tool'));
+  assert.ok(match.decision.options.some(a => a.kind === 'bench'));
+  assert.ok(match.decision.options.some(a => a.kind === 'attach'));
+  assert.ok(match.decision.options.some(a => a.card === 'BRS/130'));
+  assert.ok(!match.decision.options.some(a => ['BRS/150', 'BRS/25', 'SSH/180'].includes(a.card)));
+  assert.equal(miniHandRestriction(match.state, p, 'SSH/180'), 'itemLock');
+  assert.equal(miniHandRestriction(match.state, p, 'BRS/25'), 'evolutionLock');
+  assert.equal(miniHandRestriction(match.state, p, 'BLK/79'), null);
+  assert.equal(miniHandRestriction(match.state, q, 'BRS/150'), null);
+  pickAction(match, a => a.kind === 'end');
+  pickAction(match, a => a.kind === 'end');
+  assert.ok(match.decision.options.some(a => a.card === 'BRS/150'));
+  assert.ok(match.decision.options.some(a => a.card === 'BRS/25'));
+  assert.ok(match.decision.options.some(a => a.card === 'SSH/180'));
+});
+
+test('a lock on one Pokémon leaves another eligible evolution target playable', () => {
+  for (const targetedBoth of [false, true]) {
+    const match = controlledTurn(p => {
+      p.turns = 1;
+      p.active = { ...unit('BRS/24', 0), putOnTurn: 0 };
+      p.bench = [{ ...unit('BRS/24', 0), putOnTurn: 0 }, null, null];
+      p.hand = ['BRS/25', 'BRS/26', 'SSH/180'];
+      applyMiniTurnEffect(p.active, 'evolutionLock', 2);
+      if (targetedBoth) applyMiniTurnEffect(p.bench[0], 'evolutionLock', 2);
+    });
+    const p = match.state.players[0];
+    assert.equal(miniHandRestriction(match.state, p, 'BRS/25'), targetedBoth ? 'evolutionLock' : null);
+    assert.equal(miniHandRestriction(match.state, p, 'BRS/26'), targetedBoth ? 'evolutionLock' : null);
+    assert.deepEqual(match.decision.options.filter(a => a.kind === 'evolve').map(a => a.target), targetedBoth ? [] : [p.bench[0]]);
+    if (targetedBoth) assert.ok(!match.decision.options.some(a => a.card === 'SSH/180'));
+    else {
+      pickAction(match, a => a.card === 'SSH/180');
+      assert.deepEqual(p.bench[0].stack, ['BRS/24', 'BRS/26']);
+    }
+  }
+});
+
+test('extra retreat costs change the actual payment and public damage boosts belong to their owner and stack', () => {
+  const match = controlledTurn((p, q) => {
+    p.active = unit('BRS/78', 0, ['HS/120', 'HS/120', 'HS/120']);
+    p.bench = [unit('BRS/21', 0), null, null];
+    p.hand = ['MEG/124', 'MEG/124'];
+    q.active = unit('BRS/8', 1);
+    applyMiniTurnEffect(p.active, 'retreatCostIncrease', 2, { amount: 2 });
+  });
+  const [p, q] = match.state.players;
+  assert.equal(retreatCost(p.active, match.state), 3);
+  assert.ok(match.decision.options.filter(a => a.kind === 'retreat').every(a => a.payment.length === 3));
+  pickAction(match, a => a.card === 'MEG/124');
+  pickAction(match, a => a.card === 'MEG/124');
+  assert.equal(attackDamage(match.state, p.active, q.active, 50).bonus, 60);
+  assert.equal(hasMiniTurnEffect(q, 'fightingDamageBonus', 2), false);
+  pickAction(match, a => a.kind === 'end');
+  assert.equal(hasMiniTurnEffect(p, 'fightingDamageBonus', 3), false);
 });

@@ -145,7 +145,9 @@ export const trainers = {
   "Fresh Water Set": effect(r => r.field(r.p).some(u => u.damage), function* (r) {
     for (const unit of r.field(r.p)) unit.damage = Math.max(0, unit.damage - 20);
   }),
-  "Premium Power Pro": effect(any, function* (r) { r.state.powerBoost += 30; }),
+  "Premium Power Pro": effect(any, function* (r) {
+    r.affect(r.p, 'fightingDamageBonus', { turn: r.state.turn, amount: 30, stack: true });
+  }),
 };
 
 export const stadiums = {
@@ -311,7 +313,7 @@ export const attacks = {
   'DLR/2': [function* (r) { yield* searchBench(r, id => r.fullName(id) === 'Surskit', 2); }],
   'DLR/3': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n);
-    target.blockedTurn = r.state.turn + 1;
+    r.affect(target, 'attackLock');
   }, bugOut],
   'DLR/6': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n);
@@ -322,7 +324,9 @@ export const attacks = {
     yield* r.reveal(r.q, r.q.deck.slice(0, 1), { destinations: ['discard'], label: 'mill' });
     r.q.discard.push(...r.q.deck.splice(0, 1));
   }, bugOut],
-  '30C/110': [function* (r, attacker, target) { target.screechTurn = r.state.turn + 2; }],
+  '30C/110': [function* (r, attacker, target) {
+    r.affect(target, 'attackDamageTaken', { turn: r.state.turn + 2, amount: 30 });
+  }],
   'ASC/153': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n + (attacker.movedTurn === r.state.turn ? 90 : 0));
   }],

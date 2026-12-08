@@ -1,6 +1,8 @@
 import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
 import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, missingEnergy, pokemon, providesMiniEnergy, remainingHp } from './mini-tcg-match.js';
 
+import { hasMiniTurnEffect } from './mini-tcg-turn-effects.js';
+
 const deckCards = Object.fromEntries(MINI_DECKS.map(deck => [deck.id, Object.keys(deck.cards)]));
 const signature = {
   fire: ['BRS/21', 'BRS/26', 'BRS/24', 'BRS/25'],
@@ -68,7 +70,7 @@ function attackValue(state, player, unit, attack, index, opponent) {
       if (index === 1) {
         base = Math.min(player.deck.length, 7) * 17;
         bonus = player.deck.length > 5 ? 8 : 0;
-      } else if (id === 'DLR/3') bonus = opponent.active.blockedTurn === state.turn + 1 ? 0 : 66;
+      } else if (id === 'DLR/3') bonus = hasMiniTurnEffect(opponent.active, 'attackLock', state.turn + 1) ? 0 : 66;
       else if (id === 'DLR/6') penalty = bench.length ? 20 : 1000;
       else if (id === 'DLR/58') bonus = target.poison ? 0 : 24;
       else if (id === 'PBL/9') bonus = opponent.deck.length <= 1 ? 120 : 6;
@@ -218,7 +220,7 @@ function actionValue(state, p, q, a, strategy) {
     case 'retreat': {
       const current = bestAttack(state, p, q, p.active);
       const after = bestAttack(state, p, q, a.target, { moved: true });
-      const blocked = p.active.blockedTurn === state.turn || p.active.confused;
+      const blocked = hasMiniTurnEffect(p.active, 'attackLock', state.turn) || p.active.confused;
       const cost = a.payment.length;
       const upgrade = after - current + (blocked ? 49 : 0) - 22 * cost;
       const save = remainingHp(state, p.active) <= 40 && p.active.energy.length >= 1 ? 17 : 0;
@@ -256,7 +258,7 @@ function trainerValue(state, p, q, a, strategy) {
       if (power > 0 && power < hp && power + 60 >= hp) return 250;
       return -3;
     }
-    case 'Switch': return bestAttack(state, p, q, p.active) + 25 < Math.max(0, ...benched(p).map(u => bestAttack(state, p, q, u, { moved: true }))) || p.active.blockedTurn === state.turn ? 240 : -4;
+    case 'Switch': return bestAttack(state, p, q, p.active) + 25 < Math.max(0, ...benched(p).map(u => bestAttack(state, p, q, u, { moved: true }))) || hasMiniTurnEffect(p.active, 'attackLock', state.turn) ? 240 : -4;
     case "Boss's Orders": {
       const power = bestAttack(state, p, q, p.active);
       return power < remainingHp(state, q.active) && benched(q).some(u => remainingHp(state, u) <= power) ? 306 : -7;

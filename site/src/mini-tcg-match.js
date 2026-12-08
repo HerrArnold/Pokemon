@@ -2,6 +2,7 @@ import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
 import { MINI_TCG_SETUP } from './mini-tcg-setup.js';
 import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniConditions } from './mini-tcg-conditions.js';
 import { abilities, attacks, evolutionTriggers, stadiums, trainers } from './mini-tcg-match-effects.js';
+import { applyMiniTurnEffect, expireMiniTurnEffects, hasMiniTurnEffect, miniTurnEffectAmount } from './mini-tcg-turn-effects.js';
 
 const { openingHandSize: handSize, prizeCount: prizeSize, benchSlots: benchSize } = MINI_TCG_SETUP;
 const energySymbols = { Grass: 'G', Fire: 'R', Water: 'W', Lightning: 'L', Psychic: 'P', Fighting: 'F', Darkness: 'D', Metal: 'M', Colorless: 'C' };
@@ -48,10 +49,10 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
 
   const from = cardOf(attacker);
   const to = cardOf(target);
-  if (from.type === 'Fighting') result.bonus = state.powerBoost ?? 0;
+  if (from.type === 'Fighting') result.bonus = miniTurnEffectAmount(state.players[attacker.owner], 'fightingDamageBonus', state.turn);
   if (!ignoreWeakness && from.type === to.weakness) result.weakness = 2;
   if (!ignoreResistance && from.type === to.resistance) result.resistance = 30;
-  if (target.screechTurn === state.turn) result.after = 30;
+  result.after = miniTurnEffectAmount(target, 'attackDamageTaken', state.turn);
   result.total = Math.max(0, (base + result.bonus) * result.weakness - result.resistance + result.after);
   return result;
 }
@@ -97,8 +98,7 @@ function bench(state, player, id, index = player.bench.indexOf(null)) {
 
 function resetActiveEffects(unit) {
   clearMiniConditions(unit);
-  delete unit.blockedTurn;
-  delete unit.screechTurn;
+  delete unit.turnEffects;
 }
 
 function switchActive(state, player, target) {
@@ -141,11 +141,35 @@ function oldEnough(state, player, unit) {
   return unit.putOnTurn < state.turn && unit.evolvedTurn !== state.turn && player.turns > 1;
 }
 
-function canEvolve(state, player, unit, id) {
+function canNormallyEvolve(state, player, unit, id) {
   const target = cards[id];
   const current = cardOf(unit);
   const eevee = current.species === 'Eevee' && player.active === unit;
   return target.evolvesFrom === current.species && (eevee || oldEnough(state, player, unit));
+}
+
+function canUseCandy(state, player, unit, id) {
+  return basic(unit.stack.at(-1)) && stage2Basics.get(cards[id].species) === cardOf(unit).species && oldEnough(state, player, unit);
+}
+
+function evolutionLocked(state, player, unit) {
+  return [player, unit].some(subject => hasMiniTurnEffect(subject, 'evolutionLock', state.turn));
+}
+
+export function miniHandRestriction(state, player, id) {
+  const card = cards[id];
+  const itemsLocked = hasMiniTurnEffect(player, 'itemLock', state.turn);
+  if (card.kind === 'Item' && itemsLocked) return 'itemLock';
+  if (card.kind !== 'pokemon' || !card.stage) return null;
+  if (hasMiniTurnEffect(player, 'evolutionLock', state.turn)) return 'evolutionLock';
+  const canTryCandy = card.stage === 2 && !itemsLocked && player.hand.some(id => cards[id].rule === 'Rare Candy');
+  const candidates = field(player).filter(unit => canNormallyEvolve(state, player, unit, id) ||
+    (canTryCandy && canUseCandy(state, player, unit, id)));
+  return candidates.length && candidates.every(unit => evolutionLocked(state, player, unit)) ? 'evolutionLock' : null;
+}
+
+export function miniRetreatLocked(state, unit) {
+  return [unit, state.players[unit.owner]].some(subject => hasMiniTurnEffect(subject, 'retreatLock', state.turn));
 }
 
 function* evolve(r, target, id, fromHand) {
@@ -175,12 +199,13 @@ function combinations(array, total) {
   return result;
 }
 
-export function retreatCost(unit) {
-  return Math.max(0, cardOf(unit).retreat - (unit.tool === 'BLK/79' ? 2 : 0));
+export function retreatCost(unit, state) {
+  const increase = state ? miniTurnEffectAmount(unit, 'retreatCostIncrease', state.turn) : 0;
+  return Math.max(0, cardOf(unit).retreat + increase - (unit.tool === 'BLK/79' ? 2 : 0));
 }
 
-export function retreatPayments(unit) {
-  const cost = retreatCost(unit);
+export function retreatPayments(unit, state) {
+  const cost = retreatCost(unit, state);
   if (!cost) return [[]];
   return Array.from({ length: Math.min(cost, unit.energy.length) }, (_, i) => i + 1)
     .flatMap(n => combinations(unit.energy, n))
@@ -241,6 +266,9 @@ function rulesFor(state) {
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
     },
+    affect(subject, kind, { turn = state.turn + 1, amount, stack } = {}) {
+      applyMiniTurnEffect(subject, kind, turn, { source: r.source, amount, stack });
+    },
     placeCounters(target, points) {
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
@@ -250,7 +278,7 @@ function rulesFor(state) {
       target.energy.push(id);
     },
     oldEnough: target => oldEnough(state, p, target),
-    candy: (target, id) => basic(target.stack.at(-1)) && stage2Basics.get(cards[id].species) === cardOf(target).species && oldEnough(state, p, target),
+    candy: (target, id) => canUseCandy(state, p, target, id) && !evolutionLocked(state, p, target),
     pickUnits: (player, prompt, units, optional = false) => choose(player, prompt, units.map(unit => unitChoice(unit)), {
       optional, source: r.source, force: Boolean(state.motion && player.index === 0),
     }),
@@ -321,7 +349,9 @@ function legalActions(r) {
       for (const slot of openBenchSlots(p)) actions.push({ ...action, kind: 'bench', slot });
     }
     if (card.kind === 'pokemon' && card.stage) {
-      for (const target of field(p).filter(unit => canEvolve(state, p, unit, id))) actions.push({ ...action, kind: 'evolve', target });
+      for (const target of field(p).filter(unit => canNormallyEvolve(state, p, unit, id) && !evolutionLocked(state, p, unit))) {
+        actions.push({ ...action, kind: 'evolve', target });
+      }
     }
     if (energy(id) && !state.attached) {
       for (const target of field(p)) actions.push({ ...action, kind: 'attach', target });
@@ -331,7 +361,8 @@ function legalActions(r) {
     }
     if (card.kind === 'Stadium' && !state.playedStadium && cards[state.stadium?.id]?.rule !== card.rule) actions.push({ ...action, kind: 'stadium' });
     const trainer = trainers[card.rule];
-    const trainerWindow = card.kind === 'Item' || (card.kind === 'Supporter' && !state.supporter && state.turn !== 1);
+    const trainerWindow = (card.kind === 'Item' && !hasMiniTurnEffect(p, 'itemLock', state.turn)) ||
+      (card.kind === 'Supporter' && !state.supporter && state.turn !== 1);
     if (trainer && trainerWindow && trainer.legal(r)) actions.push(action);
   }
   for (const target of field(p)) {
@@ -341,12 +372,12 @@ function legalActions(r) {
   }
   const stadium = stadiums[state.stadium?.id];
   if (stadium && !state.usedStadium.has(state.stadium.id) && stadium.legal(r)) actions.push({ kind: 'useStadium', card: state.stadium.id });
-  if (!state.retreated && canAttackOrRetreat(p.active) && benched(p).length) {
-    for (const payment of retreatPayments(p.active)) {
+  if (!state.retreated && canAttackOrRetreat(p.active) && !miniRetreatLocked(state, p.active) && benched(p).length) {
+    for (const payment of retreatPayments(p.active, state)) {
       for (const target of benched(p)) actions.push({ kind: 'retreat', target, payment });
     }
   }
-  if (state.turn !== 1 && canAttackOrRetreat(p.active) && p.active.blockedTurn !== state.turn) {
+  if (state.turn !== 1 && canAttackOrRetreat(p.active) && !hasMiniTurnEffect(p.active, 'attackLock', state.turn)) {
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
       if (!missingEnergy(p.active, attack.cost)) actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
@@ -465,7 +496,11 @@ function* playMatch(state) {
     const p = state.players[state.current];
     state.turn++;
     p.turns++;
-    Object.assign(state, { attached: false, supporter: null, playedStadium: false, usedStadium: new Set(), retreated: false, powerBoost: 0, lunarUsed: false });
+    for (const player of state.players) {
+      expireMiniTurnEffects(player, state.turn);
+      for (const unit of field(player)) expireMiniTurnEffects(unit, state.turn);
+    }
+    Object.assign(state, { attached: false, supporter: null, playedStadium: false, usedStadium: new Set(), retreated: false, lunarUsed: false });
     if (!p.deck.length) {
       state.result = { winner: 1 - p.index, reason: 'deck' };
       break;
@@ -497,7 +532,7 @@ export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, t
   const decks = deckIds.map(id => MINI_DECKS.find(deck => deck.id === id));
   if (decks.length !== 2 || decks.some(d => !d) || ![0, 1].includes(first)) throw new Error('Choose two Mini-TCG decks and a starting player');
   const state = {
-    turn: 0, nextId: 1, current: first, random, tiebreaker, result: null, stadium: null, powerBoost: 0,
+    turn: 0, nextId: 1, current: first, random, tiebreaker, result: null, stadium: null,
     motion: captureMotion ? [] : null,
     players: decks.map((deck, index) => ({
       index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], prizes: [],

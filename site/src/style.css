@@ -436,23 +436,31 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .miniStatus-paralyzed { --condition: #ffe475; --effect-color: #ffc351; }
 .miniStatus-confused { --condition: #c9a9ff; --effect-color: #bd8cff; }
 .miniConditionOverlay {
-  position: absolute; inset: 0; opacity: .72;
-  background: radial-gradient(ellipse at 55% 52%, transparent 38%, color-mix(in srgb, var(--effect-color) 37%, transparent));
+  position: absolute; inset: 0; opacity: .86;
+  background: radial-gradient(ellipse at 53% 51%, transparent 30%, color-mix(in srgb, var(--effect-color) 65%, transparent) 100%);
+  box-shadow: inset 0 0 8px color-mix(in srgb, var(--condition) 60%, transparent);
   animation: miniConditionPulse 2.7s ease-in-out infinite alternate;
 }
 .miniConditionOverlay i {
-  position: absolute; top: 29%; right: 14%; color: var(--condition); text-shadow: 0 1px 5px #13222a;
-  font-size: clamp(13px, 2.2vw, 26px); font-style: normal; font-weight: 900; line-height: 1;
+  position: absolute; top: 22%; right: 7%; color: var(--condition);
+  display: grid; place-items: center; min-width: 1.2em; min-height: 1.16em;
+  background: radial-gradient(closest-side, #101d30d6 15%, transparent);
+  text-shadow: 0 0 3px #13222a, 0 2px 4px #13222a, 0 0 9px var(--effect-color);
+  -webkit-text-stroke: 1px #172333; paint-order: stroke fill;
+  font-size: clamp(20px, 3.3vw, 38px); font-style: normal; font-weight: 900; line-height: 1;
   animation: miniStatusFloat 2.3s ease-in-out infinite alternate;
 }
-.miniConditionOverlay i:nth-child(2) { top: 58%; right: 66%; font-size: .9em; animation-delay: .35s; }
+.miniConditionOverlay i:nth-child(2) { top: 57%; right: 61%; font-size: clamp(16px, 2.6vw, 30px); animation-delay: .35s; }
 .miniConditionOverlay.miniStatus-burn {
   background: radial-gradient(ellipse at 30% 105%, #ef623dc9, transparent 52%),
     radial-gradient(ellipse at 80% 105%, #ffc37095, transparent 51%);
 }
-.miniConditionOverlay.miniStatus-burn i { font-size: 0; top: 62%; }
-.miniConditionOverlay.miniStatus-burn i::after { content: '🔥'; font-size: clamp(12px, 1.8vw, 22px); }
-.miniConditionOverlay.miniStatus-burn i:nth-child(2) { top: 69%; right: 68%; }
+.miniConditionOverlay.miniStatus-poison i { top: 28%; right: 56%; }
+.miniConditionOverlay.miniStatus-poison i:nth-child(2) { top: 63%; right: 11%; }
+.miniConditionOverlay.miniStatus-burn i { top: 62%; right: 9%; }
+.miniConditionOverlay.miniStatus-burn i:nth-child(2) { top: 71%; right: 65%; }
+.miniConditionOverlay.miniStatus-asleep i { top: 24%; right: 12%; font-size: clamp(15px, 2.5vw, 29px); }
+.miniConditionOverlay.miniStatus-asleep i:nth-child(2) { top: 42%; right: 57%; }
 .miniConditionTokens {
   position: absolute; top: 12%; left: 4%; z-index: 3; display: flex; gap: 2px; pointer-events: none;
 }
@@ -462,8 +470,8 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
   background: #15262f; font-size: .68rem; font-weight: 900; line-height: 1;
 }
 .miniPreviewImage .miniConditionToken { min-width: 24px; height: 24px; font-size: .88rem; }
-@keyframes miniConditionPulse { from { opacity: .46; } to { opacity: .78; } }
-@keyframes miniStatusFloat { from { transform: translateY(4px) rotate(-10deg); } to { transform: translateY(-4px) rotate(8deg); } }
+@keyframes miniConditionPulse { from { opacity: .66; } to { opacity: .94; } }
+@keyframes miniStatusFloat { from { transform: translateY(5px) rotate(-12deg); } to { transform: translateY(-6px) rotate(10deg) scale(1.08); } }
 .miniEvolutionFlash { animation: miniEvolutionLight .45s ease-out both; }
 @keyframes miniEvolutionLight {
   0%, 100% { filter: none; }
@@ -541,4 +549,75 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .miniCoinDialog .coinResult { font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) {
   .miniPublicCards button { transition: none; }
+}
+
+.miniEffectsList {
+  width: 100%; min-width: 0; margin: 0; padding: 0; list-style: none;
+  display: grid; gap: 3px; text-align: left;
+}
+.miniEffectEntry {
+  --effect-accent: #ffaaa3;
+  display: grid; grid-template-columns: 1.15em minmax(0, 1fr); gap: .3em;
+  align-items: start; padding: 3px 4px; border-radius: 5px;
+  background: color-mix(in srgb, var(--effect-accent) 10%, #142c34);
+  color: #f3f7f4; font-size: clamp(.68rem, 1.25vw, .8rem); line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+.miniEffectEntry b {
+  display: grid; place-items: center; width: 1.12em; height: 1.12em;
+  border: 1px solid var(--effect-accent); border-radius: 50%;
+  color: var(--effect-accent); line-height: .75;
+}
+.miniEffectPositive { --effect-accent: #aaf0b3; }
+.miniOwnHandCards button { position: relative; isolation: isolate; }
+.miniDamageMarker, .miniToolArt { z-index: 3; }
+.miniChainLock {
+  position: absolute; inset: 0; z-index: 2; overflow: hidden;
+  border-radius: 6px; pointer-events: none;
+  background: linear-gradient(155deg, #131b35a0, transparent 40%, #11172857 64%, #111930a6);
+}
+.miniChainRail {
+  position: absolute; top: 50%; left: -12%; width: 124%; height: 16%;
+  transform: translateY(-50%) rotate(-29deg);
+  filter: drop-shadow(0 2px 2px #101728e6);
+}
+.miniChainRail:nth-child(2) {
+  top: 56%; transform: translateY(-50%) rotate(24deg);
+}
+.miniChainLinks {
+  display: flex; align-items: center; height: 100%;
+  animation: miniChainSway 1.4s ease-in-out infinite alternate;
+}
+.miniChainRail:nth-child(2) .miniChainLinks { animation-delay: -.65s; }
+.miniChainLinks i {
+  flex: 0 0 16%; height: 54%; margin-inline-end: -3.35%;
+  border: clamp(1px, .32vw, 3px) solid #d2d9e6;
+  border-bottom-color: #75829c; border-radius: 45%;
+  box-shadow: 0 0 0 1px #212b41, inset 0 0 0 1px #35405a;
+}
+.miniChainLinks i:nth-child(even) {
+  height: 28%; border-radius: 40%; border-color: #969fb8 #cbd7ed #606b81 #b6c3db;
+}
+.miniChainClasp {
+  position: absolute; top: 50%; left: 50%; width: 19%; height: 15%;
+  transform: translate(-50%, -25%);
+  border: 1px solid #f3db8b; border-radius: 19%;
+  background: linear-gradient(#ead691, #99713c); box-shadow: 0 2px 4px #132031;
+}
+.miniChainClasp::before {
+  content: ''; position: absolute; bottom: 95%; left: 19%; width: 62%; height: 68%;
+  border: clamp(1px, .22vw, 2px) solid #eddfb1; border-bottom: 0;
+  border-radius: 50% 50% 0 0; box-shadow: 0 -1px 2px #1e2938;
+}
+.miniChainClasp::after {
+  content: ''; position: absolute; width: 19%; height: 32%; top: 38%; left: 40%;
+  border-radius: 50% 50% 25% 25%; background: #3b2c21;
+}
+@keyframes miniChainSway {
+  from { transform: translateX(-3%) translateY(-4%); filter: brightness(.93); }
+  to { transform: translateX(3%) translateY(4%); filter: brightness(1.18); }
+}
+.miniRestrictionNote { text-align: center; margin-bottom: 0; color: #ffcdc2; }
+@media (prefers-reduced-motion: reduce) {
+  .miniChainLinks { animation: none; }
 }

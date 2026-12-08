@@ -1,9 +1,10 @@
 import { MINI_DECKS, MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
-import { cardOf, createMiniTcgMatch, energyUnits, maxHp, remainingHp, retreatCost } from './mini-tcg-match.js';
+import { cardOf, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
 import { queueMiniOpponent } from './mini-tcg-opponent-motion.js';
 import { miniCardActionAreas, miniStadiumEffectArea } from './mini-tcg-card-areas.js';
 import { miniSpecialConditions } from './mini-tcg-conditions.js';
+import { miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
 import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js';
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
@@ -167,12 +168,14 @@ function bindChoices(container, close = false) {
   });
 }
 
-function inspect(id, choices, prompt) {
+function inspect(id, choices, prompt, restriction) {
   const targets = choices.length && choices.every(([action]) => ['attach', 'tool', 'evolve'].includes(action.kind));
   const buttons = targets ? '<button type="button" data-mini-pick-target class="primary">' +
     (choices[0][0].kind === 'evolve' ? 'Entwickeln' : 'Anlegen') + '</button>' :
     choices.map(([a, i]) => button(i, actionName(a, prompt))).join('');
-  const dialog = showCardDetails(image(id, 'miniInspectCard'), buttons);
+  const view = restriction ? '<div class="miniPreviewImage">' + image(id, 'miniInspectCard') +
+    lockedChains(restriction) + '</div><p class="miniRestrictionNote">' + h(miniEffectText[restriction]()) + '</p>' : image(id, 'miniInspectCard');
+  const dialog = showCardDetails(view, buttons);
   if (targets) dialog.querySelector('[data-mini-pick-target]').onclick = () => chooseHandTarget(choices);
 }
 
@@ -207,7 +210,7 @@ function unitControls(unit, choices, retreats) {
     return area ? cardHit(area, actionName(action), 'data-mini-choice="' + index + '"', action.kind) : '';
   });
   if (retreats.length) {
-    controls.push(cardHit(areas.retreat, 'Rückzug · ' + retreatCost(unit) + ' Energie', 'data-mini-card-retreat', 'retreat'));
+    controls.push(cardHit(areas.retreat, 'Rückzug · ' + retreatCost(unit, match.state) + ' Energie', 'data-mini-card-retreat', 'retreat'));
   }
   return controls.join('');
 }
@@ -281,7 +284,7 @@ function chooseRetreatTarget(target) {
     play(payments[0][1]);
     return;
   }
-  const cost = retreatCost(active);
+  const cost = retreatCost(active, match.state);
   const readableCost = cost + (cost === 1 ? ' Energie-Einheit ablegen.' : ' Energie-Einheiten ablegen.');
   const options = payments.map(([action, index]) => {
     const ids = action.payment.map(i => active.energy[i]);
@@ -499,11 +502,64 @@ function energyBadges(unit) {
     }).join('') + '</div>';
 }
 
+const miniEffectText = {
+  fightingDamageBonus: amount => 'Kampf-Attacken +' + amount + ' Schaden',
+  attackDamageTaken: amount => '+' + amount + ' Schaden durch Attacken',
+  retreatCostIncrease: amount => '+' + amount + (amount === 1 ? ' Rückzugsenergie' : ' Rückzugsenergien'),
+  retreatLock: () => 'Rückzug gesperrt',
+  itemLock: () => 'Keine Items spielen',
+  evolutionLock: () => 'Entwicklungen aus der Hand gesperrt',
+  attackLock: () => 'Attacken gesperrt',
+};
+
+function lockedChains(kind, label) {
+  const links = '<i></i>'.repeat(8);
+  const rail = '<span class="miniChainLinks">' + links + '</span>';
+  return '<span class="miniChainLock" data-mini-lock="' + kind + '"' +
+    (label ? ' role="img" aria-label="' + h(label) + '"' : ' aria-hidden="true"') + '>' +
+    '<span class="miniChainRail">' + rail + '</span><span class="miniChainRail">' + rail + '</span>' +
+    '<span class="miniChainClasp" aria-hidden="true"></span></span>';
+}
+
+function activeEffects(player) {
+  const { turn, stadium } = match.state;
+  const effects = [];
+  const add = (positive, text, source) => effects.push({ positive, text, source });
+  const listTimed = (subject, label = '') => {
+    for (const effect of miniTurnEffects(subject, turn)) {
+      const text = miniEffectText[effect.kind]?.(effect.amount);
+      if (text) add(effect.kind === 'fightingDamageBonus', label + text, cards[effect.source]?.name);
+    }
+  };
+  listTimed(player);
+  for (const unit of field(player)) {
+    const { name, retreat } = cardOf(unit);
+    const label = name + ' · ';
+    listTimed(unit, label);
+    if (unit.tool === 'BLK/79') {
+      const saved = retreat + miniTurnEffectAmount(unit, 'retreatCostIncrease', turn) - retreatCost(unit, match.state);
+      if (saved) add(true, label + '−' + saved + (saved === 1 ? ' Rückzugsenergie' : ' Rückzugsenergien'), cards[unit.tool].name);
+    }
+    for (const condition of miniSpecialConditions) {
+      if (unit[condition.key]) add(false, label + condition.name);
+    }
+  }
+  if (stadium?.id === 'SSP/177') add(false, 'Phase 2 −30 KP', cards[stadium.id].name);
+  if (!effects.length) return '';
+  return '<ul class="miniEffectsList" aria-label="' + (player.index ? 'Aktive Effekte des Computers' : 'Deine aktiven Effekte') + '">' +
+    effects.map(({ positive, text, source }) => '<li class="miniEffectEntry ' + (positive ? 'miniEffectPositive' : 'miniEffectNegative') +
+      '"' + (source ? ' title="' + h(source) + '"' : '') + '><b aria-hidden="true">' + (positive ? '+' : '−') +
+      '</b><span>' + h(text) + '</span></li>').join('') + '</ul>';
+}
+
 function conditionMarks(unit) {
   const conditions = miniSpecialConditions.filter(({ key }) => unit[key]);
   if (!conditions.length) return '';
-  const overlays = conditions.map(({ key, symbol }) => '<span class="miniConditionOverlay miniStatus-' + key +
-    '"><i>' + h(symbol) + '</i><i>' + h(symbol) + '</i></span>').join('');
+  const visuals = { burn: '🔥', paralyzed: '⚡︎' };
+  const overlays = conditions.map(({ key, symbol }) => {
+    const mark = h(visuals[key] ?? symbol);
+    return '<span class="miniConditionOverlay miniStatus-' + key + '"><i>' + mark + '</i><i>' + mark + '</i></span>';
+  }).join('');
   const tokens = conditions.map(({ key, name, symbol }) => '<span class="miniConditionToken miniStatus-' + key +
     '" role="img" aria-label="' + h(name) + '" title="' + h(name) + '">' + h(symbol) + '</span>').join('');
   return '<div class="miniConditionWash" aria-hidden="true">' + overlays +
@@ -515,12 +571,14 @@ function pokemonMarkers(unit) {
     unit.damage + ' Schaden">' + unit.damage + '</span>' : '';
   const tool = unit.tool ? '<span class="miniToolArt" role="img" aria-label="' +
     h(cards[unit.tool].name) + '">' + image(unit.tool, '', true) + '</span>' : '';
-  return conditionMarks(unit) + damage + tool;
+  const locked = match.state.players[unit.owner].active === unit && miniRetreatLocked(match.state, unit);
+  return conditionMarks(unit) + (locked ? lockedChains('retreatLock', 'Rückzug gesperrt') : '') + damage + tool;
 }
 
 function pokemonDetails(unit) {
   const hp = Math.max(0, remainingHp(match.state, unit)) + ' von ' + maxHp(match.state, unit) + ' KP';
-  return [hp, unit.damage ? unit.damage + ' Schaden' : '', unit.tool ? cards[unit.tool].name : '',
+  const retreat = miniRetreatLocked(match.state, unit) ? 'Rückzug gesperrt' : 'Rückzug · ' + retreatCost(unit, match.state) + ' Energie';
+  return [hp, unit.damage ? unit.damage + ' Schaden' : '', unit.tool ? cards[unit.tool].name : '', retreat,
     ...miniSpecialConditions.filter(({ key }) => unit[key]).map(({ name }) => name)]
     .filter(Boolean).join(' · ');
 }
@@ -541,7 +599,6 @@ function slot(player, index, decision) {
     return '<div class="' + cls + '"' + attributes + '><div class="miniCovered">' + back() + '</div><small>' + label + '</small></div>';
   }
   const id = unit.stack.at(-1);
-  const attackBlocked = unit.blockedTurn === match.state.turn;
   const effectTarget = choosingUnits(decision) ? actionsWhere(decision, a => a.target === unit)[0] : null;
   const pick = effectTarget ?? pendingTarget?.find(([action]) => action.target === unit);
   const totalCards = unit.stack.length + unit.energy.length + Number(Boolean(unit.tool));
@@ -552,8 +609,7 @@ function slot(player, index, decision) {
     (pick ? ' data-mini-choice="' + pick[1] + '"' :
       retreatTarget ? ' data-mini-retreat-target="' + index + '"' : ' data-inspect') +
     ' aria-label="' + h(stackLabel) + '" title="' + h(pokemonDetails(unit)) + '">' + image(id) + '</button>' +
-    pokemonMarkers(unit) + '</div>' + energyBadges(unit) +
-    (attackBlocked ? '<small>Attacke gesperrt</small>' : '') + '</div>';
+    pokemonMarkers(unit) + '</div>' + energyBadges(unit) + '</div>';
 }
 
 function benchRow(player, decision) {
@@ -571,7 +627,7 @@ function prizeArea(player, decision) {
     return '<span class="miniPrize" data-prize-index="' + i + '" aria-hidden="true">' + back() + '</span>';
   }).join('');
   return '<section class="miniPrices ' + (player.index ? 'miniOpponentPrices' : 'miniYourPrices') + '"><h2>' + owner +
-    ' · ' + h(deckLabels[player.deckId]) + '</h2><div class="miniPrizeRow">' + prizes + '</div><small>' +
+    ' · ' + h(deckLabels[player.deckId]) + '</h2>' + activeEffects(player) + '<div class="miniPrizeRow">' + prizes + '</div><small>' +
     player.prizes.length + ' Preiskarten</small></section>';
 }
 
@@ -630,7 +686,7 @@ function clearDrag() {
   activeDrag = null;
 }
 
-function connectHandCard(control, id, choices, decision) {
+function connectHandCard(control, id, choices, decision, restriction) {
   const targets = new Map();
   for (const [action, index] of choices) {
     const selector = dropTarget(action, decision.prompt, match.state.players[0]);
@@ -651,7 +707,7 @@ function connectHandCard(control, id, choices, decision) {
       ignoreClick = false;
       return;
     }
-    inspect(id, choices, decision?.prompt);
+    inspect(id, choices, decision?.prompt, restriction);
   };
   if (targets.size === 0) return;
   control.classList.add('miniDraggable');
@@ -713,9 +769,10 @@ function connectHandCard(control, id, choices, decision) {
 function hand(player, decision) {
   return player.hand.map((id, index) => {
     const chosen = handActions(decision, id, index);
-    const label = cards[id].name + (chosen.length ? ' · spielbar' : '');
+    const restriction = miniHandRestriction(match.state, player, id);
+    const label = cards[id].name + (chosen.length ? ' · spielbar' : restriction ? ' · ' + miniEffectText[restriction]() : '');
     return '<button type="button" data-mini-hand="' + index + '" ' + (chosen.length ? 'class="miniCanPlay" ' : '') +
-      'aria-label="' + h(label) + '">' + image(id) + '</button>';
+      'aria-label="' + h(label) + '">' + image(id) + (restriction ? lockedChains(restriction) : '') + '</button>';
   }).join('');
 }
 
@@ -746,7 +803,7 @@ function bind(decision) {
   root.querySelectorAll('[data-mini-hand]').forEach(control => {
     const index = Number(control.dataset.miniHand);
     const id = own.hand[index];
-    connectHandCard(control, id, handActions(decision, id, index), decision);
+    connectHandCard(control, id, handActions(decision, id, index), decision, miniHandRestriction(match.state, own, id));
   });
 
   root.querySelectorAll('[data-slot] [data-inspect]').forEach(control => {
