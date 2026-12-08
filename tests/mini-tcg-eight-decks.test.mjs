@@ -689,3 +689,27 @@ test('extra retreat costs change the actual payment and public damage boosts bel
   pickAction(match, a => a.kind === 'end');
   assert.equal(hasMiniTurnEffect(p, 'fightingDamageBonus', 3), false);
 });
+
+test('an attack can choose a specific opposing attack and that choice leaves the other attack usable', () => {
+  const attack = MINI_DECK_CARDS['BRS/6'].attacks[0];
+  const match = controlledTurn((p, q) => {
+    p.active = unit('BRS/6', 0, ['HS/115']);
+    q.active = unit('BRS/26', 1, ['HS/116', 'HS/116']);
+  }, false, true);
+  attack.lockAttack = true;
+  try {
+    pickAction(match, a => a.kind === 'attack' && a.attackIndex === 0);
+    assert.equal(match.decision.prompt, 'lockAttack');
+    assert.deepEqual(match.decision.options.map(a => a.attack.name), ['Infernalischer Wirbel', 'Brennender Schuss']);
+    pickAction(match, a => a.attackIndex === 0);
+  } finally {
+    delete attack.lockAttack;
+  }
+  assert.equal(match.decision.player, 1);
+  assert.deepEqual(match.decision.options.filter(a => a.kind === 'attack').map(a => a.attack.name), ['Brennender Schuss']);
+  assert.equal(match.takeMotion().find(e => e.kind === 'attackLock').attack, 'Infernalischer Wirbel');
+  const defender = match.state.players[1].active;
+  assert.equal(miniTurnEffects(defender, match.state.turn).find(effect => effect.kind === 'attackLock').attackIndex, 0);
+  pickAction(match, a => a.kind === 'end');
+  assert.equal(miniTurnEffects(defender, match.state.turn).length, 0);
+});

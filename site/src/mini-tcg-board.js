@@ -4,7 +4,7 @@ import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
 import { queueMiniOpponent } from './mini-tcg-opponent-motion.js';
 import { miniCardActionAreas, miniStadiumEffectArea } from './mini-tcg-card-areas.js';
 import { miniSpecialConditions } from './mini-tcg-conditions.js';
-import { miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
+import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
 import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js';
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
@@ -36,6 +36,7 @@ const prompts = {
   recycle: 'Wähle eine Karte zum Zurückmischen.',
   gust: 'Wähle ein gegnerisches Bank-Pokémon zum Einwechseln.',
   snipe: 'Wähle das Ziel der Attacke.',
+  lockAttack: 'Wähle die Attacke, die du sperren möchtest.',
   returnBench: 'Wähle ein gegnerisches Bank-Pokémon zum Zurückmischen.',
   switch: 'Wähle ein Pokémon zum Einwechseln.',
   forcedSwitch: 'Wähle das Bank-Pokémon, das du einwechselst.',
@@ -119,7 +120,8 @@ function actionName(a, prompt) {
   const title = a.card && cards[a.card]?.name;
   const target = a.target && cardOf(a.target).name;
   switch (a.kind) {
-    case 'attack': return a.attack.name;
+    case 'attack':
+    case 'attackChoice': return a.attack.name;
     case 'ability': return cards[a.card].ability;
     case 'play':
     case 'stadium': return title + ' spielen';
@@ -202,13 +204,26 @@ function cardHit(area, label, attribute, kind) {
     ' style="' + hitStyle(area) + '" aria-label="' + h(label) + '" title="' + h(label) + '"></button>';
 }
 
-function unitControls(unit, choices, retreats) {
+function blockedAttacks(unit) {
+  const { state } = match;
+  if (state.players[unit.owner].active !== unit) return [];
+  return cardOf(unit).attacks.flatMap((attack, index) => {
+    const reason = unit.paralyzed ? 'Paralysiert' : unit.asleep ? 'Schläft' :
+      miniAttackLocked(unit, index, state.turn) ? 'Gesperrt' : null;
+    return reason ? [{ index, label: attack.name + ' · ' + reason }] : [];
+  });
+}
+
+function unitControls(unit, choices, retreats, blocked) {
   const areas = miniCardActionAreas(unit.stack.at(-1));
   if (!areas) return '';
   const controls = choices.map(([action, index]) => {
     const area = action.kind === 'attack' ? areas.attacks[action.attackIndex] : areas.ability;
     return area ? cardHit(area, actionName(action), 'data-mini-choice="' + index + '"', action.kind) : '';
   });
+  for (const { index, label } of blocked) {
+    if (areas.attacks[index]) controls.push(cardHit(areas.attacks[index], label, 'disabled', 'attack-blocked'));
+  }
   if (retreats.length) {
     controls.push(cardHit(areas.retreat, 'Rückzug · ' + retreatCost(unit, match.state) + ' Energie', 'data-mini-card-retreat', 'retreat'));
   }
@@ -230,8 +245,10 @@ function inspectUnit(unit, choices, retreats) {
     ...unit.energy.map(id => ({ id, description: 'Angehängte Energie' })),
   ];
   if (unit.tool) ordered.push({ id: unit.tool, description: 'Angehängte Pokémon-Ausrüstung' });
-  const overlay = unitControls(unit, choices, retreats);
+  const blocked = blockedAttacks(unit);
+  const overlay = unitControls(unit, choices, retreats, blocked);
   const fallback = miniCardActionAreas(unit.stack.at(-1)) ? '' : choices.map(([a, i]) => button(i, actionName(a))).join('') +
+    blocked.map(({ label }) => '<button type="button" disabled>' + h(label) + '</button>').join('') +
     (retreats.length ? '<button type="button" data-mini-card-retreat>Rückzug</button>' : '');
   if (ordered.length === 1) {
     const d = info(pokemonPreview(unit, overlay) + (fallback ? '<div class="miniModalActions">' + fallback + '</div>' : ''), 'miniCardInspectModal');
@@ -274,7 +291,7 @@ function inspectUnit(unit, choices, retreats) {
     show(current + (event.key === 'ArrowLeft' ? -1 : 1));
   };
   show(0);
-  (d.querySelector('.miniCardHit') ?? next).focus();
+  (d.querySelector('.miniCardHit:not(:disabled)') ?? next).focus();
 }
 
 function chooseRetreatTarget(target) {
@@ -314,6 +331,7 @@ async function play(index, announcement) {
     if (signal.aborted) return;
   }
   if (announcement) message = announcement;
+  else if (prompt === 'lockAttack') message = a.attack.name + ' ist gesperrt.';
   else if (prompt === 'action') {
     if (a.kind === 'attack') message = (player ? 'Computer · ' : 'Du · ') + a.attack.name;
     else if (a.kind === 'retreat') message = cardOf(a.target).name + ' rückt nach.';
@@ -443,7 +461,22 @@ function cardSelection(decision) {
     '</dialog>';
 }
 
+function attackLockDialog(decision) {
+  const { options } = decision;
+  const target = options[0].target;
+  const areas = miniCardActionAreas(target.stack.at(-1))?.attacks;
+  const choices = options.map(({ attack, attackIndex }, index) => {
+    const area = areas?.[attackIndex];
+    return area ? cardHit(area, attack.name, 'data-mini-choice="' + index + '"', 'attack') : '';
+  }).join('');
+  const replacements = options.flatMap(({ attack, attackIndex }, index) => areas?.[attackIndex] ? [] : [button(index, attack.name)]).join('');
+  return '<dialog class="miniEffectDialog miniAttackLockDialog" aria-labelledby="miniEffectTitle"><h2 id="miniEffectTitle">' +
+    h(promptText(decision)) + '</h2>' + pokemonPreview(target, choices) +
+    (replacements ? '<div class="miniModalActions">' + replacements + '</div>' : '') + '</dialog>';
+}
+
 function effectDialog(decision) {
+  if (decision?.prompt === 'lockAttack') return attackLockDialog(decision);
   if (decision?.prompt === 'mulliganReveal') return mulliganDialog(decision);
   if (decision?.prompt === 'publicReveal') return publicRevealDialog(decision);
   if (!decision?.source || choosingUnits(decision)) return '';
@@ -517,25 +550,25 @@ function lockedChains(kind, label) {
   const rail = '<span class="miniChainLinks">' + links + '</span>';
   return '<span class="miniChainLock" data-mini-lock="' + kind + '"' +
     (label ? ' role="img" aria-label="' + h(label) + '"' : ' aria-hidden="true"') + '>' +
-    '<span class="miniChainRail">' + rail + '</span><span class="miniChainRail">' + rail + '</span>' +
-    '<span class="miniChainClasp" aria-hidden="true"></span></span>';
+    '<span class="miniChainRail">' + rail + '</span><span class="miniChainRail">' + rail + '</span></span>';
 }
 
 function activeEffects(player) {
   const { turn, stadium } = match.state;
   const effects = [];
   const add = (positive, text, source) => effects.push({ positive, text, source });
-  const listTimed = (subject, label = '') => {
+  const listTimed = (subject, label = '', attacks = []) => {
     for (const effect of miniTurnEffects(subject, turn)) {
-      const text = miniEffectText[effect.kind]?.(effect.amount);
+      const name = attacks[effect.attackIndex]?.name;
+      const text = name && effect.kind === 'attackLock' ? name + ' gesperrt' : miniEffectText[effect.kind]?.(effect.amount);
       if (text) add(effect.kind === 'fightingDamageBonus', label + text, cards[effect.source]?.name);
     }
   };
   listTimed(player);
   for (const unit of field(player)) {
-    const { name, retreat } = cardOf(unit);
+    const { name, retreat, attacks } = cardOf(unit);
     const label = name + ' · ';
-    listTimed(unit, label);
+    listTimed(unit, label, attacks);
     if (unit.tool === 'BLK/79') {
       const saved = retreat + miniTurnEffectAmount(unit, 'retreatCostIncrease', turn) - retreatCost(unit, match.state);
       if (saved) add(true, label + '−' + saved + (saved === 1 ? ' Rückzugsenergie' : ' Rückzugsenergien'), cards[unit.tool].name);
@@ -548,8 +581,7 @@ function activeEffects(player) {
   if (!effects.length) return '';
   return '<ul class="miniEffectsList" aria-label="' + (player.index ? 'Aktive Effekte des Computers' : 'Deine aktiven Effekte') + '">' +
     effects.map(({ positive, text, source }) => '<li class="miniEffectEntry ' + (positive ? 'miniEffectPositive' : 'miniEffectNegative') +
-      '"' + (source ? ' title="' + h(source) + '"' : '') + '><b aria-hidden="true">' + (positive ? '+' : '−') +
-      '</b><span>' + h(text) + '</span></li>').join('') + '</ul>';
+      '"' + (source ? ' title="' + h(source) + '"' : '') + '><b aria-hidden="true"></b><span>' + h(text) + '</span></li>').join('') + '</ul>';
 }
 
 function conditionMarks(unit) {

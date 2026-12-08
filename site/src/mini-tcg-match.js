@@ -2,7 +2,7 @@ import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
 import { MINI_TCG_SETUP } from './mini-tcg-setup.js';
 import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniConditions } from './mini-tcg-conditions.js';
 import { abilities, attacks, evolutionTriggers, stadiums, trainers } from './mini-tcg-match-effects.js';
-import { applyMiniTurnEffect, expireMiniTurnEffects, hasMiniTurnEffect, miniTurnEffectAmount } from './mini-tcg-turn-effects.js';
+import { applyMiniTurnEffect, expireMiniTurnEffects, hasMiniTurnEffect, miniAttackLocked, miniTurnEffectAmount } from './mini-tcg-turn-effects.js';
 
 const { openingHandSize: handSize, prizeCount: prizeSize, benchSlots: benchSize } = MINI_TCG_SETUP;
 const energySymbols = { Grass: 'G', Fire: 'R', Water: 'W', Lightning: 'L', Psychic: 'P', Fighting: 'F', Darkness: 'D', Metal: 'M', Colorless: 'C' };
@@ -266,8 +266,18 @@ function rulesFor(state) {
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
     },
-    affect(subject, kind, { turn = state.turn + 1, amount, stack } = {}) {
-      applyMiniTurnEffect(subject, kind, turn, { source: r.source, amount, stack });
+    affect(subject, kind, { turn = state.turn + 1, amount, stack, attackIndex } = {}) {
+      applyMiniTurnEffect(subject, kind, turn, { source: r.source, amount, stack, attackIndex });
+      if (kind === 'attackLock' && state.motion) {
+        const card = cardOf(subject);
+        state.motion.push({ kind: 'attackLock', unit: subject.id, player: subject.owner,
+          name: card.name, attack: card.attacks[attackIndex]?.name });
+      }
+    },
+    *lockAttack(target) {
+      const options = cardOf(target).attacks.map((attack, attackIndex) => ({ kind: 'attackChoice', target, attack, attackIndex }));
+      const picked = yield* choose(p, 'lockAttack', options, { source: r.source });
+      if (picked) r.affect(target, 'attackLock', { attackIndex: picked.attackIndex });
     },
     placeCounters(target, points) {
       target.damage += points;
@@ -377,10 +387,12 @@ function legalActions(r) {
       for (const target of benched(p)) actions.push({ kind: 'retreat', target, payment });
     }
   }
-  if (state.turn !== 1 && canAttackOrRetreat(p.active) && !hasMiniTurnEffect(p.active, 'attackLock', state.turn)) {
+  if (state.turn !== 1 && canAttackOrRetreat(p.active)) {
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
-      if (!missingEnergy(p.active, attack.cost)) actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
+      if (!miniAttackLocked(p.active, attackIndex, state.turn) && !missingEnergy(p.active, attack.cost)) {
+        actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
+      }
     }
   }
   return actions;
@@ -446,6 +458,7 @@ function* apply(r, action) {
         const run = attacks[card]?.[action.attackIndex];
         if (run) yield* run(r, p.active, target, action.attack.damage);
         else r.deal(p.active, target, action.attack.damage);
+        if (action.attack.lockAttack) yield* r.lockAttack(target);
       }
       break;
   }

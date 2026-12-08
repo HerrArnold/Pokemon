@@ -233,7 +233,7 @@ export async function animateMiniCoin(root, event, signal) {
 
 export function animateMiniTransfers(root, events, back, signal, played) {
   const reduced = reduceMotion();
-  const moves = events.filter(event => event.kind === 'coin' || ['condition', 'conditionDamage'].includes(event.kind) ||
+  const moves = events.filter(event => event.kind === 'coin' || ['condition', 'conditionDamage', 'attackLock'].includes(event.kind) ||
     (!reduced && (['prize', 'attach', 'switch', 'discardHand', 'discardAttached', 'knockout', 'returnUnit'].includes(event.kind) || (['draw', 'shuffleHand'].includes(event.kind) && event.count))));
   if (!moves.length) return null;
 
@@ -245,9 +245,15 @@ export function animateMiniTransfers(root, events, back, signal, played) {
       const note = root.querySelector('.miniNote');
       if (event.kind === 'coin') {
         await animateMiniCoin(root, event, signal);
+      } else if (event.kind === 'attackLock') {
+        const card = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');
+        note.textContent = event.name + ' · ' + (event.attack ? event.attack + ' gesperrt.' : 'Attacken gesperrt.');
+        if (!reduced && card) await move(card, [
+          { filter: 'none' }, { filter: 'drop-shadow(0 0 13px #ff524d) brightness(1.3)' }, { filter: 'none' },
+        ], { duration: 700, easing: 'ease-out' }, signal);
       } else if (event.kind === 'condition' || event.kind === 'conditionDamage') {
         const card = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');
-        const cause = { poison: 'Gift', burn: 'Verbrennung', confused: 'Verwirrung' }[event.condition] ?? event.condition;
+        const cause = { poison: 'Gift', burn: 'Verbrennung', confused: 'Verwirrung', paralyzed: 'Paralyse', asleep: 'Schlaf' }[event.condition] ?? event.condition;
         note.textContent = event.kind === 'conditionDamage' ? event.name + ' erhält ' + event.damage + ' Schaden durch ' + cause + '.' :
           event.name + ' erhält den Zustand «' + cause + '».';
         if (!reduced && card) await move(card, [{ filter: 'brightness(1)' }, { filter: event.condition === 'poison' ?

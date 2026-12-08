@@ -1,7 +1,7 @@
 import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
 import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, missingEnergy, pokemon, providesMiniEnergy, remainingHp } from './mini-tcg-match.js';
 
-import { hasMiniTurnEffect } from './mini-tcg-turn-effects.js';
+import { hasMiniTurnEffect, miniAttackLocked } from './mini-tcg-turn-effects.js';
 
 const deckCards = Object.fromEntries(MINI_DECKS.map(deck => [deck.id, Object.keys(deck.cards)]));
 const signature = {
@@ -159,7 +159,7 @@ function chooseCard(state, player, opponent, id, strategy) {
 function bestAttack(state, player, opponent, unit, { includeUnready = false, moved = false } = {}) {
   const attacker = moved ? { ...unit, movedTurn: state.turn } : unit;
   return Math.max(0, ...cardOf(attacker).attacks.map((a, i) => {
-    if (!includeUnready && missingEnergy(attacker, a.cost)) return 0;
+    if ((!moved && miniAttackLocked(attacker, i, state.turn)) || (!includeUnready && missingEnergy(attacker, a.cost))) return 0;
     return attackValue(state, player, attacker, a, i, opponent);
   }));
 }
@@ -285,6 +285,10 @@ function choiceValue(state, p, q, prompt, option, strategy) {
   const u = option.target;
   const id = option.card;
   if (prompt === 'action') return actionValue(state, p, q, option, strategy);
+  if (prompt === 'lockAttack') {
+    const missing = missingEnergy(u, option.attack.cost);
+    return attackValue(state, q, u, option.attack, option.attackIndex, p) / (missing + 1);
+  }
   if (prompt === 'starter') {
     const test = fromCard(id, p.index);
     const outlet = cards[id].attacks.some(a => a.cost === 'C' || a.cost.length === 1 && p.hand.some(x => energy(x) && missingEnergy({ ...test, energy: [x] }, a.cost) === 0));
