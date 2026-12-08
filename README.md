@@ -36,3 +36,12 @@ Die Pages Function delegiert die Anmeldung an den vorhandenen LernSafari-Worker 
 - Statistiken der Einzelspieler werden vom Client berechnet und sind daher nicht manipulationssicher. Vor wettbewerbsorientiertem Multiplayer müssen Ergebnisse serverseitig validiert werden. Keine öffentliche Rangliste.
 - Live-Integration mit echtem LernSafari-Worker und realer D1-Datenbank noch nicht getestet; die Verbindung ist vorbereitet, nicht deployed.
 - Der lokale Gastmodus bleibt zum Testen erhalten. Echte Tierlogins funktionieren erst über HTTPS mit eingerichtetem Backend.
+
+## Verbindliche Spielmodus-Vorgaben (V0.26.4)
+
+- Catch: kurze Runde 4 Punkte, lange Runde 6 Punkte; Multiplayer-Spielzeit 10 Minuten ab Spielstart (Münzwurf ausgenommen). Bei Ablauf gewinnt der höhere Punktestand, bei Gleichstand unentschieden.
+- Multiplayer-Aktionszeit: 30 Sekunden. Bei Ablauf in Catch automatisch einen gültigen Spielzug ausführen; für spätere Modi die modusspezifische Timeout-Aktion separat definieren.
+- Alle zukünftigen Multiplayer-Modi: Aktionszeit prominent mindestens so gross wie das Spielziel anzeigen, Spielzeit kleiner. In den letzten 10 Sekunden rot und pulsierend, bei reduzierter Bewegung statisch rot. Aktiver Spieler eindeutig benannt. Server ist Zeitautorität; lokale Anzeige ohne zusätzliche Abfrage pro Sekunde. CSS-Klassen `actionClock`, `urgent`, `matchClock` wiederverwenden.
+- Nur Catch: offene gegnerische Energie-Handkarten (Computer und Multiplayer), gemeinsame einsehbare Energieablage.
+- Mein erstes Spiel und reguläres Pokémon TCG: gegnerische Handkarten sind verdeckt, sowohl gegen Computer als auch Multiplayer. Online-API darf dem Gegner keine Kartenidentitäten der Hand senden; nur Anzahl und gegebenenfalls öffentliche Sleeves.
+- Zeitlimits der anderen Spielmodi werden separat festgelegt; die zehn Minuten gelten nur für Catch. 
