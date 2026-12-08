@@ -21,12 +21,13 @@ test('both trial decks contain 30 cards with the same composition', () => {
   }
 });
 
-test('deals five cards and lets the player choose any eligible basic Pokémon', () => {
+test('deals four cards and lets the player choose any eligible basic Pokémon', () => {
   for (const id of Object.keys(MINI_TCG_TEST_DECKS)) {
-    const opening = dealMiniTcgOpeningHand(id, () => 0.999);
+    let swaps = 0;
+    const opening = dealMiniTcgOpeningHand(id, () => swaps++ === 25 ? 0.7 : 0.999);
     assert.equal(opening.hand.length, MINI_TCG_SETUP.openingHandSize);
-    assert.equal(opening.deck.length, 25);
-    assert.equal(opening.starterChoices.length, 4);
+    assert.equal(opening.deck.length, 26);
+    assert.equal(opening.starterChoices.length, 3);
     const [first, second] = opening.starterChoices;
     assert.equal(opening.hand.find(card => card.id === first).cardId,
       opening.hand.find(card => card.id === second).cardId);
@@ -34,15 +35,15 @@ test('deals five cards and lets the player choose any eligible basic Pokémon', 
     assert.equal(chooseMiniTcgStarter(opening,evolution.id),null);
     const result = chooseMiniTcgStarter(opening,second);
     assert.equal(result.active.id,second);
-    assert.equal(result.hand.length,4);
-    assert.equal(result.deck.length,22);
+    assert.equal(result.hand.length,3);
+    assert.equal(result.deck.length,23);
     assert.equal(result.prizes.length,3);
     assert.deepEqual(result.bench,[null,null,null]);
     assert.deepEqual(result.discard,[]);
     const allCards = [result.active,...result.hand,...result.deck,...result.prizes];
     assert.equal(new Set(allCards.map(card => card.id)).size,30);
-    assert.equal(opening.hand.length,5);
-    assert.equal(opening.deck.length,25);
+    assert.equal(opening.hand.length,4);
+    assert.equal(opening.deck.length,26);
   }
 });
 

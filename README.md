@@ -64,19 +64,20 @@ Die Turnierlobby unterstützt Pokémon Catch mit 4 oder 6 Punkten und «Mein ers
 
 ## Kleines TCG — Testentwurf
 
-Das kleine TCG hat 30 Karten und im Multiplayer 15 Minuten Spielzeit. Der Testentwurf verwendet vorgefertigte Decks aus den vorhandenen Karten für «Mein erstes Spiel». Die endgültigen Decklisten und Karteneffekte werden mit den für dieses Format vorgesehenen Karten festgelegt.
+Das kleine TCG hat 30 Karten und im Multiplayer 15 Minuten Spielzeit. Die Startwerte sind vier Handkarten, drei Preiskarten und drei Bankplätze. Der Testentwurf verwendet vorgefertigte Decks aus den vorhandenen Karten für «Mein erstes Spiel». Die endgültigen Decklisten und Karteneffekte werden mit den für dieses Format vorgesehenen Karten festgelegt.
 
 ### Spielbeginn
 
-- Mische dein Deck, ziehe fünf Handkarten und wähle selbst ein Basis-Pokémon aus deiner Hand als aktives Pokémon.
-- Ziehst du kein Basis-Pokémon, mischst du das ganze Deck und ziehst erneut fünf Karten.
+- Mische dein Deck, ziehe vier Handkarten und wähle selbst ein Basis-Pokémon aus deiner Hand als aktives Pokémon.
+- Ziehst du kein Basis-Pokémon, mischst du das ganze Deck und ziehst erneut vier Karten.
 - Lege nach der Wahl des aktiven Pokémon drei verdeckte Preiskarten beiseite. Auf der Bank gibt es drei Plätze.
 - Die gegnerische Hand bleibt verdeckt. Die Online-Partie darf dem Gegner oder Zuschauern die Identität verdeckter Karten nicht ausliefern.
 
 ### Zug und Spielende
 
 - Ziehe zu Zugbeginn eine Karte. Hänge bis zu eine Energie aus deiner Hand an ein eigenes Pokémon. Die Energie bleibt an diesem Pokémon.
-- Ein Pokémon kann sich frühestens in deinem nächsten Zug nach dem Ausspielen entwickeln. Wer beginnt, darf im ersten Zug nicht angreifen. Eine Attacke beendet den Zug.
+- Entwicklungen sind ab dem zweiten eigenen Zug erlaubt. Ein Pokémon entwickelt sich frühestens im nächsten eigenen Zug nach dem Ausspielen oder der letzten Entwicklung. Schaden und angehängte Energien bleiben erhalten. Wer beginnt, darf im ersten Zug nicht angreifen. Eine Attacke beendet den Zug.
+- Trank heilt bis zu 30 Schaden bei einem deiner Pokémon. Tausch wechselt dein aktives Pokémon mit einem Pokémon auf deiner Bank. Beide Karten kommen nach dem Spielen auf den Ablagestapel.
 - Für ein besiegtes Pokémon in den beiden Testdecks darfst du eine deiner verdeckten Preiskarten wählen. Wer alle drei Preise gezogen hat, gewinnt. Wer bei Zugbeginn nicht ziehen kann oder kein Pokémon mehr ins aktive Feld nachrücken lassen kann, verliert.
 - Läuft die Multiplayer-Spielzeit ab, gewinnt die Person mit weniger verbleibenden Preisen. Bei gleicher Zahl endet die Partie unentschieden.
 - Fähigkeiten, Schwächen, Resistenzen und zusätzliche Karteneffekte werden mit den endgültigen Karten für dieses Format definiert.
