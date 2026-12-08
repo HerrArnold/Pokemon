@@ -61,3 +61,38 @@ Diese Vorgaben ersetzen frühere abweichende Entwürfe. Umsetzung schrittweise, 
 Vor der Freigabe `db/swiss-tournaments.sql` einmal in der Cloudflare-D1-Datenbank `pokemon-tcg` anwenden. Die Migration ergänzt die Turniertabellen und kann erneut ausgeführt werden. Der Turnierpfad verwendet die üblichen LernSafari-Tierkonten und den bestehenden Pausenstatus von Flamingo.
 
 Die Turnierlobby unterstützt Pokémon Catch mit 4 oder 6 Punkten und «Mein erstes Spiel» mit einem festen Starterdeck. Abgeschlossene Turniere stehen angemeldeten Tierkonten im Turnierarchiv zur Verfügung. Für Replays gelten die bestehenden Berechtigungen der Einzelpartien.
+
+## Kleines TCG — Testentwurf
+
+Das kleine TCG hat 30 Karten und im Multiplayer 15 Minuten Spielzeit. Der Testentwurf verwendet vorgefertigte Decks aus den vorhandenen Karten für «Mein erstes Spiel». Die endgültigen Decklisten und Karteneffekte werden mit den für dieses Format vorgesehenen Karten festgelegt.
+
+### Spielbeginn
+
+- Mische dein Deck, ziehe fünf Handkarten und wähle selbst ein Basis-Pokémon aus deiner Hand als aktives Pokémon.
+- Ziehst du kein Basis-Pokémon, mischst du das ganze Deck und ziehst erneut fünf Karten.
+- Lege nach der Wahl des aktiven Pokémon drei verdeckte Preiskarten beiseite. Auf der Bank gibt es drei Plätze.
+- Die gegnerische Hand bleibt verdeckt. Die Online-Partie darf dem Gegner oder Zuschauern die Identität verdeckter Karten nicht ausliefern.
+
+### Zug und Spielende
+
+- Ziehe zu Zugbeginn eine Karte. Hänge bis zu eine Energie aus deiner Hand an ein eigenes Pokémon. Die Energie bleibt an diesem Pokémon.
+- Ein Pokémon kann sich frühestens in deinem nächsten Zug nach dem Ausspielen entwickeln. Wer beginnt, darf im ersten Zug nicht angreifen. Eine Attacke beendet den Zug.
+- Für ein besiegtes Pokémon in den beiden Testdecks darfst du eine deiner verdeckten Preiskarten wählen. Wer alle drei Preise gezogen hat, gewinnt. Wer bei Zugbeginn nicht ziehen kann oder kein Pokémon mehr ins aktive Feld nachrücken lassen kann, verliert.
+- Läuft die Multiplayer-Spielzeit ab, gewinnt die Person mit weniger verbleibenden Preisen. Bei gleicher Zahl endet die Partie unentschieden.
+- Fähigkeiten, Schwächen, Resistenzen und zusätzliche Karteneffekte werden mit den endgültigen Karten für dieses Format definiert.
+
+### Testdecks
+
+| Glumanda | Anzahl | Schiggy | Anzahl |
+| --- | ---: | --- | ---: |
+| Glumanda | 4 | Schiggy | 4 |
+| Glutexo | 3 | Schillok | 3 |
+| Fukano | 3 | Quapsel | 3 |
+| Arkani | 2 | Quaputzi | 2 |
+| Vulpix | 2 | Karpador | 2 |
+| Vulnona | 1 | Garados | 1 |
+| Magmar | 1 | Lapras | 1 |
+| Feuer-Energie | 10 | Wasser-Energie | 10 |
+| Trank | 2 | Trank | 2 |
+| Tausch | 2 | Tausch | 2 |
+| **Total** | **30** | **Total** | **30** |
