@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MINI_DECKS, MINI_DECK_CARDS } from '../site/src/mini-tcg-catalog.js';
-import { createMiniTcgMatch, damageAmount, energyUnits, maxHp, missingEnergy } from '../site/src/mini-tcg-match.js';
+import { attackDamage, createMiniTcgMatch, damageAmount, energyUnits, maxHp, missingEnergy, retreatCost, retreatPayments } from '../site/src/mini-tcg-match.js';
 import { attacks, trainers } from '../site/src/mini-tcg-match-effects.js';
 
 function complete(flow) {
@@ -138,4 +138,157 @@ test('costs in Bug Out and Psychic leave some printed attacks out of reach withi
   assert.ok(missingEnergy(unit('DLR/58', 0, bugOut), 'D') > 0);
   assert.ok(missingEnergy(unit('PBL/9', 0, bugOut), 'R') > 0);
   assert.ok(missingEnergy(unit('TWM/38', 0, psychic), 'R') > 0);
+});
+
+function controlledTurn(configure, tiebreaker = false) {
+  let seed = 21843;
+  const match = createMiniTcgMatch(['fire', 'solrock'], {
+    first: 1, tiebreaker, random() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    },
+  });
+  while (match.state.turn === 0) {
+    const pass = match.decision.options.findIndex(o => o.kind === 'pass');
+    match.dispatch(Math.max(0, pass));
+  }
+  assert.equal(match.decision.player, 1);
+  configure(...match.state.players);
+  pickAction(match, a => a.kind === 'end');
+  assert.equal(match.decision.player, 0);
+  return match;
+}
+
+function pickAction(match, predicate) {
+  const choice = match.decision.options.findIndex(predicate);
+  assert.ok(choice >= 0, 'Expected a legal action');
+  match.dispatch(choice);
+}
+
+test('damage records the attacker bonus, weakness or resistance, then the defending bonus in that order', () => {
+  const attacker = unit('MEG/72', 0);
+  const defender = { ...unit('BRS/120', 1), screechTurn: 4 };
+  const state = { players: [{ active: attacker }, { active: defender }], powerBoost: 30, turn: 4 };
+  assert.deepEqual(attackDamage(state, attacker, defender, 40),
+    { base: 40, bonus: 30, weakness: 2, resistance: 0, after: 30, total: 170 });
+  defender.stack = ['BRS/126'];
+  assert.equal(attackDamage(state, attacker, defender, 40).total, 70);
+  assert.equal(attackDamage(state, attacker, defender, 40, { ignoreResistance: true }).total, 100);
+  assert.equal(attackDamage(state, attacker, defender, 0).total, 0);
+  state.players[1].active = null;
+  assert.equal(attackDamage(state, attacker, defender, 40).total, 40);
+});
+
+test('a retreat pays the chosen energy from the Active Pokémon and consumes the one retreat for the turn', () => {
+  const match = controlledTurn(p => {
+    p.active = unit('BRS/21', 0, ['HS/116', 'HS/116']);
+    p.active.confused = true;
+    p.bench = [unit('BRS/126', 0, ['HS/116']), null, null];
+  });
+  const p = match.state.players[0];
+  const previous = p.active;
+  const next = p.bench[0];
+  const before = p.discard.length;
+  pickAction(match, a => a.kind === 'retreat' && a.target === next && a.payment[0] === 1);
+  assert.equal(p.active, next);
+  assert.equal(p.bench[0], previous);
+  assert.equal(previous.energy.length, 1);
+  assert.equal(previous.confused, undefined);
+  assert.equal(p.discard.length, before + 1);
+  assert.ok(match.decision.options.every(a => a.kind !== 'retreat'));
+
+  const ignition = unit('DLR/75', 0, ['WHT/86', 'HS/120']);
+  assert.equal(retreatCost(ignition), 2);
+  assert.deepEqual(retreatPayments(ignition), [[0]]);
+  ignition.tool = 'BLK/79';
+  assert.equal(retreatCost(ignition), 0);
+  assert.deepEqual(retreatPayments(ignition), [[]]);
+});
+
+test('legal cards reflect the Supporter limit, Energy attachment and the age of eligible Pokémon', () => {
+  const match = controlledTurn(p => {
+    p.turns = 1;
+    p.active = { ...unit('BRS/24', 0), putOnTurn: 0, evolvedTurn: -1 };
+    p.bench = [unit('BRS/21', 0), null, null];
+    p.hand = ['BRS/24', 'BRS/25', 'HS/116', 'HS/116', 'BRS/130', 'BRS/145'];
+    p.discard = [];
+  });
+  const p = match.state.players[0];
+  const playable = (kind, id) => match.decision.options.filter(a => a.kind === kind && a.card === id);
+  assert.equal(playable('play', 'BRS/145').length, 0);
+  assert.equal(playable('play', 'BRS/130').length, 1);
+  pickAction(match, a => a.kind === 'bench' && a.card === 'BRS/24');
+  assert.deepEqual(playable('evolve', 'BRS/25').map(a => a.target), [p.active]);
+  pickAction(match, a => a.kind === 'attach' && a.card === 'HS/116' && a.target === p.active);
+  assert.equal(playable('attach', 'HS/116').length, 0);
+  p.discard.push('HS/116');
+  pickAction(match, a => a.kind === 'play' && a.card === 'BRS/130');
+  assert.equal(playable('play', 'BRS/145').length, 0);
+});
+
+test('Boreos offers the owner a genuine yes/no choice, then the opponent must select the replacement', () => {
+  function setup() {
+    return controlledTurn((p, q) => {
+      p.hand = ['BRS/126'];
+      p.bench = [null, null, null];
+      q.active = unit('MEG/75', 1);
+      q.bench = [unit('MEG/73', 1), unit('MEG/74', 1), null];
+    });
+  }
+  const skip = setup();
+  pickAction(skip, a => a.kind === 'bench' && a.card === 'BRS/126');
+  assert.equal(skip.decision.prompt, 'cyclone');
+  assert.equal(skip.decision.source, 'BRS/126');
+  assert.equal(skip.decision.optional, true);
+  pickAction(skip, a => a.kind === 'pass');
+  assert.equal(skip.state.players[1].active.stack.at(-1), 'MEG/75');
+
+  const use = setup();
+  pickAction(use, a => a.kind === 'bench' && a.card === 'BRS/126');
+  pickAction(use, a => a.kind === 'confirm');
+  assert.equal(use.decision.player, 1);
+  assert.equal(use.decision.prompt, 'forcedSwitch');
+  assert.equal(use.decision.source, 'BRS/126');
+  assert.equal(use.decision.optional, false);
+  assert.ok(use.decision.options.every(a => a.kind === 'target'));
+  pickAction(use, a => a.target.stack.at(-1) === 'MEG/74');
+  assert.equal(use.state.players[1].active.stack.at(-1), 'MEG/74');
+});
+
+test('Resladero can attach zero with an attack but a Trainer recovery must take a first visible card', () => {
+  const match = controlledTurn(p => {
+    p.active = unit('BRS/127', 0, ['HS/120']);
+    p.bench = [unit('BRS/78', 0), null, null];
+    p.discard = ['HS/120', 'HS/120'];
+  });
+  pickAction(match, a => a.kind === 'attack' && a.attackIndex === 0);
+  assert.equal(match.decision.prompt, 'accelerate');
+  assert.equal(match.decision.optional, true);
+  pickAction(match, a => a.kind === 'pass');
+  assert.equal(match.state.players[0].discard.length, 2);
+  assert.equal(match.state.players[0].bench[0].energy.length, 0);
+
+  const recycle = controlledTurn(p => {
+    p.hand = ['BST/124'];
+    p.discard = ['HS/120', 'HS/120'];
+  });
+  pickAction(recycle, a => a.kind === 'play' && a.card === 'BST/124');
+  assert.equal(recycle.decision.prompt, 'recycle');
+  assert.equal(recycle.decision.optional, false);
+  pickAction(recycle, a => a.kind === 'card');
+  assert.equal(recycle.decision.optional, true);
+  pickAction(recycle, a => a.kind === 'pass');
+  assert.ok(recycle.state.players[0].deck.includes('HS/120'));
+});
+
+test('an adapted tiebreaker starts with three prizes and ends once a player takes the lead', () => {
+  const match = controlledTurn((p, q) => {
+    p.active = unit('BRS/126', 0, ['HS/116', 'HS/116', 'HS/116']);
+    q.active = unit('MEG/72', 1);
+    q.bench = [unit('MEG/74', 1), null, null];
+  }, true);
+  assert.deepEqual(match.state.players.map(p => p.prizes.length), [3, 3]);
+  pickAction(match, a => a.kind === 'attack');
+  pickAction(match, a => a.kind === 'prize');
+  assert.deepEqual(match.state.result, { winner: 0, reason: 'tiebreaker' });
 });

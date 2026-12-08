@@ -279,10 +279,10 @@ export const attacks = {
   'BRS/112': [null, recoil(30)],
   'BRS/127': [function* (r) {
     if (!r.p.discard.some(r.basicEnergy)) return;
-    const pick = yield* r.pickUnits(r.p, 'accelerate', r.benched(r.p));
+    const pick = yield* r.pickUnits(r.p, 'accelerate', r.benched(r.p), true);
     if (!pick) return;
     yield* take(r, 'discard', 'recoverEnergy', r.basicEnergy, 2, function* (id) { r.attach(pick.target, id); },
-      { optional: true, firstRequired: true });
+      { optional: true });
   }, function* (r, attacker, target, n) {
     r.deal(attacker, target, n + (r.cardOf(target).stage ? 30 : 0));
   }],
@@ -311,7 +311,7 @@ export const attacks = {
     const pick = yield* r.pickUnits(r.p, 'switch', r.benched(r.p));
     if (pick) r.switch(r.p, pick.target);
   }],
-  'MEG/56': [function* (r, attacker, target) { target.damage += 20 * r.p.hand.length; }],
+  'MEG/56': [function* (r, attacker, target) { r.placeCounters(target, 20 * r.p.hand.length); }],
   'SFA/22': [function* (r) {
     if (!r.coin()) return;
     const pick = yield* r.pickUnits(r.p, 'returnBench', r.benched(r.q));

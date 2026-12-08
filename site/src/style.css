@@ -131,60 +131,158 @@
 .tournamentPanel [data-tournament-body]{display:grid;gap:12px}
 
 /* Local Mini-TCG board */
-.miniBoard{min-height:0;height:100dvh;overflow:auto;background:radial-gradient(ellipse at 50% 34%,#254849,#101e27 72%);padding:0 16px 16px}
-.miniHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #98b9b144}
-.miniHeader h1,.miniSide h2{font-size:1.1rem;letter-spacing:normal;margin:0;line-height:1.3}
-.miniMessage{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1050px;margin:8px auto}
-.miniMessage p{margin:0;font-size:.95rem;color:#e1eee8}
-.miniField{max-width:1050px;margin:auto;display:grid;gap:8px}
-.miniSide{display:grid;grid-template-columns:minmax(125px,1fr) minmax(0,3fr) minmax(125px,1fr);align-items:center;gap:10px;padding:10px;border:1px solid #8bb2ad45;border-radius:15px;background:#10252eb3}
-.miniSide.miniOwn{border-color:#8bb2ad88}
-.miniSideInfo{align-self:start;display:grid;gap:6px;font-size:.9rem}
-.miniSideInfo p{margin:0;color:#bcd3ce}
-.miniSideInfo button{justify-self:start}
-.miniPositions{display:flex;gap:5px;align-items:flex-start;justify-content:center;min-width:0}
-.miniSlot{display:flex;flex-direction:column;align-items:center;justify-content:start;padding:3px;width:min(24%,106px);min-width:0}
-.miniSlot>small,.miniPrices>small{color:#c6dbd7;display:block;text-align:center;padding-top:3px}
-.miniSlot button,.miniHand button,.miniPrize{border:1px solid #9cc5b755;border-radius:9px;padding:0;background:#112730;display:block;overflow:hidden;width:100%;aspect-ratio:5/7}
-.miniSlot button img,.miniHand button img,.miniPrize img{width:100%;height:100%;object-fit:contain;display:block}
-.miniSlot .miniEmpty{width:100%;aspect-ratio:5/7;display:grid;place-items:center;border:1px dashed #8bb2ad77;border-radius:9px;color:#b5c9c3;font-size:.8rem}
-.miniActive button,.miniActive .miniEmpty{border:2px solid #cbdf9c}
-.miniSlot.miniDropReady{outline:2px solid #f6d77e;outline-offset:2px}
-.miniStackStatus{margin:4px 0 0;display:flex;gap:3px;align-items:center;justify-content:center;font-size:clamp(9px,1.2vw,12px);white-space:nowrap}
-.miniStackStatus img{height:14px;width:11px;object-fit:contain}
-.miniPrices{display:grid;gap:5px;align-self:start}
-.miniPrizeRow{display:grid;grid-template-columns:repeat(3,minmax(0,42px));gap:4px;justify-content:center}
-.miniPrize{opacity:.95}
-.miniPrize:disabled{opacity:1;cursor:default}
-button.miniPrize:not(:disabled){outline:2px solid var(--gold)}
-.miniHand{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:4px}
-.miniHand button{width:clamp(47px,7vw,76px);min-width:0}
-.miniHand button:focus-visible,.miniSlot button:focus-visible,.miniPrize:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
-.miniHand button.miniCanPlay{border-color:#dfba67}
-.miniModalActions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
-.miniModalActions button,.miniMessage button{flex-shrink:0}
-.miniInspectCard{max-width:min(70vw,380px);max-height:60vh;width:auto;display:block;margin:auto}
-.miniDecks label{display:grid;gap:5px;margin-bottom:10px}
-.miniNotice{font-weight:bold;color:var(--gold)}
-@media(max-width:680px){
-  .miniBoard{padding:0 7px 10px}
-  .miniHeader h1{font-size:1rem}
-  .miniSide{grid-template-columns:minmax(0,4fr) minmax(85px,1.2fr);gap:6px;padding:6px}
-  .miniSideInfo{grid-column:1/-1;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-  .miniSideInfo h2{font-size:.9rem}
-  .miniSideInfo p{font-size:.8rem}
-  .miniSideInfo button{margin-left:auto}
-  .miniSideInfo button,.miniMessage button{padding:5px 8px}
-  .miniPositions{gap:3px}
-  .miniSlot{padding:1px}
+.miniBoard {
+  --mini-card: clamp(54px, 8.9dvh, 110px);
+  --mini-hand-card: clamp(45px, 8.1dvh, 85px);
+  min-height: 0;
+  height: 100dvh;
+  overflow: auto;
+  padding: 0 14px 12px;
+  background: radial-gradient(ellipse at 50% 42%, #385b4e, #10242e 80%);
 }
-
-.miniDeckSelect{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
-.miniDeckSelect select{width:100%}
-.miniDeckPreview img{display:block;margin:auto;width:min(28vw,116px);aspect-ratio:23/32;object-fit:contain}
-.miniMiddle{display:flex;align-items:center;justify-content:center;gap:8px;min-height:3px}
-.miniMiddle::before,.miniMiddle::after{content:"";height:1px;background:#8bb2ad77;flex:1}
-.miniChoices{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:start}
-.miniChoices button{max-width:110px;display:grid;gap:4px;justify-items:center;padding:6px;font-size:.8rem}
-.miniChoices img{width:48px;aspect-ratio:23/32;object-fit:contain}
-.miniStackStatus{flex-wrap:wrap;white-space:normal}
+.miniHeader, .miniMessage, .miniField { max-width: 1050px; margin: 0 auto; }
+.miniHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #98b9b144;
+}
+.miniHeader h1, .miniPrices h2 { margin: 0; font-size: 1.05rem; letter-spacing: normal; line-height: 1.25; }
+.miniMessage { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 39px; margin: 4px auto; }
+.miniMessage p { margin: 0; font-size: .92rem; color: #e1eee8; }
+.miniMessageActions { display: flex; flex-wrap: wrap; gap: 5px; flex: 0 0 auto; }
+.miniNotice { color: var(--gold); }
+.miniNote { display: block; font-size: .81rem; color: #d0e2dc; }
+.miniField {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(76px, 18%) minmax(0, 1fr) minmax(60px, 16%);
+  grid-template-rows: auto auto auto 12px auto auto auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+.miniOpponentHand { grid-area: 1 / 2; min-height: 25px; }
+.miniOpponentBench { grid-area: 2 / 2; }
+.miniOpponentActive { grid-area: 3 / 2; }
+.miniYourActive { grid-area: 5 / 2; }
+.miniYourBench { grid-area: 6 / 2; }
+.miniYourPrices { grid-area: 5 / 1 / 7; }
+.miniOpponentPrices { grid-area: 2 / 1 / 4; }
+.miniOpponentDiscard { grid-area: 2 / 3; }
+.miniOpponentDeck { grid-area: 3 / 3; }
+.miniYourDeck { grid-area: 5 / 3; }
+.miniYourDiscard { grid-area: 6 / 3; }
+.miniHand { grid-area: 7 / 2; min-width: 0; }
+.miniOpponentBench, .miniYourBench, .miniOpponentActive, .miniYourActive, .miniOpponentHand {
+  display: flex;
+  justify-content: center;
+  align-items: start;
+  gap: clamp(4px, 1.2vw, 14px);
+  min-width: 0;
+}
+.miniOpponentHand { align-items: center; }
+.miniOpponentHand span { display: flex; padding-left: 7px; }
+.miniOpponentHand img { width: 17px; margin-left: -7px; border-radius: 2px; }
+.miniFieldLine {
+  grid-area: 4 / 1 / 5 / -1;
+  height: 1px;
+  background: #abc7bb99;
+}
+.miniPrices { display: grid; gap: 6px; justify-items: center; padding: 3px; text-align: center; }
+.miniOpponentPrices { align-self: start; }
+.miniYourPrices { align-self: end; }
+.miniPrices h2 { color: #eef6ed; max-width: 160px; font-size: clamp(.68rem, 1.3vw, 1rem); }
+.miniField small { color: #d0e2dc; font-size: clamp(.63rem, 1.25vw, .81rem); text-align: center; }
+.miniPrizeRow { display: grid; grid-template-columns: repeat(3, minmax(0, 38px)); width: 100%; max-width: 122px; gap: 3px; }
+.miniSlot {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 3px; width: min(var(--mini-card), 31%); min-width: 0;
+}
+.miniSlotCard { position: relative; width: 100%; }
+.miniCardFace, .miniCovered, .miniHand button, .miniPrize, .miniStadiumCard, .miniEmpty {
+  display: block; width: 100%; min-width: 0; aspect-ratio: 23/32;
+  padding: 0; overflow: hidden; border: 1px solid #9cc5b777; border-radius: 7px; background: #112730;
+}
+.miniCardFace img, .miniCovered img, .miniHand img, .miniPrize img, .miniStadiumCard img, .miniPileFace img {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+}
+.miniEmpty { display: grid; place-items: center; border-style: dashed; color: #d0e2dc; font-size: .76rem; }
+.miniActive .miniCardFace, .miniActive .miniEmpty, .miniActive .miniCovered { border-color: #cbdf9c; }
+.miniRetreat {
+  position: absolute; right: 2px; bottom: 7%;
+  display: grid; place-items: center; min-width: 30px; min-height: 30px; padding: 2px 3px;
+  border: 1px solid #dfcb88; border-radius: 5px; background: #132e36; color: #fff1b3;
+  font-weight: 800; font-size: .75rem; line-height: 1;
+}
+.miniRetreat:disabled { opacity: .8; border-color: #9bb0b0; color: #bacdca; }
+.miniStackStatus {
+  display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; align-items: center;
+  min-height: 14px; font-size: clamp(9px, 1.25vw, 12px);
+}
+.miniStackStatus b { white-space: nowrap; }
+.miniStackStatus img { width: 11px; height: 14px; object-fit: contain; }
+.miniPile {
+  display: grid; justify-items: center; align-items: center; gap: 4px; color: inherit;
+  width: min(100%, calc(var(--mini-card) * .84)); padding: 0; border: 0; background: transparent;
+  justify-self: center;
+}
+.miniPileFace { position: relative; display: block; width: 100%; aspect-ratio: 23/32; overflow: hidden; border-radius: 6px; }
+.miniPileFace b {
+  position: absolute; right: 2px; bottom: 2px; padding: 2px 5px;
+  background: #10252e; border-radius: 5px; font-size: .75rem;
+}
+.miniEmptyPile {
+  display: block; width: 100%; height: 100%;
+  min-height: 0; border: 1px dashed #9eb7afa0; border-radius: 6px; background: #173039;
+}
+.miniStadiumSpot {
+  position: relative; align-self: center; justify-self: center; z-index: 1;
+  grid-area: 4 / 2; transform: translateX(calc(-1 * var(--mini-card) - 18px)); display: grid; grid-template-rows: 1fr auto; gap: 2px;
+  width: min(78%, calc(var(--mini-card) * .78)); height: calc(var(--mini-card) * 1.14);
+}
+.miniStadiumSpot > small { border-radius: 4px; padding: 0 3px; background: #263f3a; }
+.miniStadiumSpot .miniStadiumCard { align-self: center; }
+.miniHand { overflow: auto; padding: 6px 4px 4px; }
+.miniHand > div { display: flex; justify-content: center; gap: 5px; width: max-content; min-width: 100%; }
+.miniHand button { flex: 0 0 auto; width: var(--mini-hand-card); }
+.miniTargetReady, .miniHand button.miniCanPlay, button.miniPrize:not(:disabled), .miniDropReady {
+  outline: 2px solid #f6d77e; outline-offset: 1px;
+}
+.miniHand button.miniCanPlay { border-color: #f6d77e; box-shadow: 0 0 9px #f6d77e66; }
+.miniBoard button:focus-visible, .miniEffectDialog button:focus-visible { outline: 2px solid #fff3ad; outline-offset: 2px; }
+.miniModalActions, .miniChoices { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.miniChoices button { display: grid; align-content: center; justify-items: center; gap: 5px; padding: 7px; max-width: 138px; font-size: .85rem; }
+.miniChoices img { width: 46px; aspect-ratio: 23/32; object-fit: contain; }
+.miniPaymentCards { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; }
+.miniPaymentCards img { width: 33px; }
+.miniInspectCard { display: block; width: auto; max-width: min(74vw, 390px); max-height: 65vh; margin: auto; }
+.miniDecks label { display: grid; gap: 5px; margin-bottom: 10px; }
+.miniDeckSelect { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.miniDeckSelect select { width: 100%; }
+.miniDeckPreview img { display: block; margin: auto; width: min(28vw, 116px); aspect-ratio: 23/32; object-fit: contain; }
+.miniEffectDialog {
+  width: min(790px, 94vw); max-width: none; max-height: 90dvh; padding: 18px; overflow: auto;
+  border: 1px solid #a0b8a1; border-radius: 14px; background: #142b34; color: #f2f6f4;
+}
+.miniEffectDialog::backdrop { background: #07151bd1; }
+.miniEffectLayout { display: grid; grid-template-columns: minmax(160px, 39%) minmax(0, 1fr); align-items: start; gap: 18px; }
+.miniEffectLayout section { align-self: center; }
+.miniEffectLayout h2 { margin: 4px 0 10px; font-size: clamp(1.05rem, 2.6vw, 1.5rem); }
+.miniEffectLayout p { margin: 0 0 12px; color: #deede5; }
+.miniEffectLayout .miniChoices { justify-content: start; }
+.miniEffectCard { width: 100%; max-height: 76dvh; object-fit: contain; margin: auto; }
+@media (max-width: 600px) {
+  .miniBoard { padding-inline: 6px; }
+  .miniField { gap: 5px 4px; grid-template-columns: minmax(61px, 20%) minmax(0, 1fr) minmax(42px, 17%); }
+  .miniSlot { width: min(var(--mini-card), 31%); }
+  .miniHeader button, .miniMessageActions button { padding: 6px 8px; }
+  .miniMessageActions { flex: 0 1 auto; }
+  .miniPrizeRow { gap: 2px; }
+  .miniStadiumSpot { transform: translateX(calc(-1 * var(--mini-card) - 8px)); }
+  .miniEffectDialog { padding: 10px; }
+  .miniEffectLayout { grid-template-columns: minmax(108px, 40%) minmax(0, 1fr); gap: 9px; }
+  .miniEffectLayout .miniChoices { gap: 5px; }
+}

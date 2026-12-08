@@ -335,7 +335,8 @@ function choiceValue(state, p, q, prompt, option, strategy) {
 
 export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
   const p = state.players[decision.player];
-  const q = state.players[1 - decision.player];
+  const opponent = state.players[1 - decision.player];
+  const q = state.turn === 0 ? { ...opponent, active: null, bench: [] } : opponent;
   let best = -Infinity;
   let choice = 0;
   for (const [index, option] of decision.options.entries()) {
