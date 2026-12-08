@@ -95,3 +95,6 @@
 .studioRow small{display:block;margin-top:5px}
 .studioRow button{font-size:13px;padding:7px 10px}
 .studioRow strong{color:var(--gold);font-size:22px}
+
+/* Online MES shares the offline arena layout. */
+.mesOnlineArena{height:100dvh;background:radial-gradient(ellipse,#385b4e,#10242e 80%);overflow:hidden}.mesOnlineArena header{height:54px;display:flex;align-items:center;justify-content:space-between;padding:8px 18px;background:#10232d}.mesOnlineArena .mesTable aside{overflow:auto}.mesOnlineArena .mesStatus{gap:5px}.mesOnlineArena .mesStatus .actionClock{font-size:clamp(27px,3vw,42px)}
