@@ -77,6 +77,7 @@ test('Swiss lobby, private matches, simultaneous polls, pause, withdrawal and ar
     await call('tournaments/current','',undefined,401);
     await call('tournaments/create','Fuchs',createBody,403);
     await call('tournaments/create',admin,{...createBody,mode:'unreleased'},400);
+    await call('tournaments/create',admin,{...createBody,mode:'tcg',variant:'mini'},400);
     const created=(await call('tournaments/create',admin,createBody,201)).tournament;
     const id=created.id;
     await call('tournaments/create',admin,createBody,409);
@@ -191,7 +192,9 @@ test('Flamingo can play and Catch keeps its chosen game format', async () => {
 
 test('normal multiplayer matches still write results through the shared recorder', async () => {
   const {call}=fixture();
+  await call('lobby/create','Fuchs',{mode:'tcg',variant:'standard'},400);
   const opened=(await call('lobby/create','Fuchs',{mode:'catch',variant:'short'})).lobby;
+  await call('lobby/configure','Fuchs',{code:opened.code,mode:'tcg',variant:'mini'},409);
   await call('lobby/request','Otter',{code:opened.code});
   const requested=(await call('lobby/current','Fuchs')).lobby.requests[0];
   await call('lobby/decide','Fuchs',{code:opened.code,id:requested.id,decision:'accept'});
