@@ -1,12 +1,14 @@
 import { MINI_DECKS, MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
 import { cardOf, createMiniTcgMatch, energyUnits, maxHp, remainingHp, retreatCost } from './mini-tcg-match.js';
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
+import { queueMiniOpponent } from './mini-tcg-opponent-motion.js';
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
 const deckLabel = deck => deck.name + ' (' + deck.type + ')';
 const deckLabels = Object.fromEntries(MINI_DECKS.map(deck => [deck.id, deckLabel(deck)]));
 const h = value => escapeStat(String(value));
-const back = () => '<img draggable="false" src="' + h(path('cards/back.webp')) + '" alt="">';
+const backImage = () => path('cards/back.webp');
+const back = () => '<img draggable="false" src="' + h(backImage()) + '" alt="">';
 const image = (id, cls = '', decorative = false) => '<img class="' + cls + '" draggable="false" decoding="async" src="' +
   h(cards[id].image) + '" alt="' + (decorative ? '' : h(cards[id].name)) + '">';
 
@@ -37,7 +39,7 @@ const prompts = {
   transferAttached: 'Wähle eine angelegte Energie zum Verschieben.',
 };
 
-let root, match, timer, lastOptions, message, activeDrag;
+let root, match, stopOpponent, lastOptions, message, activeDrag;
 
 export function openMiniTcg() {
   const options = MINI_DECKS.map(d => '<option value="' + d.id + '">' + h(deckLabel(d)) + '</option>').join('');
@@ -67,7 +69,8 @@ export function openMiniTcg() {
 function start(decks, tiebreaker = false) {
   lastOptions = decks;
   clearDrag();
-  clearTimeout(timer);
+  stopOpponent?.();
+  stopOpponent = null;
   root?.remove();
   root = document.createElement('main');
   root.className = 'miniBoard';
@@ -80,7 +83,8 @@ function start(decks, tiebreaker = false) {
 
 function leave() {
   clearDrag();
-  clearTimeout(timer);
+  stopOpponent?.();
+  stopOpponent = null;
   match = null;
   root.remove();
   root = null;
@@ -131,7 +135,11 @@ function bindChoices(container, close = false) {
 
 function inspect(id, choices, prompt) {
   const buttons = choices.map(([a, i]) => button(i, actionName(a, prompt))).join('');
-  const d = info(image(id, 'miniInspectCard') + '<div class="miniModalActions">' + buttons + '</div>');
+  showCardDetails(image(id, 'miniInspectCard'), buttons);
+}
+
+function showCardDetails(cardView, buttons) {
+  const d = info(cardView + '<div class="miniModalActions">' + buttons + '</div>');
   bindChoices(d, true);
 }
 
@@ -142,7 +150,7 @@ function inspectUnit(unit, choices) {
   ];
   if (unit.tool) ordered.push({ id: unit.tool, description: 'Angehängte Pokémon-Ausrüstung' });
   if (ordered.length === 1) {
-    inspect(ordered[0].id, choices);
+    showCardDetails(pokemonPreview(unit), choices.map(([a, i]) => button(i, actionName(a))).join(''));
     return;
   }
 
@@ -163,7 +171,7 @@ function inspectUnit(unit, choices) {
     current = index;
     const previousFocus = document.activeElement;
     const { id, description } = ordered[index];
-    content.innerHTML = image(id, 'miniInspectCard');
+    content.innerHTML = index === 0 ? pokemonPreview(unit) : image(id, 'miniInspectCard');
     caption.textContent = cards[id].name + ' · ' + description + ' · ' + (index + 1) + ' von ' + ordered.length;
     prev.disabled = index === 0;
     next.disabled = index === ordered.length - 1;
@@ -212,11 +220,12 @@ function retreatDialog(actions, active) {
   });
 }
 
-function play(index) {
+function play(index, announcement) {
   if (!match?.decision) return;
   const { options, player, prompt } = match.decision;
   const a = options[index];
-  if (prompt === 'action') {
+  if (announcement) message = announcement;
+  else if (prompt === 'action') {
     if (a.kind === 'attack') message = (player ? 'Computer · ' : 'Du · ') + a.attack.name;
     else if (a.kind === 'retreat') message = cardOf(a.target).name + ' rückt nach.';
     else message = '';
@@ -270,34 +279,54 @@ const energyBadge = {
   D: ['darkness', 'Unlicht'], M: ['metal', 'Metall'], C: ['colorless', 'Farblos'],
   '*': ['any', 'beliebiger Typ'],
 };
-const maxVisibleEnergies = 3;
 
 function stackLayers(unit) {
-  const evolution = unit.stack.slice(0, -1).reverse();
-  const energies = unit.energy.length > maxVisibleEnergies ? [] : unit.energy;
-  const layer = (id, kind, index) => '<span class="miniStackLayer ' + kind + '" style="--layer:' + (index + 1) + '">' +
-    image(id, '', true) + '</span>';
   return '<div class="miniStackLayers" aria-hidden="true">' +
-    energies.slice().reverse().map((id, i, all) => layer(id, 'miniEnergyLayer', all.length - i - 1)).join('') +
-    evolution.slice().reverse().map((id, i, all) => layer(id, 'miniEvolutionLayer', all.length - i - 1)).join('') +
-    '</div>';
+    unit.stack.slice(0, -1).map((id, i, all) =>
+      '<span class="miniStackLayer miniEvolutionLayer" style="--layer:' + (all.length - i) + '">' +
+      image(id, '', true) + '</span>').join('') + '</div>';
 }
 
 function energyBadges(unit) {
-  if (unit.energy.length <= maxVisibleEnergies) return '';
-  const groups = new Map();
-  for (const id of unit.energy) {
-    for (const symbol of energyUnits(unit, id)) {
-      groups.set(symbol, (groups.get(symbol) ?? 0) + 1);
-    }
+  const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id)]);
+  if (!symbols.length) return '';
+  const compact = symbols.length > 3;
+  const badges = [];
+  if (compact) {
+    const counts = new Map();
+    for (const symbol of symbols) counts.set(symbol, (counts.get(symbol) ?? 0) + 1);
+    badges.push(...counts);
+  } else {
+    badges.push(...symbols.map(symbol => [symbol, 1]));
   }
-  return '<div class="miniEnergyCounts" aria-label="Angehängte Energien">' +
-    [...groups].map(([symbol, count]) => {
+  return '<div class="miniEnergyCounts" role="group" aria-label="Angehängte Energien">' +
+    badges.map(([symbol, count]) => {
       const [type, label] = energyBadge[symbol];
-      return '<span class="miniEnergyCount" aria-label="' + h(label) + ' · ' + count + '" title="' + h(label) + ' · ' +
-        count + ' Energie-Einheiten"><span class="orb official" data-type="' + type + '" aria-hidden="true"></span>' +
-        '<b aria-hidden="true">' + count + '</b></span>';
+      const name = count > 1 ? count + ' Energie-Einheiten · ' + label : '1 Energie-Einheit · ' + label;
+      return '<span class="miniEnergyCount' + (count > 1 ? ' miniEnergyGrouped' : '') +
+        '" role="img" aria-label="' + h(name) + '" title="' + h(name) + '">' +
+        '<span class="orb official" data-type="' + type + '" aria-hidden="true"></span>' +
+        (count > 1 ? '<b aria-hidden="true">' + count + '</b>' : '') + '</span>';
     }).join('') + '</div>';
+}
+
+function pokemonMarkers(unit) {
+  const damage = unit.damage ? '<span class="miniDamageMarker" role="img" aria-label="' +
+    unit.damage + ' Schaden">' + unit.damage + '</span>' : '';
+  const tool = unit.tool ? '<span class="miniToolArt" role="img" aria-label="' +
+    h(cards[unit.tool].name) + '">' + image(unit.tool, '', true) + '</span>' : '';
+  return damage + tool;
+}
+
+function pokemonDetails(unit) {
+  const hp = Math.max(0, remainingHp(match.state, unit)) + ' von ' + maxHp(match.state, unit) + ' KP';
+  return [hp, unit.damage ? unit.damage + ' Schaden' : '', unit.tool ? cards[unit.tool].name : '']
+    .filter(Boolean).join(' · ');
+}
+
+function pokemonPreview(unit) {
+  return '<div class="miniPreviewPokemon"><div class="miniPreviewImage" title="' + h(pokemonDetails(unit)) + '">' +
+    image(unit.stack.at(-1), 'miniInspectCard') + pokemonMarkers(unit) + '</div>' + energyBadges(unit) + '</div>';
 }
 
 function slot(player, index, decision) {
@@ -310,9 +339,7 @@ function slot(player, index, decision) {
     return '<div class="' + cls + '"' + attributes + '><div class="miniCovered">' + back() + '</div><small>' + label + '</small></div>';
   }
   const id = unit.stack.at(-1);
-  const tool = unit.tool ? image(unit.tool) : '';
   const conditions = [unit.poison && 'Vergiftet', unit.confused && 'Verwirrt', unit.blockedTurn === match.state.turn && 'Attacke gesperrt'].filter(Boolean);
-  const hp = Math.max(0, remainingHp(match.state, unit)) + ' / ' + maxHp(match.state, unit) + ' KP';
   const promote = actionsWhere(decision, a => decision.prompt === 'promote' && a.target === unit)[0];
   const showRetreat = player.index === 0 && index === -1 && match.state.turn > 0 && !match.state.result;
   const canRetreat = showRetreat && decision?.options.some(a => a.kind === 'retreat');
@@ -323,8 +350,8 @@ function slot(player, index, decision) {
   return '<div class="' + cls + '"' + attributes + '><div class="miniSlotCard">' + stackLayers(unit) +
     '<button type="button" class="miniCardFace' + (promote ? ' miniTargetReady' : '') + '"' +
     (promote ? ' data-mini-choice="' + promote[1] + '"' : ' data-inspect') +
-    ' aria-label="' + h(stackLabel) + '">' + image(id) + '</button>' + retreat + '</div>' +
-    '<div class="miniStackStatus"><b>' + hp + '</b>' + tool + '</div>' + energyBadges(unit) +
+    ' aria-label="' + h(stackLabel) + '" title="' + h(pokemonDetails(unit)) + '">' + image(id) + '</button>' +
+    pokemonMarkers(unit) + retreat + '</div>' + energyBadges(unit) +
     (conditions.length ? '<small>' + h(conditions.join(' · ')) + '</small>' : '') + '</div>';
 }
 
@@ -540,7 +567,8 @@ function attackText(report) {
 
 function render() {
   clearDrag();
-  clearTimeout(timer);
+  stopOpponent?.();
+  stopOpponent = null;
   const state = match.state;
   const [own, foe] = state.players;
   const d = match.decision;
@@ -558,7 +586,7 @@ function render() {
   root.innerHTML = '<header class="miniHeader"><h1>' + (state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : 'Kleines TCG') +
     '</h1><button type="button" data-mini-leave>Zurück zur Arena</button></header>' +
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
-    (note ? '<span class="miniNote">' + h(note) + '</span>' : '') + '</p><div class="miniMessageActions">' +
+    '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') + finish + '</div></div>' +
     '<div class="miniField">' + prizeArea(foe, decision) + prizeArea(own, decision) +
     '<div class="miniOpponentHand" aria-label="Gegnerische Hand"><span aria-hidden="true">' + opponentCards +
@@ -571,5 +599,5 @@ function render() {
     '<section class="miniHand" aria-label="Deine Hand"><div>' + (hand(own, decision) ||
     '<small>Keine Karten auf der Hand.</small>') + '</div></section></div>' + effectDialog(decision);
   bind(decision);
-  if (d?.player === 1) timer = setTimeout(() => play(chooseMiniTcgAction(match.state, match.decision)), 260);
+  if (d?.player === 1) stopOpponent = queueMiniOpponent(root, match, chooseMiniTcgAction, play, backImage());
 }

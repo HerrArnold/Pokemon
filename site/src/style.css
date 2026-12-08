@@ -218,12 +218,6 @@
   font-weight: 800; font-size: .75rem; line-height: 1;
 }
 .miniRetreat:disabled { opacity: .8; border-color: #9bb0b0; color: #bacdca; }
-.miniStackStatus {
-  display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; align-items: center;
-  min-height: 14px; font-size: clamp(9px, 1.25vw, 12px);
-}
-.miniStackStatus b { white-space: nowrap; }
-.miniStackStatus img { width: 11px; height: 14px; object-fit: contain; }
 .miniPile {
   display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; gap: 4px; color: inherit;
   width: min(100%, calc(var(--mini-card) * .99)); padding: 0; border: 0; background: transparent;
@@ -289,7 +283,7 @@
   .miniEffectLayout .miniChoices { gap: 5px; }
 }
 
-/* Attached cards peek out from opposite sides of the top Pokémon card. */
+/* Keep the previous evolution lightly offset. */
 .miniBench { column-gap: clamp(11px, 1.8vw, 24px); }
 .miniSlotCard { isolation: isolate; }
 .miniStackLayers { pointer-events: none; position: absolute; inset: 0; }
@@ -299,19 +293,7 @@
 }
 .miniStackLayer img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .miniEvolutionLayer { transform: translate(calc(4px * var(--layer)), calc(-5px * var(--layer))); }
-.miniEnergyLayer { transform: translate(calc(-6px - 4px * var(--layer)), calc(3px * var(--layer))); }
-.miniSlotCard .miniCardFace { position: relative; z-index: 1; }
-.miniSlotCard .miniRetreat { z-index: 2; }
-.miniEnergyCounts { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; width: max-content; max-width: calc(100% + 24px); }
-.miniEnergyCount {
-  display: inline-flex; align-items: center; gap: 2px; padding: 2px 3px;
-  border-radius: 7px; background: #122b31; color: #f2f7ef; font-size: .68rem; line-height: 1;
-}
-.miniEnergyCount .orb.official { width: 13px; height: 13px; }
-.miniEnergyCount .orb[data-type="any"] {
-  background: conic-gradient(#f58a72, #ffdc83, #9fdb8a, #7fcbee, #cc97e3, #f58a72);
-  box-shadow: inset 0 0 0 1px #ffffff94;
-}
+
 
 .miniStackCarousel {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center;
@@ -344,8 +326,7 @@
 .miniTrainerSpot.miniDropTarget { display: grid; place-items: center; }
 @media (max-width: 600px) {
   .miniBench { column-gap: 7px; }
-  .miniEnergyLayer { transform: translate(calc(-3px - 3px * var(--layer)), calc(2px * var(--layer))); }
-  .miniEvolutionLayer { transform: translate(calc(3px * var(--layer)), calc(-3px * var(--layer))); }
+    .miniEvolutionLayer { transform: translate(calc(3px * var(--layer)), calc(-3px * var(--layer))); }
   .miniStackCarousel { gap: 4px; }
   .miniStackCarousel button { padding-inline: 6px; }
   .miniTrainerSpot { transform: translateX(calc(var(--mini-card) - 5px)); }
@@ -357,4 +338,62 @@
   .miniMessage { min-height: 32px; margin-block: 3px; }
   .miniField { row-gap: 3px; }
   .miniHand { padding-block: 4px 2px; }
+}
+
+/* Keep card text clear while marking the status at its edge. */
+.miniNote:empty { display: none; }
+.miniSlotCard .miniCardFace { position: relative; z-index: 1; }
+.miniSlotCard .miniRetreat { z-index: 3; }
+.miniDamageMarker, .miniToolArt {
+  position: absolute; top: 50%; z-index: 2;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.miniDamageMarker {
+  right: -6px; display: grid; place-items: center;
+  min-width: 25px; min-height: 23px; padding: 2px 4px;
+  border: 1px solid #ffe2b5; border-radius: 6px;
+  color: #fff7e9; background: #873d32; box-shadow: 0 2px 5px #071217a6;
+  font-size: clamp(.73rem, 1.25vw, .9rem); font-weight: 850; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.miniToolArt {
+  left: -6px; display: block; width: 43%; aspect-ratio: 1.62;
+  outline: 1px solid #d0e2d0; border-radius: 5px; overflow: hidden;
+  background: #345449; box-shadow: 0 2px 5px #071217a6;
+}
+/* Artwork box on the German Tool print, using the original scan. */
+.miniToolArt img {
+  position: absolute; width: 119%; max-width: none; height: auto;
+  left: -10.7%; top: -40.2%;
+}
+.miniPreviewPokemon { display: grid; justify-items: center; gap: 4px; }
+.miniPreviewImage { position: relative; width: fit-content; max-width: 100%; }
+.miniPreviewImage .miniDamageMarker {
+  min-width: 42px; min-height: 34px; right: -5px; padding: 4px 7px; font-size: 1.15rem;
+}
+.miniPreviewImage .miniToolArt { width: 33%; }
+.miniPreviewPokemon .miniEnergyCounts { max-width: 100%; }
+.miniEnergyCounts {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 2px;
+  width: max-content; max-width: calc(100% + 24px);
+}
+.miniEnergyCount { display: inline-flex; align-items: center; gap: 2px; line-height: 1; }
+.miniEnergyCount .orb.official {
+  width: clamp(14px, 1.4vw, 18px); height: clamp(14px, 1.4vw, 18px);
+}
+.miniPreviewPokemon .miniEnergyCount .orb.official { width: 23px; height: 23px; }
+.miniEnergyGrouped {
+  padding: 1px 4px 1px 1px; border: 1px solid #bfd1c32e; border-radius: 10px;
+  background: #112b33; color: #f2f7ef; font-size: .72rem;
+}
+.miniEnergyCount .orb[data-type="any"] {
+  background: conic-gradient(#f58a72, #ffdc83, #9fdb8a, #7fcbee, #cc97e3, #f58a72);
+  box-shadow: inset 0 0 0 1px #ffffff94;
+}
+.miniComputerTarget { outline: 2px solid #a7eac3; outline-offset: 3px; border-radius: 7px; }
+.miniTrainerSpot.miniComputerTarget { display: grid; place-items: center; color: transparent; }
+.miniComputerFly {
+  position: fixed; z-index: 1000; pointer-events: none;
+  object-fit: contain; border-radius: 7px; filter: drop-shadow(0 8px 15px #0008);
 }
