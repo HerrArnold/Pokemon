@@ -85,3 +85,13 @@
 .actionClock.expired{color:#ff6868}
 @keyframes actionClockPulse{0%,100%{transform:scale(1);text-shadow:0 0 3px #ff424255}50%{transform:scale(1.10);text-shadow:0 0 15px #ff4242aa}}
 @media(prefers-reduced-motion:reduce){.actionClock.urgent{animation:none;text-shadow:0 0 8px #ff424288}}
+
+/* Public training studio */
+.studioCreate{display:grid;gap:10px;margin:12px 0 20px}
+.studioHead,.studioRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.studioHead h3{margin:12px 0}
+.studioRow{background:#203640;border:1px solid #ffffff22;border-radius:10px;padding:12px;margin:8px 0;text-align:left;flex-wrap:wrap}
+.studioRow>div:first-child{flex:1;min-width:120px}
+.studioRow small{display:block;margin-top:5px}
+.studioRow button{font-size:13px;padding:7px 10px}
+.studioRow strong{color:var(--gold);font-size:22px}
