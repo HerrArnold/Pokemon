@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS tcg_tournaments (
   flamingo_plays INTEGER NOT NULL DEFAULT 0 CHECK(flamingo_plays IN (0, 1)),
   created_at INTEGER NOT NULL,
   round_count INTEGER CHECK(round_count >= 1),
-  finished_at INTEGER
+  finished_at INTEGER,
+  revision INTEGER NOT NULL DEFAULT 0,
+  operation_id TEXT
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS tcg_tournaments_one_active
@@ -53,8 +55,10 @@ CREATE TABLE IF NOT EXISTS tcg_tournament_pairings (
   player_a TEXT NOT NULL,
   player_b TEXT,
   outcome TEXT NOT NULL CHECK(outcome IN ('pending', 'a', 'b', 'draw', 'bye')),
-  lobby_code TEXT UNIQUE,
   game_id TEXT UNIQUE,
+  state TEXT,
+  revision INTEGER NOT NULL DEFAULT 0,
+  finished_at INTEGER,
   PRIMARY KEY (tournament_id, round_number, table_number),
   FOREIGN KEY (tournament_id, round_number)
     REFERENCES tcg_tournament_rounds (tournament_id, round_number) ON DELETE CASCADE,
@@ -63,9 +67,9 @@ CREATE TABLE IF NOT EXISTS tcg_tournament_pairings (
   FOREIGN KEY (tournament_id, player_b)
     REFERENCES tcg_tournament_players (tournament_id, account_key),
   CHECK(
-    (player_b IS NULL AND outcome = 'bye' AND lobby_code IS NULL AND game_id IS NULL)
+    (player_b IS NULL AND outcome = 'bye' AND game_id IS NULL AND state IS NULL AND finished_at IS NOT NULL)
     OR
-    (player_b IS NOT NULL AND player_a <> player_b AND outcome <> 'bye')
+    (player_b IS NOT NULL AND player_a <> player_b AND outcome <> 'bye' AND game_id IS NOT NULL AND state IS NOT NULL)
   )
 );
 
@@ -78,4 +82,24 @@ WHEN EXISTS (
 )
 BEGIN
   SELECT RAISE(ABORT, 'Tournament player already paired in this round');
+END;
+
+-- Starting a round takes a snapshot of the roster. Concurrent edits to the
+-- roster invalidate that snapshot before any pairings can be added.
+CREATE TRIGGER IF NOT EXISTS tcg_tournament_player_inserted
+AFTER INSERT ON tcg_tournament_players
+BEGIN
+  UPDATE tcg_tournaments SET revision = revision + 1 WHERE id = NEW.tournament_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS tcg_tournament_player_updated
+AFTER UPDATE OF deck_key, withdrawn_at ON tcg_tournament_players
+BEGIN
+  UPDATE tcg_tournaments SET revision = revision + 1 WHERE id = NEW.tournament_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS tcg_tournament_player_deleted
+AFTER DELETE ON tcg_tournament_players
+BEGIN
+  UPDATE tcg_tournaments SET revision = revision + 1 WHERE id = OLD.tournament_id;
 END;

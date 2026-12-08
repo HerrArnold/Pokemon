@@ -54,3 +54,10 @@ Diese Vorgaben ersetzen frühere abweichende Entwürfe. Umsetzung schrittweise, 
 - Multiplayer-Menü: Trainingsstudio und Turnier beitreten; nur serverseitig autorisierter Flamingo erstellt Turniere. Maximal ein laufendes Turnier. Turniername frei durch Flamingo, Datum in Europe/Zurich sichtbar am Namen, laufend und im Archiv. Neue Turniere zuerst; Turnierarchiv und Ranglisten für alle angemeldeten Tierkonten. Einzelspiel-Replays bleiben zugriffsbeschränkt.
 - Turnierlobby erscheint in offener Lobbyübersicht. Alle beigetretenen Kinder sind Teilnehmer. Flamingo entscheidet pro Turnier über eigene Teilnahme. Festes Deck während des Turniers. Swiss-Runden nach Teilnehmerzahl (ceil(log2(n)), mindestens eine Runde für n>=2), Paarungen nach Punkten, Wiederholungen möglichst vermeiden. 3/1/0 Turnierpunkte, Freilos 3 Punkte, möglichst nur einmal pro Person. Bei Gleichstand auf Rang 1 geteilter Sieg erlaubt; keine erzwungene Entscheidungsrunde. Teilnehmer mit Rückzug behalten bisherige Ergebnisse, keine weiteren Paarungen. Nächste Runde automatisch nach 30 Sekunden Pause, Flamingo kann pausieren. Zuschauen während Turnier erst nach eigener beendeter Partie oder Freilos. Keine geheimen Handkarten in MES/TCG an Gegner oder gewöhnliche Live-Zuschauer senden.
 - Entwicklungsreihenfolge: Ergebnisse/Statistik, öffentliche Lobby, Rollen/Zuschauer, Replay, Admin, MES-Multiplayer, Swiss-Turniere, weitere Decks und TCG-Formate. Keine nicht implementierten Modi als spielbar anbieten.
+
+
+## V0.28 Swiss-Turniere
+
+Vor der Freigabe `db/swiss-tournaments.sql` einmal in der Cloudflare-D1-Datenbank `pokemon-tcg` anwenden. Die Migration ergänzt die Turniertabellen und kann erneut ausgeführt werden. Der Turnierpfad verwendet die üblichen LernSafari-Tierkonten und den bestehenden Pausenstatus von Flamingo.
+
+Die Turnierlobby unterstützt Pokémon Catch mit 4 oder 6 Punkten und «Mein erstes Spiel» mit einem festen Starterdeck. Abgeschlossene Turniere stehen angemeldeten Tierkonten im Turnierarchiv zur Verfügung. Für Replays gelten die bestehenden Berechtigungen der Einzelpartien.

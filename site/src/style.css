@@ -113,3 +113,19 @@
 .mesRearranged .mesVs{grid-column:1/-1;position:relative;width:100%;isolation:isolate}.mesRearranged .mesVs::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1px solid #a8c2b780;z-index:-1}.mesRearranged .mesVs>span,.mesRearranged .mesVs>b{background:#294943;padding:2px 6px;border-radius:3px}.mesRearranged .mesBoardPile{position:relative;overflow:visible}.mesRearranged .mesBoardPile>small{position:absolute;right:calc(100% + 12px);top:50%;transform:translateY(-50%);width:clamp(64px,10vw,140px);white-space:normal;text-align:right;font-size:clamp(10px,1.05vw,15px);font-weight:700;color:#d0e2dc;line-height:1.25;pointer-events:none}.mesRearranged .mesBoardPile .mesPileCard{height:100%;flex:1}.mesRearranged .mesBoardPile .mesPileCard img{min-height:0}.mesRearranged .mesBoardPile .mesPileCard b{z-index:1}
 
 .mesAttackChoices{display:grid;gap:8px;margin-top:10px}.loginNotice{max-width:380px;margin:24px auto 0;line-height:1.45}
+
+.tournamentPanel{width:min(100%,760px);margin:12px auto;text-align:left;display:grid;gap:14px}
+.tournamentPanel section{background:#10252ee8;border:1px solid #8bb2ad55;border-radius:14px;padding:14px}
+.tournamentPanel h2,.tournamentPanel h3,.tournamentPanel p{margin:0 0 8px}
+.tournamentPanel section:last-child{margin-bottom:16px}
+.tournamentPanel form,.tournamentPanel label{display:grid;gap:8px}
+.tournamentPanel label.tournamentCheck{display:flex;align-items:center;gap:8px}
+.tournamentPanel [hidden]{display:none}
+.tournamentPanel form button,.tournamentPanel .studioRow button{justify-self:start}
+.tournamentPanel .tournamentActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tournamentPanel small{display:block;color:var(--muted,#bececb)}
+.tournamentPanel .tournamentTable{overflow-x:auto}
+.tournamentPanel table{width:100%;border-collapse:collapse;margin-top:4px}
+.tournamentPanel th,.tournamentPanel td{text-align:left;padding:8px 6px;border-bottom:1px solid #8bb2ad55}
+.tournamentPanel .tournamentWinning{color:var(--gold)}
+.tournamentPanel [data-tournament-body]{display:grid;gap:12px}
