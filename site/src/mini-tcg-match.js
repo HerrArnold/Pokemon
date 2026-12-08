@@ -72,9 +72,12 @@ function newUnit(state, owner, id) {
   return { id: state.nextId++, owner, stack: [id], energy: [], tool: null, damage: 0, putOnTurn: state.turn, evolvedTurn: -1, movedTurn: -1 };
 }
 
-function bench(state, player, id) {
-  const index = player.bench.indexOf(null);
-  if (index < 0) throw new Error('Bench is full');
+function openBenchSlots(player) {
+  return player.bench.flatMap((unit, index) => unit === null ? [index] : []);
+}
+
+function bench(state, player, id, index = player.bench.indexOf(null)) {
+  if (player.bench[index] !== null) throw new Error('Bench position is unavailable');
   const unit = newUnit(state, player.index, id);
   player.bench[index] = unit;
   return unit;
@@ -247,7 +250,9 @@ function legalActions(r) {
   for (const [index, id] of p.hand.entries()) {
     const card = cards[id];
     const action = { kind: 'play', card: id, index };
-    if (basic(id) && r.space(p)) actions.push({ ...action, kind: 'bench' });
+    if (basic(id)) {
+      for (const slot of openBenchSlots(p)) actions.push({ ...action, kind: 'bench', slot });
+    }
     if (card.kind === 'pokemon' && card.stage) {
       for (const target of field(p).filter(unit => canEvolve(state, p, unit, id))) actions.push({ ...action, kind: 'evolve', target });
     }
@@ -289,7 +294,7 @@ function* apply(r, action) {
   r.source = card ?? null;
   switch (kind) {
     case 'bench':
-      bench(state, p, remove(p.hand, index));
+      bench(state, p, remove(p.hand, index), action.slot);
       if (card === 'BRS/126' && benched(q).length) {
         const use = yield* r.choose(p, 'cyclone', [{ kind: 'confirm' }], { optional: true });
         if (use) {
@@ -361,9 +366,12 @@ function* opening(state) {
     const target = yield* choose(player, 'starter', player.hand.flatMap((id, i) => basic(id) ? [cardChoice(id, i, 'hand')] : []));
     player.active = newUnit(state, player.index, remove(player.hand, target.index));
     while (benched(player).length < benchSize) {
-      const choice = yield* choose(player, 'openingBench', player.hand.flatMap((id, i) => basic(id) ? [cardChoice(id, i, 'hand')] : []), { optional: true });
+      const options = player.hand.flatMap((id, i) => basic(id)
+        ? openBenchSlots(player).map(slot => ({ ...cardChoice(id, i, 'hand'), slot }))
+        : []);
+      const choice = yield* choose(player, 'openingBench', options, { optional: true });
       if (!choice) break;
-      bench(state, player, remove(player.hand, choice.index));
+      bench(state, player, remove(player.hand, choice.index), choice.slot);
     }
     player.prizes.push(...player.deck.splice(0, prizeSize));
   }

@@ -1,5 +1,5 @@
 import { MINI_DECKS, MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
-import { cardOf, createMiniTcgMatch, maxHp, remainingHp, retreatCost } from './mini-tcg-match.js';
+import { cardOf, createMiniTcgMatch, energyUnits, maxHp, remainingHp, retreatCost } from './mini-tcg-match.js';
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
@@ -37,7 +37,7 @@ const prompts = {
   transferAttached: 'Wähle eine angelegte Energie zum Verschieben.',
 };
 
-let root, match, timer, lastOptions, message, dragged;
+let root, match, timer, lastOptions, message, activeDrag;
 
 export function openMiniTcg() {
   const options = MINI_DECKS.map(d => '<option value="' + d.id + '">' + h(deckLabel(d)) + '</option>').join('');
@@ -66,7 +66,7 @@ export function openMiniTcg() {
 
 function start(decks, tiebreaker = false) {
   lastOptions = decks;
-  dragged = null;
+  clearDrag();
   clearTimeout(timer);
   root?.remove();
   root = document.createElement('main');
@@ -79,6 +79,7 @@ function start(decks, tiebreaker = false) {
 }
 
 function leave() {
+  clearDrag();
   clearTimeout(timer);
   match = null;
   root.remove();
@@ -95,7 +96,7 @@ function actionName(a, prompt) {
     case 'play':
     case 'stadium': return title + ' spielen';
     case 'useStadium': return 'Stadion einsetzen';
-    case 'bench': return 'Auf die Bank spielen';
+    case 'bench': return 'Auf Bankplatz ' + (a.slot + 1) + ' spielen';
     case 'evolve': return target + ' zu ' + title + ' entwickeln';
     case 'attach':
     case 'tool': return 'An ' + target + ' anlegen';
@@ -106,7 +107,10 @@ function actionName(a, prompt) {
       return 'Auswahl abschliessen';
     case 'confirm': return 'Ja, einsetzen';
     case 'draw': return a.number ? a.number + (a.number === 1 ? ' Karte ziehen' : ' Karten ziehen') : 'Keine Karte ziehen';
-    default: return title ?? target;
+    default:
+      if (prompt === 'starter') return 'Als aktives Pokémon aufstellen';
+      if (prompt === 'openingBench' && a.kind === 'card') return 'Auf Bankplatz ' + (a.slot + 1) + ' aufstellen';
+      return title ?? target;
   }
 }
 
@@ -125,10 +129,59 @@ function bindChoices(container, close = false) {
   });
 }
 
-function inspect(id, choices) {
-  const buttons = choices.map(([a, i]) => button(i, actionName(a))).join('');
+function inspect(id, choices, prompt) {
+  const buttons = choices.map(([a, i]) => button(i, actionName(a, prompt))).join('');
   const d = info(image(id, 'miniInspectCard') + '<div class="miniModalActions">' + buttons + '</div>');
   bindChoices(d, true);
+}
+
+function inspectUnit(unit, choices) {
+  const ordered = [
+    ...unit.stack.slice().reverse().map((id, index) => ({ id, description: index ? 'Vorentwicklung' : 'Pokémon im Spiel' })),
+    ...unit.energy.map(id => ({ id, description: 'Angehängte Energie' })),
+  ];
+  if (unit.tool) ordered.push({ id: unit.tool, description: 'Angehängte Pokémon-Ausrüstung' });
+  if (ordered.length === 1) {
+    inspect(ordered[0].id, choices);
+    return;
+  }
+
+  const d = info('<div class="miniStackCarousel">' +
+    '<button type="button" data-mini-prev aria-label="Vorherige Karte">‹</button>' +
+    '<div class="miniCarouselCard"></div>' +
+    '<button type="button" data-mini-next aria-label="Nächste Karte">›</button>' +
+    '<p class="miniCarouselCaption" aria-live="polite"></p></div><div class="miniModalActions"></div>');
+  const prev = d.querySelector('[data-mini-prev]');
+  const next = d.querySelector('[data-mini-next]');
+  const content = d.querySelector('.miniCarouselCard');
+  const caption = d.querySelector('.miniCarouselCaption');
+  const actions = d.querySelector('.miniModalActions');
+  let current = 0;
+
+  function show(index) {
+    if (index < 0 || index >= ordered.length) return;
+    current = index;
+    const previousFocus = document.activeElement;
+    const { id, description } = ordered[index];
+    content.innerHTML = image(id, 'miniInspectCard');
+    caption.textContent = cards[id].name + ' · ' + description + ' · ' + (index + 1) + ' von ' + ordered.length;
+    prev.disabled = index === 0;
+    next.disabled = index === ordered.length - 1;
+    if (prev.disabled && previousFocus === prev) next.focus();
+    if (next.disabled && previousFocus === next) prev.focus();
+    actions.innerHTML = index === 0 ? choices.map(([a, i]) => button(i, actionName(a))).join('') : '';
+    bindChoices(actions, true);
+  }
+
+  prev.onclick = () => show(current - 1);
+  next.onclick = () => show(current + 1);
+  d.onkeydown = event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    show(current + (event.key === 'ArrowLeft' ? -1 : 1));
+  };
+  show(0);
+  next.focus();
 }
 
 function retreatDialog(actions, active) {
@@ -211,6 +264,42 @@ function effectDialog(decision) {
     '<div class="miniChoices">' + actual + '</div></section></div></dialog>';
 }
 
+const energyBadge = {
+  G: ['grass', 'Pflanze'], R: ['fire', 'Feuer'], W: ['water', 'Wasser'],
+  L: ['lightning', 'Blitz'], P: ['psychic', 'Psycho'], F: ['fighting', 'Kampf'],
+  D: ['darkness', 'Unlicht'], M: ['metal', 'Metall'], C: ['colorless', 'Farblos'],
+  '*': ['any', 'beliebiger Typ'],
+};
+const maxVisibleEnergies = 3;
+
+function stackLayers(unit) {
+  const evolution = unit.stack.slice(0, -1).reverse();
+  const energies = unit.energy.length > maxVisibleEnergies ? [] : unit.energy;
+  const layer = (id, kind, index) => '<span class="miniStackLayer ' + kind + '" style="--layer:' + (index + 1) + '">' +
+    image(id, '', true) + '</span>';
+  return '<div class="miniStackLayers" aria-hidden="true">' +
+    energies.slice().reverse().map((id, i, all) => layer(id, 'miniEnergyLayer', all.length - i - 1)).join('') +
+    evolution.slice().reverse().map((id, i, all) => layer(id, 'miniEvolutionLayer', all.length - i - 1)).join('') +
+    '</div>';
+}
+
+function energyBadges(unit) {
+  if (unit.energy.length <= maxVisibleEnergies) return '';
+  const groups = new Map();
+  for (const id of unit.energy) {
+    for (const symbol of energyUnits(unit, id)) {
+      groups.set(symbol, (groups.get(symbol) ?? 0) + 1);
+    }
+  }
+  return '<div class="miniEnergyCounts" aria-label="Angehängte Energien">' +
+    [...groups].map(([symbol, count]) => {
+      const [type, label] = energyBadge[symbol];
+      return '<span class="miniEnergyCount" aria-label="' + h(label) + ' · ' + count + '" title="' + h(label) + ' · ' +
+        count + ' Energie-Einheiten"><span class="orb official" data-type="' + type + '" aria-hidden="true"></span>' +
+        '<b aria-hidden="true">' + count + '</b></span>';
+    }).join('') + '</div>';
+}
+
 function slot(player, index, decision) {
   const unit = index === -1 ? player.active : player.bench[index];
   const label = index === -1 ? 'Aktiv' : 'Bank ' + (index + 1);
@@ -221,7 +310,7 @@ function slot(player, index, decision) {
     return '<div class="' + cls + '"' + attributes + '><div class="miniCovered">' + back() + '</div><small>' + label + '</small></div>';
   }
   const id = unit.stack.at(-1);
-  const attached = [...unit.energy, ...(unit.tool ? [unit.tool] : [])].map(x => image(x)).join('');
+  const tool = unit.tool ? image(unit.tool) : '';
   const conditions = [unit.poison && 'Vergiftet', unit.confused && 'Verwirrt', unit.blockedTurn === match.state.turn && 'Attacke gesperrt'].filter(Boolean);
   const hp = Math.max(0, remainingHp(match.state, unit)) + ' / ' + maxHp(match.state, unit) + ' KP';
   const promote = actionsWhere(decision, a => decision.prompt === 'promote' && a.target === unit)[0];
@@ -229,11 +318,13 @@ function slot(player, index, decision) {
   const canRetreat = showRetreat && decision?.options.some(a => a.kind === 'retreat');
   const retreat = showRetreat ? '<button type="button" class="miniRetreat" data-mini-retreat aria-label="Rückzug · ' +
     retreatCost(unit) + ' Energie"' + (canRetreat ? '' : ' disabled') + '>↩ ' + retreatCost(unit) + '</button>' : '';
-  return '<div class="' + cls + '"' + attributes + '><div class="miniSlotCard">' +
+  const totalCards = unit.stack.length + unit.energy.length + Number(Boolean(unit.tool));
+  const stackLabel = label + ' · ' + cards[id].name + (totalCards > 1 ? ' · ' + totalCards + ' Karten im Stapel' : '');
+  return '<div class="' + cls + '"' + attributes + '><div class="miniSlotCard">' + stackLayers(unit) +
     '<button type="button" class="miniCardFace' + (promote ? ' miniTargetReady' : '') + '"' +
     (promote ? ' data-mini-choice="' + promote[1] + '"' : ' data-inspect') +
-    ' aria-label="' + h(label + ' · ' + cards[id].name) + '">' + image(id) + '</button>' + retreat + '</div>' +
-    '<div class="miniStackStatus"><b>' + hp + '</b>' + attached + '</div>' +
+    ' aria-label="' + h(stackLabel) + '">' + image(id) + '</button>' + retreat + '</div>' +
+    '<div class="miniStackStatus"><b>' + hp + '</b>' + tool + '</div>' + energyBadges(unit) +
     (conditions.length ? '<small>' + h(conditions.join(' · ')) + '</small>' : '') + '</div>';
 }
 
@@ -280,16 +371,108 @@ function stadiumArea(state, decision) {
     image(id) + '</button><small>Stadion</small></div>';
 }
 
-const canDrag = a => ['attach', 'evolve', 'tool', 'bench'].includes(a.kind);
 const handActions = (decision, id, index) => actionsWhere(decision,
   a => a.card === id && a.index === index && ['action', 'starter', 'openingBench'].includes(decision.prompt));
+
+function dropTarget(a, prompt, player) {
+  if (prompt === 'starter') return '[data-seat="0"][data-slot="-1"]';
+  if (a.kind === 'bench' || prompt === 'openingBench') return '[data-seat="0"][data-slot="' + a.slot + '"]';
+  if (a.kind === 'stadium') return '.miniStadiumSpot';
+  if (a.kind === 'play') return '.miniTrainerSpot';
+  if (['attach', 'evolve', 'tool'].includes(a.kind)) {
+    const slot = player.active === a.target ? -1 : player.bench.indexOf(a.target);
+    return '[data-seat="0"][data-slot="' + slot + '"]';
+  }
+  return '';
+}
+
+function clearDrag() {
+  if (!activeDrag) return;
+  const { source, targets, ghost } = activeDrag;
+  source.classList.remove('miniDragSource');
+  for (const target of targets.keys()) target.classList.remove('miniDropTarget', 'miniDropReady');
+  ghost?.remove();
+  activeDrag = null;
+}
+
+function connectHandCard(control, id, choices, decision) {
+  const targets = new Map();
+  for (const [action, index] of choices) {
+    const selector = dropTarget(action, decision.prompt, match.state.players[0]);
+    if (selector) {
+      const target = root.querySelector(selector);
+      if (target) targets.set(target, index);
+    }
+  }
+
+  let ignoreClick = false;
+  control.onclick = event => {
+    if (ignoreClick && event.detail) {
+      ignoreClick = false;
+      return;
+    }
+    inspect(id, choices, decision?.prompt);
+  };
+  if (targets.size === 0) return;
+  control.classList.add('miniDraggable');
+
+  control.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    ignoreClick = false;
+    clearDrag();
+    activeDrag = { source: control, targets, x: event.clientX, y: event.clientY, pointer: event.pointerId, target: null };
+    control.setPointerCapture(event.pointerId);
+  };
+
+  function updateTarget(event) {
+    const drag = activeDrag;
+    drag.ghost.style.left = event.clientX + 'px';
+    drag.ghost.style.top = event.clientY + 'px';
+    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-slot], .miniStadiumSpot, .miniTrainerSpot');
+    const target = targets.has(hit) ? hit : null;
+    if (target !== drag.target) {
+      drag.target?.classList.remove('miniDropReady');
+      target?.classList.add('miniDropReady');
+      drag.target = target;
+    }
+  }
+
+  control.onpointermove = event => {
+    const drag = activeDrag;
+    if (drag?.source !== control || drag.pointer !== event.pointerId) return;
+    const moved = Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
+    if (!drag.ghost && moved >= 7) {
+      drag.ghost = control.querySelector('img').cloneNode();
+      drag.ghost.className = 'miniDragGhost';
+      drag.ghost.alt = '';
+      document.body.append(drag.ghost);
+      control.classList.add('miniDragSource');
+      for (const target of targets.keys()) target.classList.add('miniDropTarget');
+    }
+    if (drag.ghost) updateTarget(event);
+  };
+  control.onpointerup = event => {
+    const drag = activeDrag;
+    if (drag?.source !== control || drag.pointer !== event.pointerId) return;
+    if (drag.ghost) updateTarget(event);
+    const selected = targets.get(drag.target);
+    ignoreClick = Boolean(drag.ghost);
+    clearDrag();
+    if (selected !== undefined) play(selected);
+  };
+  function cancel(event) {
+    if (activeDrag?.source === control && activeDrag.pointer === event.pointerId) clearDrag();
+  }
+  control.onpointercancel = cancel;
+  control.onlostpointercapture = cancel;
+}
 
 function hand(player, decision) {
   return player.hand.map((id, index) => {
     const chosen = handActions(decision, id, index);
     const label = cards[id].name + (chosen.length ? ' · spielbar' : '');
     return '<button type="button" data-mini-hand="' + index + '" ' + (chosen.length ? 'class="miniCanPlay" ' : '') +
-      (chosen.some(([a]) => canDrag(a)) ? 'draggable="true" ' : '') + 'aria-label="' + h(label) + '">' + image(id) + '</button>';
+      'aria-label="' + h(label) + '">' + image(id) + '</button>';
   }).join('');
 }
 
@@ -311,50 +494,23 @@ function bind(decision) {
   });
   root.querySelector('[data-mini-retreat]:not(:disabled)')?.addEventListener('click', () =>
     retreatDialog(actionsWhere(decision, a => a.kind === 'retreat'), match.state.players[0].active));
-  root.querySelectorAll('[data-mini-hand]').forEach(b => {
-    const index = Number(b.dataset.miniHand);
-    const id = match.state.players[0].hand[index];
-    b.onclick = () => inspect(id, handActions(decision, id, index));
-    if (b.draggable) {
-      b.ondragstart = event => {
-        dragged = index;
-        event.dataTransfer.setData('text/plain', String(index));
-        event.dataTransfer.effectAllowed = 'move';
-      };
-      b.ondragend = () => {
-        dragged = null;
-        root?.querySelectorAll('.miniDropReady').forEach(el => el.classList.remove('miniDropReady'));
-      };
-    }
+  const own = match.state.players[0];
+  root.querySelectorAll('[data-mini-hand]').forEach(control => {
+    const index = Number(control.dataset.miniHand);
+    const id = own.hand[index];
+    connectHandCard(control, id, handActions(decision, id, index), decision);
   });
 
-  root.querySelectorAll('[data-slot]').forEach(box => {
+  root.querySelectorAll('[data-slot] [data-inspect]').forEach(control => {
+    const box = control.closest('[data-slot]');
     const seat = Number(box.dataset.seat);
     const index = Number(box.dataset.slot);
     const player = match.state.players[seat];
     const unit = index === -1 ? player.active : player.bench[index];
-    const control = box.querySelector('[data-inspect]');
-    if (control) control.onclick = () => {
+    control.onclick = () => {
       const relevant = actionsWhere(decision, a => (seat === 0 && index === -1 && a.kind === 'attack') ||
         (a.target === unit && a.kind === 'ability'));
-      inspect(unit.stack.at(-1), relevant);
-    };
-    if (seat) return;
-    const drop = () => actionsWhere(decision, a => a.index === dragged && canDrag(a) &&
-      (a.kind === 'bench' ? index >= 0 && !unit : a.target === unit))[0]?.[1];
-    box.ondragover = event => {
-      if (drop() === undefined) return;
-      event.preventDefault();
-      box.classList.add('miniDropReady');
-    };
-    box.ondragleave = () => box.classList.remove('miniDropReady');
-    box.ondrop = event => {
-      const index = drop();
-      dragged = null;
-      box.classList.remove('miniDropReady');
-      if (index === undefined) return;
-      event.preventDefault();
-      play(index);
+      inspectUnit(unit, relevant);
     };
   });
 
@@ -383,6 +539,7 @@ function attackText(report) {
 }
 
 function render() {
+  clearDrag();
   clearTimeout(timer);
   const state = match.state;
   const [own, foe] = state.players;
@@ -408,6 +565,7 @@ function render() {
     '</span><small>' + foe.hand.length + ' Handkarten</small></div>' +
     benchRow(foe, decision) + '<div class="miniOpponentActive" aria-label="Gegnerisches aktives Pokémon">' +
     slot(foe, -1, decision) + '</div><div class="miniFieldLine"></div>' + stadiumArea(state, decision) +
+    '<div class="miniTrainerSpot">Trainerkarte spielen</div>' +
     '<div class="miniYourActive" aria-label="Dein aktives Pokémon">' + slot(own, -1, decision) + '</div>' +
     benchRow(own, decision) + piles(foe) + piles(own) +
     '<section class="miniHand" aria-label="Deine Hand"><div>' + (hand(own, decision) ||

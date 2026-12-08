@@ -292,3 +292,21 @@ test('an adapted tiebreaker starts with three prizes and ends once a player take
   pickAction(match, a => a.kind === 'prize');
   assert.deepEqual(match.state.result, { winner: 0, reason: 'tiebreaker' });
 });
+
+test('a Basic Pokémon goes to the selected Bench space and fills that space only', () => {
+  const match = controlledTurn(p => {
+    p.active = unit('BRS/21', 0);
+    p.bench = [null, null, null];
+    p.hand = ['BRS/24', 'HS/116'];
+  });
+  const options = match.decision.options.filter(a => a.kind === 'bench' && a.card === 'BRS/24');
+  assert.deepEqual(options.map(a => a.slot), [0, 1, 2]);
+  pickAction(match, a => a.kind === 'bench' && a.card === 'BRS/24' && a.slot === 2);
+  const p = match.state.players[0];
+  assert.equal(p.bench[0], null);
+  assert.equal(p.bench[1], null);
+  const target = p.bench[2];
+  pickAction(match, a => a.kind === 'attach' && a.card === 'HS/116' && a.target === target);
+  assert.deepEqual(target.energy, ['HS/116']);
+  assert.deepEqual(p.active.energy, []);
+});

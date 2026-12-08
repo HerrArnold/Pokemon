@@ -196,7 +196,7 @@
 .miniYourPrices { align-self: end; }
 .miniPrices h2 { color: #eef6ed; max-width: 160px; font-size: clamp(.68rem, 1.3vw, 1rem); }
 .miniField small { color: #d0e2dc; font-size: clamp(.63rem, 1.25vw, .81rem); text-align: center; }
-.miniPrizeRow { display: grid; grid-template-columns: repeat(3, minmax(0, 38px)); width: 100%; max-width: 122px; gap: 3px; }
+.miniPrizeRow { display: grid; grid-template-columns: repeat(3, minmax(0, 47px)); width: 100%; max-width: 149px; gap: 4px; }
 .miniSlot {
   display: flex; flex-direction: column; align-items: center;
   gap: 3px; width: min(var(--mini-card), 31%); min-width: 0;
@@ -225,11 +225,13 @@
 .miniStackStatus b { white-space: nowrap; }
 .miniStackStatus img { width: 11px; height: 14px; object-fit: contain; }
 .miniPile {
-  display: grid; justify-items: center; align-items: center; gap: 4px; color: inherit;
-  width: min(100%, calc(var(--mini-card) * .84)); padding: 0; border: 0; background: transparent;
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; gap: 4px; color: inherit;
+  width: min(100%, calc(var(--mini-card) * .99)); padding: 0; border: 0; background: transparent;
   justify-self: center;
 }
 .miniPileFace { position: relative; display: block; width: 100%; aspect-ratio: 23/32; overflow: hidden; border-radius: 6px; }
+.miniPileFace > img, .miniPileFace > .miniEmptyPile { position: absolute; inset: 0; }
+.miniPile small { width: max-content; }
 .miniPileFace b {
   position: absolute; right: 2px; bottom: 2px; padding: 2px 5px;
   background: #10252e; border-radius: 5px; font-size: .75rem;
@@ -285,4 +287,74 @@
   .miniEffectDialog { padding: 10px; }
   .miniEffectLayout { grid-template-columns: minmax(108px, 40%) minmax(0, 1fr); gap: 9px; }
   .miniEffectLayout .miniChoices { gap: 5px; }
+}
+
+/* Attached cards peek out from opposite sides of the top Pokémon card. */
+.miniBench { column-gap: clamp(11px, 1.8vw, 24px); }
+.miniSlotCard { isolation: isolate; }
+.miniStackLayers { pointer-events: none; position: absolute; inset: 0; }
+.miniStackLayer {
+  position: absolute; inset: 0; display: block; overflow: hidden;
+  border: 1px solid #b1c9bc9c; border-radius: 6px; background: #24434a;
+}
+.miniStackLayer img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.miniEvolutionLayer { transform: translate(calc(4px * var(--layer)), calc(-5px * var(--layer))); }
+.miniEnergyLayer { transform: translate(calc(-6px - 4px * var(--layer)), calc(3px * var(--layer))); }
+.miniSlotCard .miniCardFace { position: relative; z-index: 1; }
+.miniSlotCard .miniRetreat { z-index: 2; }
+.miniEnergyCounts { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; width: max-content; max-width: calc(100% + 24px); }
+.miniEnergyCount {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px 3px;
+  border-radius: 7px; background: #122b31; color: #f2f7ef; font-size: .68rem; line-height: 1;
+}
+.miniEnergyCount .orb.official { width: 13px; height: 13px; }
+.miniEnergyCount .orb[data-type="any"] {
+  background: conic-gradient(#f58a72, #ffdc83, #9fdb8a, #7fcbee, #cc97e3, #f58a72);
+  box-shadow: inset 0 0 0 1px #ffffff94;
+}
+
+.miniStackCarousel {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  margin-block: 6px 0;
+}
+.miniStackCarousel button { font-size: 1.55rem; line-height: 1; padding: 7px 10px; }
+.miniStackCarousel button:disabled { opacity: .36; }
+.miniCarouselCard .miniInspectCard { max-width: 100%; max-height: 61dvh; }
+.miniStackCarousel .miniCarouselCaption {
+  grid-column: 1 / -1; text-align: center; margin: 1px 0; color: #deede5; font-size: .88rem;
+}
+
+.miniHand .miniDraggable { cursor: grab; touch-action: none; }
+.miniHand .miniDragSource { opacity: .4; cursor: grabbing; }
+.miniDragGhost {
+  position: fixed; width: clamp(58px, 10dvh, 102px); height: auto;
+  z-index: 1000; pointer-events: none; border-radius: 7px;
+  transform: translate(-50%, -50%) rotate(-4deg); filter: drop-shadow(0 9px 15px #0008);
+}
+.miniDropTarget { outline: 2px dashed #fae39cb8; outline-offset: 2px; border-radius: 7px; }
+.miniDropTarget.miniDropReady {
+  outline: 3px solid #ffe6a0; outline-offset: 2px; box-shadow: 0 0 16px #f6d77e80;
+}
+.miniTrainerSpot {
+  display: none; grid-area: 4 / 2; align-self: center; justify-self: center; z-index: 3;
+  width: min(28vw, 115px); min-height: 34px; padding: 3px 6px; text-align: center;
+  transform: translateX(calc(var(--mini-card) + 18px));
+  background: #293e38; color: #fff1be; font-size: .75rem;
+}
+.miniTrainerSpot.miniDropTarget { display: grid; place-items: center; }
+@media (max-width: 600px) {
+  .miniBench { column-gap: 7px; }
+  .miniEnergyLayer { transform: translate(calc(-3px - 3px * var(--layer)), calc(2px * var(--layer))); }
+  .miniEvolutionLayer { transform: translate(calc(3px * var(--layer)), calc(-3px * var(--layer))); }
+  .miniStackCarousel { gap: 4px; }
+  .miniStackCarousel button { padding-inline: 6px; }
+  .miniTrainerSpot { transform: translateX(calc(var(--mini-card) - 5px)); }
+}
+
+@media (max-height: 700px) {
+  .miniHeader { height: 44px; }
+  .miniHeader button, .miniMessageActions button { padding: 6px 10px; }
+  .miniMessage { min-height: 32px; margin-block: 3px; }
+  .miniField { row-gap: 3px; }
+  .miniHand { padding-block: 4px 2px; }
 }
