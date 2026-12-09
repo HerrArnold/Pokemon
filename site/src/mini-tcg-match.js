@@ -50,15 +50,19 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
   if (!base) return result;
   if (!active(state, target)) {
-    if (attacker.owner !== target.owner && cardOf(target).tera) result.total = 0;
+    if (cardOf(target).tera) result.total = 0;
     return result;
   }
 
   const from = cardOf(attacker);
   const to = cardOf(target);
+  if (!ignoreTargetEffects && target.stack.at(-1) === 'TWM/112' && from.ability && !(from.type === 'Colorless' && state.stadium?.id === 'DRI/180') && attacker.owner !== target.owner) { result.total = 0; return result; }
+
   if (from.type === 'Fighting') result.bonus = miniTurnEffectAmount(state.players[attacker.owner], 'fightingDamageBonus', state.turn);
   const clefairyWeakness = from.type === 'Psychic' && to.type === 'Dragon' &&
     field(state.players[attacker.owner]).some(unit => unit.stack.at(-1) === 'JTG/56');
+  if (attacker.poison && attacker.tool === 'PRE/95') result.bonus += 40;
+  if (state.players[attacker.owner].blackBeltTurn === state.turn && to.ruleBox && to.prizeValue >= 2) result.bonus += 40;
   if (!ignoreWeakness && (from.type === to.weakness || clefairyWeakness)) result.weakness = 2;
   if (!ignoreResistance && from.type === to.resistance) result.resistance = 30;
   result.after = ignoreTargetEffects ? 0 : miniTurnEffectAmount(target, 'attackDamageTaken', state.turn);
@@ -218,9 +222,10 @@ function combinations(array, total) {
 }
 
 export function retreatCost(unit, state) {
+  if (state?.stadium?.id === 'JTG/152' && cardOf(unit).species.startsWith("N's ")) return 0;
   if (state && cardOf(unit).stage === 0 && field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'SSP/76')) return 0;
   const increase = state ? miniTurnEffectAmount(unit, 'retreatCostIncrease', state.turn) : 0;
-  return Math.max(0, cardOf(unit).retreat + increase - (unit.tool === 'BLK/79' ? 2 : 0));
+  return Math.max(0, cardOf(unit).retreat + increase - (['BLK/79','ASC/181'].includes(unit.tool) ? 2 : 0));
 }
 
 export function retreatPayments(unit, state) {
@@ -294,12 +299,12 @@ function rulesFor(state) {
     },
     inflict(target, condition) {
       if (!active(state, target)) return;
-      if (state.resolvingAttack && target.owner !== p.index && target.energy.includes('TEF/161')) return;
+      if (state.resolvingAttack && target.owner !== p.index && (target.energy.includes('TEF/161') || (cardOf(target).type === 'Fighting' && target.energy.includes('POR/87')))) return;
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
     },
     affect(subject, kind, { turn = state.turn + 1, amount, stack, attackIndex } = {}) {
-      if (state.resolvingAttack && subject.owner === q.index && subject.energy?.includes('TEF/161')) return;
+      if (state.resolvingAttack && subject.owner === q.index && (subject.energy?.includes('TEF/161') || (subject.energy?.includes('POR/87') && cardOf(subject).type === 'Fighting'))) return;
       applyMiniTurnEffect(subject, kind, turn, { source: r.source, amount, stack, attackIndex });
       if (kind === 'attackLock' && state.motion) {
         const card = cardOf(subject);
@@ -313,7 +318,7 @@ function rulesFor(state) {
       if (picked) r.affect(target, 'attackLock', { attackIndex: picked.attackIndex });
     },
     placeCounters(target, points) {
-      if (state.resolvingAttack && target.owner !== p.index && (target.energy.includes('TEF/161') ||
+      if (state.resolvingAttack && target.owner !== p.index && ((target.energy.includes('TEF/161') || (cardOf(target).type === 'Fighting' && target.energy.includes('POR/87'))) ||
           (state.stadium?.id === 'PFL/85' && !active(state, target)))) return;
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
@@ -440,7 +445,7 @@ function legalActions(r) {
   for (const target of field(p)) {
     const id = target.stack.at(-1);
     const ability = abilities[id];
-    if (ability && !ability.onPlay && target.usedTurn !== state.turn && ability.legal(r, target)) actions.push({ kind: 'ability', card: id, target });
+    if (!(state.stadium?.id === 'DRI/180' && cardOf(target).type === 'Colorless') && ability && !ability.onPlay && target.usedTurn !== state.turn && ability.legal(r, target)) actions.push({ kind: 'ability', card: id, target });
   }
   const stadium = stadiums[state.stadium?.id];
   if (stadium && !state.usedStadium.has(state.stadium.id) && stadium.legal(r)) actions.push({ kind: 'useStadium', card: state.stadium.id });
@@ -468,7 +473,7 @@ function* apply(r, action) {
     case 'bench': {
       const placed = bench(state, p, remove(p.hand, index), action.slot);
       const entry = abilities[card];
-      if (entry?.onPlay && entry.legal(r, placed)) {
+      if (!(state.stadium?.id === 'DRI/180' && cards[card].type === 'Colorless') && entry?.onPlay && entry.legal(r, placed)) {
         const use = yield* r.choose(p, 'entryAbility', [{ kind: 'confirm' }], { optional: true });
         if (use) yield* entry.run(r, placed);
       }
