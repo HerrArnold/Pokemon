@@ -709,3 +709,135 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .miniLessonCorrect img { animation: none; }
 }
+
+.deckLibrary {
+  width: min(100%, 930px);
+  margin: 0 auto;
+  padding: 0 6px 24px;
+  text-align: left;
+}
+.deckLibrarySelect {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 370px);
+  margin-bottom: 16px;
+}
+.deckLibrarySelect select { width: 100%; }
+.deckLibraryHeading h2, .deckLibraryStrategy h3, .deckLibraryCategory h3 { margin: 0; }
+.deckLibraryHeading h2 {
+  color: #fbf6ea;
+  font-size: clamp(1.3rem, 2.7vw, 1.8rem);
+}
+.deckLibraryHeading p {
+  margin: 4px 0 12px;
+  color: #c9ded4;
+}
+.deckLibraryStrategy {
+  padding: 14px clamp(12px, 3vw, 20px);
+  margin-bottom: 20px;
+  border: 1px solid #81b7a572;
+  border-radius: 12px;
+  background: #163540;
+}
+.deckLibraryStrategy h3 { color: #f3e0a5; }
+.deckLibraryStrategy p { margin: 7px 0; }
+.deckLibraryStrategy ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 1.15em;
+}
+.deckLibraryStrategy li::marker { color: #f3e0a5; }
+.deckLibraryCategory { margin-top: 21px; }
+.deckLibraryCategory h3 {
+  padding-bottom: 6px;
+  border-bottom: 1px solid #92b5a860;
+}
+.deckLibraryGrid {
+  --deck-cell: clamp(62px, 15vw, 113px);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--deck-cell), 1fr));
+  gap: 10px 7px;
+  align-items: start;
+  padding-top: 9px;
+}
+.deckLibraryFamily {
+  grid-column: span var(--family-size);
+  display: grid;
+  grid-template-columns: repeat(var(--family-size), minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #83b2a750;
+  border-radius: 10px;
+  background: #17333c;
+}
+.deckLibraryCard {
+  display: grid;
+  position: relative;
+  justify-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: 3px;
+  padding: 3px;
+  margin: 0;
+  color: #f3f7ef;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+.deckLibraryCard:hover, .deckLibraryCard:focus-visible {
+  border-color: #f2dc94;
+  background: #284550;
+}
+.deckLibraryCard img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 23 / 32;
+  object-fit: contain;
+  border-radius: 5px;
+  box-shadow: 0 4px 8px #07182295;
+}
+.deckLibraryQuantity {
+  z-index: 1;
+  min-width: 1.6em;
+  margin-top: -.75em;
+  padding: 0 5px;
+  border: 1px solid #f4dc97;
+  border-radius: 9px;
+  background: #21343c;
+  color: #fff0bd;
+  font-size: .83rem;
+  font-weight: 850;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.deckLibraryCardName {
+  color: #e4ede7;
+  font-size: clamp(.67rem, 1.6vw, .79rem);
+  line-height: 1.17;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.deckLibraryDetail {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.deckLibraryDetail h2, .deckLibraryDetail p { margin: 0; }
+.deckLibraryDetail h2 { font-size: 1.15rem; }
+.deckLibraryDetail p { color: #d6e6dd; }
+.deckLibraryDetail img {
+  width: auto;
+  height: auto;
+  max-width: min(80vw, 460px);
+  max-height: 73dvh;
+  border-radius: 8px;
+  object-fit: contain;
+}
+@media (max-width: 435px) {
+  .deckLibraryGrid { gap: 9px 4px; }
+  .deckLibraryFamily { gap: 3px; padding: 2px; }
+}

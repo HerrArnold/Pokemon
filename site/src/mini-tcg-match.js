@@ -1,4 +1,4 @@
-import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
+import { MINI_DECK_CARDS as cards, MINI_DECKS, MINI_STAGE_TWO_BASICS } from './mini-tcg-catalog.js';
 import { MINI_TCG_SETUP } from './mini-tcg-setup.js';
 import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniConditions } from './mini-tcg-conditions.js';
 import { abilities, attacks, evolutionTriggers, stadiums, trainers } from './mini-tcg-match-effects.js';
@@ -144,11 +144,6 @@ function* choose(player, prompt, options, { optional = false, source = null, sho
   return choices[index] === pass ? null : choices[index];
 }
 
-const stage2Basics = new Map([
-  ['Infernape', 'Chimchar'], ['Grimmsnarl', 'Impidimp'], ['Torterra', 'Turtwig'],
-  ['Haxorus', 'Axew'], ['Kommo-o', 'Jangmo-o'], ['Alakazam', 'Abra'], ['Chandelure', 'Litwick'],
-]);
-
 function oldEnough(state, player, unit) {
   return unit.putOnTurn < state.turn && unit.evolvedTurn !== state.turn && player.turns > 1;
 }
@@ -161,7 +156,7 @@ function canNormallyEvolve(state, player, unit, id) {
 }
 
 function canUseCandy(state, player, unit, id) {
-  return basic(unit.stack.at(-1)) && stage2Basics.get(cards[id].species) === cardOf(unit).species && oldEnough(state, player, unit);
+  return basic(unit.stack.at(-1)) && MINI_STAGE_TWO_BASICS.get(cards[id].species) === cardOf(unit).species && oldEnough(state, player, unit);
 }
 
 function evolutionLocked(state, player, unit) {

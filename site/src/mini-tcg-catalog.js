@@ -1,3 +1,8 @@
+export const MINI_STAGE_TWO_BASICS = new Map([
+  ['Infernape', 'Chimchar'], ['Grimmsnarl', 'Impidimp'], ['Torterra', 'Turtwig'],
+  ['Haxorus', 'Axew'], ['Kommo-o', 'Jangmo-o'], ['Alakazam', 'Abra'], ['Chandelure', 'Litwick'],
+]);
+
 export const MINI_DECKS = [
   {
     "id": "fire",
