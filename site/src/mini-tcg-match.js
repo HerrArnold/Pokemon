@@ -333,6 +333,29 @@ function rulesFor(state) {
   return r;
 }
 
+export function benchCapacity(state, player) {
+  return state.format === 'standard' &&
+    cards[state.stadium?.id]?.rule === 'Area Zero Underdepths' &&
+    field(player).some(unit => cardOf(unit).tera === true)
+    ? 8 : state.setup.benchSlots;
+}
+
+function* reconcileBenches(state, first = state.current) {
+  for (const index of [first, 1 - first]) {
+    const player = state.players[index];
+    while (benched(player).length > benchCapacity(state, player)) {
+      const choice = yield* choose(player, 'benchReduction', benched(player).map(unit => unitChoice(unit)));
+      state.motion?.push({ kind: 'benchDiscard', player: index, unit: choice.target.id, card: choice.target.stack.at(-1) });
+      player.discard.push(...removeFromField(player, choice.target));
+    }
+    const capacity = benchCapacity(state, player);
+    if (player.bench.length !== capacity) {
+      const remaining = benched(player);
+      player.bench = [...remaining, ...Array(capacity - remaining.length).fill(null)];
+    }
+  }
+}
+
 function* settleKnockouts(state) {
   const losses = state.players.map(player => field(player).filter(unit => remainingHp(state, unit) <= 0));
   for (const player of state.players) {
@@ -341,8 +364,10 @@ function* settleKnockouts(state) {
       player.discard.push(...removeFromField(player, unit));
     }
   }
+  yield* reconcileBenches(state);
   for (const player of state.players) {
-    for (let i = 0; i < losses[1 - player.index].length && player.prizes.length; i++) {
+    const prizes = losses[1 - player.index].reduce((sum, unit) => sum + (state.format === 'standard' ? (cardOf(unit).prizeValue ?? 1) : 1), 0);
+    for (let i = 0; i < prizes && player.prizes.length; i++) {
       const choice = yield* choose(player, 'prize', player.prizes.map((_, index) => ({ kind: 'prize', index })));
       player.hand.push(remove(player.prizes, choice.index));
       state.motion?.push({ kind: 'prize', player: player.index, index: choice.index });
@@ -444,11 +469,14 @@ function* apply(r, action) {
       }
       break;
     case 'tool': target.tool = remove(p.hand, index); break;
-    case 'stadium':
-      if (state.stadium) state.players[state.stadium.owner].discard.push(state.stadium.id);
+    case 'stadium': {
+      const previous = state.stadium;
+      if (previous) state.players[previous.owner].discard.push(previous.id);
       state.stadium = { id: remove(p.hand, index), owner: p.index };
       state.playedStadium = true;
+      yield* reconcileBenches(state, cards[previous?.id]?.rule === 'Area Zero Underdepths' ? previous.owner : p.index);
       break;
+    }
     case 'play':
       remove(p.hand, index);
       if (cards[card].kind === 'Supporter') state.supporter = cards[card].rule;
