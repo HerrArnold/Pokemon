@@ -869,7 +869,7 @@ function slot(player, index, decision) {
 }
 
 function benchRow(player, decision) {
-  return '<div class="miniBench ' + (player.index ? 'miniOpponentBench' : 'miniYourBench') + '" aria-label="' +
+  return '<div class="miniBench ' + (player.index ? 'miniOpponentBench' : 'miniYourBench') + (player.bench.length > 5 ? ' miniBenchExpanded' : player.bench.length > 3 ? ' miniBenchStandard' : '') + '" aria-label="' +
     (player.index ? 'Gegnerische Bank' : 'Deine Bank') + '">' + player.bench.map((_, i) => slot(player, i, decision)).join('') + '</div>';
 }
 
@@ -1163,7 +1163,10 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
     (pendingRetreat || pendingTarget ? '<button type="button" data-mini-target-cancel>Abbrechen</button>' : '') + finish + '</div></div>' +
-    practiceHint(decision) + '<div class="miniField">' + prizeArea(foe, decision) + prizeArea(own, decision) +
+    practiceHint(decision) + '<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + '">' +
+    '<div class="miniZone miniZoneOpponent" aria-hidden="true"></div><div class="miniZone miniZoneShared" aria-hidden="true">' +
+    (state.stadium && cards[state.stadium.id]?.artwork ? '<img alt="" src="' + h(cards[state.stadium.id].artwork) + '">' : '') +
+    '</div><div class="miniZone miniZoneOwn" aria-hidden="true"></div>' + prizeArea(foe, decision) + prizeArea(own, decision) +
     '<div class="miniOpponentHand" aria-label="Gegnerische Hand"><span class="miniFoeHandCards" aria-hidden="true">' + opponentCards +
     '</span><b class="miniHandCount" aria-label="' + foe.hand.length + ' gegnerische Handkarten">' + foe.hand.length + '</b></div>' +
     benchRow(foe, decision) + '<div class="miniOpponentActive" aria-label="Gegnerisches aktives Pokémon">' +
