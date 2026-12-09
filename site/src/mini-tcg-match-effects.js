@@ -476,6 +476,8 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'DLR/88': [function* (r,a,t,n){r.deal(a,t,n);yield* searchHand(r,any,2);}],
+  '30C/66': [function* (r,a,t,n){r.deal(a,t,n);const pick=yield* r.pickUnits(r.p,'switch',r.benched(r.p),true);if(pick)r.switch(r.p,pick.target);}],
   'SSP/111': [function* (r,a,t){
     r.deal(a,t,20*r.field(r.p).filter(u=>r.cardOf(u).stage===0).length);
   }],
