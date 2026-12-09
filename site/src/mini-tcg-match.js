@@ -45,12 +45,18 @@ export const active = (state, unit) => state.players[unit.owner].active === unit
 
 export function attackDamage(state, attacker, target, base, { ignoreWeakness = false, ignoreResistance = false } = {}) {
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
-  if (!base || !active(state, target)) return result;
+  if (!base) return result;
+  if (!active(state, target)) {
+    if (attacker.owner !== target.owner && cardOf(target).tera) result.total = 0;
+    return result;
+  }
 
   const from = cardOf(attacker);
   const to = cardOf(target);
   if (from.type === 'Fighting') result.bonus = miniTurnEffectAmount(state.players[attacker.owner], 'fightingDamageBonus', state.turn);
-  if (!ignoreWeakness && from.type === to.weakness) result.weakness = 2;
+  const clefairyWeakness = from.type === 'Psychic' && to.type === 'Dragon' &&
+    field(state.players[attacker.owner]).some(unit => unit.stack.at(-1) === 'JTG/56');
+  if (!ignoreWeakness && (from.type === to.weakness || clefairyWeakness)) result.weakness = 2;
   if (!ignoreResistance && from.type === to.resistance) result.resistance = 30;
   result.after = miniTurnEffectAmount(target, 'attackDamageTaken', state.turn);
   result.total = Math.max(0, (base + result.bonus) * result.weakness - result.resistance + result.after);
@@ -207,6 +213,7 @@ function combinations(array, total) {
 }
 
 export function retreatCost(unit, state) {
+  if (state && cardOf(unit).stage === 0 && field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'SSP/76')) return 0;
   const increase = state ? miniTurnEffectAmount(unit, 'retreatCostIncrease', state.turn) : 0;
   return Math.max(0, cardOf(unit).retreat + increase - (unit.tool === 'BLK/79' ? 2 : 0));
 }
