@@ -317,6 +317,12 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'TWM/25': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n + 30 * (r.energyCount(attacker, '*') + r.energyCount(target, '*')));
+  }],
+  'SCR/14': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n + 30 * r.field(r.p).reduce((sum, u) => sum + r.energyCount(u, 'G'), 0));
+  }],
   'TWM/17': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n + (r.coin() ? 20 : 0));
   }],
