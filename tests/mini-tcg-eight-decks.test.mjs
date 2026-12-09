@@ -452,11 +452,13 @@ test('an opponent mulligan reveals only the rejected hand before mixing and draw
         return seed / 4294967296;
       },
     });
-    if (trial.decision.prompt === 'mulliganReveal') { match = trial; break; }
+    if (trial.decision.prompt === 'starter' && trial.decision.player === 0) trial.dispatch(0);
+    if (trial.decision.prompt === 'mulliganReveal' && trial.decision.shownBy === 1 && trial.state.players[0].active) { match = trial; break; }
   }
   assert.ok(match);
   assert.equal(match.decision.player, 0);
   assert.equal(match.decision.shownBy, 1);
+  assert.ok(match.state.players[0].active, 'Own starter must be locked before opponent reveal');
   assert.equal(match.decision.revealed.length, 4);
   assert.ok(match.decision.revealed.every(id => MINI_DECK_CARDS[id].stage !== 0));
   match.takeMotion();
