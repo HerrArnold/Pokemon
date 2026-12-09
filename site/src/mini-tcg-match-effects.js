@@ -77,6 +77,23 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  "Iris's Fighting Spirit": effect(r => r.p.hand.length >= 2 && r.p.hand.length <= 7 && deckHasCards(r), function* (r) {
+    yield* take(r, 'hand', 'discard', any, 1, id => r.p.discard.push(id));
+    r.draw(r.p, 6 - r.p.hand.length);
+  }),
+  "Bug Catching Set": effect(deckHasCards, function* (r) {
+    const top = r.takeDeckCards(r.p, 7);
+    const found = [];
+    for (let i = 0; i < 2; i++) {
+      const pick = yield* r.pickLookedAtCards(r.p, 'bugCatchingSet', top,
+        id => r.cards[id].type === 'Grass' && (r.pokemon(id) || r.basicEnergy(id)), { optional: true, showEmpty: i === 0 });
+      if (!pick) break;
+      found.push(top.splice(pick.index, 1)[0]);
+    }
+    r.p.deck.push(...top);
+    yield* finishSearch(r, found);
+  }),
+  "Tera Orb": search((r, id) => r.pokemon(id) && r.cards[id].tera === true),
   "Unfair Stamp": effect(r => r.p.lastOpponentTurnKnockout === r.state.turn - 1, function* (r) {
     r.shuffleHand(r.p);
     r.shuffleHand(r.q);
