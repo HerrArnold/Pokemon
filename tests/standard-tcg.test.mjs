@@ -50,3 +50,37 @@ test('Tera bench protection does not block active damage',()=>{
  state.players[1].active=t;state.players[1].bench=[];
  assert.equal(attackDamage(state,a,t,100).total,100);
 });
+
+ // Exercise entire matches with a reproducible exploratory policy, not a competitive AI.
+function exploratoryChoice(match,rng){
+  const d=match.decision;
+  if(d.prompt==='action'){
+    const weights={bench:6,evolve:12,attach:10,attack:14,ability:5,play:5,tool:3,stadium:2,useStadium:2,retreat:1,end:2};
+    const scores=d.options.map(a=>(weights[a.kind]??1)*rng());
+    return scores.indexOf(Math.max(...scores));
+  }
+  return Math.floor(rng()*d.options.length);
+}
+for(let i=0;i<8;i++)for(let j=i;j<8;j++)for(const first of [0,1]){
+  const ds=[STANDARD_TCG_DECKS[i],STANDARD_TCG_DECKS[j]];
+  test('Standard full game: '+ds.map(d=>d.id).join(' vs ')+' first='+first,()=>{
+    const seed=1000+i*16+j*2+first;
+    const rng=random(seed+5000);
+    const match=createMiniTcgMatch(ds.map(d=>d.id),{format:'standard',first,random:random(seed)});
+    let steps=0;
+    while(match.decision&&steps++<4000){
+      const d=match.decision;
+      assert.ok(d.options.length,'empty decision '+d.prompt);
+      match.dispatch(exploratoryChoice(match,rng));
+      if(match.decision?.prompt==='action'||!match.decision){
+        for(const [k,p] of match.state.players.entries()){
+          const actual=inventory(p);
+          if(match.state.stadium?.owner===k)actual.push(match.state.stadium.id);
+          assert.deepEqual(actual.sort(),expand(ds[k]).sort(),'card conservation at turn '+match.state.turn);
+          assert.ok(p.bench.length===5||p.bench.length===8);
+        }
+      }
+    }
+    assert.ok(match.state.result,'match failed to finish in 4000 decisions');
+  });
+}
