@@ -77,6 +77,20 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  Dawn: effect(deckHasCards, function* (r) {
+    const found = [];
+    for (const stage of [0, 1, 2]) {
+      yield* take(r, 'deck', 'searchHand', id => r.pokemon(id) && r.cards[id].stage === stage, 1, id => found.push(id), { optional: true });
+    }
+    yield* finishSearch(r, found);
+  }),
+  "Wondrous Patch": attachFromDiscard((r, id) => r.basicEnergy(id) && r.cards[id].type === 'Psychic', (r, u) => r.cardOf(u).type === 'Psychic'),
+  "Special Red Card": effect(r => r.q.prizes.length <= 3 && r.q.hand.length > 0, function* (r) {
+    const hand = r.q.hand.splice(0);
+    r.shuffle(hand);
+    for (const id of hand) r.putBottom(r.q, id);
+    r.draw(r.q, 3);
+  }),
   "Iris's Fighting Spirit": effect(r => r.p.hand.length >= 2 && r.p.hand.length <= 7 && deckHasCards(r), function* (r) {
     yield* take(r, 'hand', 'discard', any, 1, id => r.p.discard.push(id));
     r.draw(r.p, 6 - r.p.hand.length);
@@ -206,6 +220,10 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'TWM/80': effect((r, unit) => r.p.active === unit, function* (r, unit) {
+    r.returnUnit(r.p, unit, 'deck');
+    r.shuffle(r.p.deck);
+  }),
   'TWM/25': effect(r => r.p.hand.some(id => r.basicEnergy(id) && r.cards[id].type === 'Grass'), function* (r, unit) {
     const pick = yield* r.pickCards(r.p, 'attachEnergy', 'hand', id => r.basicEnergy(id) && r.cards[id].type === 'Grass');
     if (!pick) return;
@@ -334,6 +352,13 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'JTG/120': [function* (r) {
+    const pick = yield* r.pickUnits(r.p, 'switch', r.benched(r.p));
+    if (pick) r.switch(r.p, pick.target);
+  }],
+  'JTG/121': [function* (r, attacker, target) {
+    r.deal(attacker, target, 60 * r.field(r.q).filter(u => r.cardOf(u).prizeValue >= 2 && r.cardOf(u).ruleBox).length);
+  }],
   'TWM/25': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n + 30 * (r.energyCount(attacker, '*') + r.energyCount(target, '*')));
   }],
