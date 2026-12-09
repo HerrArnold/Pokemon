@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createMiniTcgMatch,attackDamage,retreatCost} from '../site/src/mini-tcg-match.js';
+import {standardPrefersFirst} from '../site/src/standard-tcg-start.js';
+import {STANDARD_TCG_DECKS} from '../site/src/standard-tcg-decks.js';
+import {chooseMiniTcgAction} from '../site/src/mini-tcg-opponent.js';
+const u=(id,owner,extra={})=>({owner,stack:[id],energy:[],damage:0,...extra});
+const player=(index,active,bench=[])=>({index,active,bench,hand:[],discard:[],deck:[],prizes:Array(6).fill('MEE/13')});
+const board=(p,q,stadium=null)=>({format:'standard',turn:4,current:0,players:[p,q],stadium:stadium?{id:stadium,owner:0}:null});
+test('Shaymin shields non-rule-box Bench from opposing attack damage but not rule-box Pokemon or Active',()=>{
+ const a=u('ASC/160',0),b=u('MEG/54',1),ex=u('MEG/104',1),s=u('DRI/10',1);
+ const p=player(0,a),q=player(1,ex,[b,s]);const state=board(p,q);
+ assert.equal(attackDamage(state,a,b,90).total,0);
+ q.active=b;q.bench=[ex,s];
+ assert.equal(attackDamage(state,a,b,90).total,90);
+ assert.equal(attackDamage(state,a,ex,90).total,90);
+ q.active=ex;q.bench=[b];assert.equal(attackDamage(state,a,b,90).total,90);
+});
+test('Jamming Tower disables Air Balloon and Binding Mochi without detaching either',()=>{
+ const a=u('MEG/104',0,{tool:'ASC/181'}),b=u('MEG/104',1);
+ const p=player(0,a),q=player(1,b);const state=board(p,q);
+ assert.equal(retreatCost(a,state),1);
+ state.stadium={id:'TWM/153',owner:0};assert.equal(retreatCost(a,state),3);assert.equal(a.tool,'ASC/181');
+ a.tool='PRE/95';a.poison=true;assert.equal(attackDamage(state,a,b,100).total,100);
+ state.stadium=null;assert.equal(attackDamage(state,a,b,100).total,140);
+});
+function openingMatch(){
+ const m=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',first:0,openingHands:[['ASC/158','ASC/158','MEG/127','ASC/184','MEE/5','MEG/119','ASC/99'],['ASC/158','ASC/158','MEG/127','ASC/184','MEE/5','MEG/119','ASC/99']]});
+ for(let i=0;i<50&&m.decision?.prompt!=='action';i++){
+   const pass=m.decision.options.findIndex(a=>a.kind==='pass');
+   m.dispatch(pass>=0?pass:0);
+ }
+ assert.equal(m.decision.prompt,'action');return m;
+}
+function pick(m,pred){const i=m.decision.options.findIndex(pred);assert.ok(i>=0,JSON.stringify(m.decision.options.map(a=>[a.kind,a.card])));m.dispatch(i);}
+test('Risky Ruins marks non-Darkness Basics benched from hand and from search',()=>{
+ const m=openingMatch();
+ pick(m,a=>a.kind==='stadium'&&a.card==='MEG/127');
+ pick(m,a=>a.kind==='bench'&&a.card==='ASC/158');
+ assert.equal(m.state.players[0].bench.filter(Boolean)[0].damage,20);
+ pick(m,a=>a.kind==='play'&&a.card==='ASC/184');
+ pick(m,a=>a.card==='ASC/158');
+ assert.equal(m.state.players[0].bench.filter(Boolean).at(-1).damage,20);
+});
+test('Genesect prohibits ACE SPEC Energy even when Jamming Tower is in play',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ q.bench[0]=u('SFA/40',1,{id:100,tool:'ASC/181',putOnTurn:0});
+ p.hand.push('SSP/191');m.state.stadium={id:'TWM/153',owner:1};
+ pick(m,a=>a.kind==='attach'&&a.card==='MEE/5');
+ // Re-evaluate next player's turn then return to player zero with a fresh attachment allowance.
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.ok(!m.decision.options.some(a=>a.kind==='attach'&&a.card==='SSP/191'));
+ q.bench[0].tool=null;
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.ok(m.decision.options.some(a=>a.kind==='attach'&&a.card==='SSP/191'));
+});
+test('All 64 starting preferences are defined, Trolley Stalobor always goes second and Mega Lucario first',()=>{
+ for(const d of STANDARD_TCG_DECKS)for(const q of STANDARD_TCG_DECKS)assert.equal(typeof standardPrefersFirst(d.id,q.id),'boolean');
+ for(const q of STANDARD_TCG_DECKS){assert.equal(standardPrefersFirst('mega-excadrill',q.id),false);assert.equal(standardPrefersFirst('mega-lucario',q.id),true);}
+});
+test('Academy protects an evolution from potential hand disruption without a ready attack',()=>{
+ const p=player(0,u('ASC/158',0)),q=player(1,u('MEG/54',1));
+ p.deckId='dragapult-hammers';q.deckId='alakazam-clefairy';p.hand=['ASC/159','MEE/5'];q.hand=['unknown','unknown','unknown'];p.prizes.length=3;
+ const state=board(p,q,'SFA/54');state.lastProgressTurn=4;state.attached=true;
+ const d={player:0,prompt:'action',options:[{kind:'end'},{kind:'useStadium',card:'SFA/54'}]};
+ assert.equal(chooseMiniTcgAction(state,d,'pro'),1);
+ const top={player:0,prompt:'topDeck',options:[{kind:'pass'},{kind:'card',card:'ASC/159'},{kind:'card',card:'MEE/5'}]};
+ assert.equal(chooseMiniTcgAction(state,top,'pro'),1);
+ state.turn=20;assert.equal(chooseMiniTcgAction(state,d,'pro'),0);
+});
