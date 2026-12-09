@@ -737,7 +737,7 @@ function stackLayers(unit) {
 }
 
 function energyBadges(unit) {
-  const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id)]);
+  const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id, match.state)]);
   if (!symbols.length) return '';
   const compact = symbols.length > 3;
   const badges = [];
