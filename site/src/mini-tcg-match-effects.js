@@ -358,6 +358,8 @@ export const attacks = {
   }],
   'JTG/121': [function* (r, attacker, target) {
     r.deal(attacker, target, 60 * r.field(r.q).filter(u => r.cardOf(u).prizeValue >= 2 && r.cardOf(u).ruleBox).length);
+  }, function* (r, attacker, target, n) {
+    r.deal(attacker, target, n, { ignoreTargetEffects: true });
   }],
   'TWM/25': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n + 30 * (r.energyCount(attacker, '*') + r.energyCount(target, '*')));
