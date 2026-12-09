@@ -304,6 +304,13 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'JTG/56': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n + 20 * (r.benched(r.p).length + r.benched(r.q).length));
+  }],
+  'SSP/76': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n);
+    r.affect(attacker, 'attackLock', { turn: r.state.turn + 2 });
+  }],
   'ASC/16': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n);
     r.affect(r.q, 'itemLock');
