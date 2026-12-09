@@ -89,7 +89,7 @@ function holdEvolution(state, player, opponent, action) {
 function planningPower(state, p, q, unit) {
   return Math.max(0, ...cardOf(unit).attacks.map((attack, index) => {
     if (miniAttackLocked(unit, index, state.turn)) return 0;
-    const gaps = missingEnergy(unit, attack.cost);
+    const gaps = missingEnergy(unit, attack.cost,state);
     // A charged Rayquaza can get its bonus by moving up from the Bench.
     const planned = candidateId(unit) === 'ASC/153' && !active(state, unit) && index === 0
       ? { ...unit, movedTurn: state.turn } : unit;
@@ -205,7 +205,7 @@ function unitValue(state, player, opponent, unit, strategy) {
   const id = candidateId(unit);
   const evolution = nextStage(player, unit);
   const outlook = card.attacks.map((attack, i) => {
-    const missing = missingEnergy(unit, attack.cost);
+    const missing = missingEnergy(unit, attack.cost,state);
     const power = attackValue(state, player, unit, attack, i, opponent);
     return missing === 0 ? power : power / (missing + 1) - missing * 6;
   });
@@ -336,6 +336,10 @@ function actionValue(state, p, q, a, strategy) {
       }
       return 410;
     case 'useStadium':
+      if (a.card === 'SFA/54') {
+        const ready = p.active?.stack.at(-1)==='SCR/58' && !missingEnergy(p.active,cardOf(p.active).attacks[0].cost,state) && state.turn!==1 && !p.active.asleep && !p.active.paralyzed;
+        return ready && p.hand.some(id=>pokemon(id)&&!cards[id].ruleBox&&id!=='SCR/58'&&cards[id].attacks.some(a=>a.damage>=60)) ? 240 : -5;
+      }
       if (a.card === 'ASC/203') return p.deck.length > 2 ? 335 : -15;
       return benched(p).some(u => remainingHp(state, u) > 20 && (candidateId(u) === 'BRS/21' || u.energy.length < 2)) ? 322 : -5;
     case 'retreat': {
@@ -478,6 +482,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return option.kind === 'pass' ? benched(p).length >= 2 ? 48 : 2 : chooseCard(state, p, q, id, strategy);
   }
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
+    if (!u) return -1;
     return unitValue(state, p, q, u, strategy) + bestAttack(state, p, q, u, { moved: true }) * 0.55;
   }
   if (prompt === 'gust' || prompt === 'snipe' || prompt === 'returnBench') {
