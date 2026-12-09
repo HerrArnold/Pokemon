@@ -77,6 +77,16 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  "Precious Trolley": effect(r => r.space(r.p) > 0 && deckHasCards(r), function* (r) {
+    yield* searchBench(r, r.basic, r.space(r.p));
+  }),
+  "Pokégear 3.0": effect(deckHasCards, function* (r) {
+    const top = r.takeDeckCards(r.p, 7);
+    const pick = yield* r.pickLookedAtCards(r.p, 'pokegear', top, id => r.cards[id].kind === 'Supporter', { optional: true, showEmpty: true });
+    const found = pick ? [top.splice(pick.index, 1)[0]] : [];
+    r.p.deck.push(...top);
+    yield* finishSearch(r, found);
+  }),
   "Wally's Compassion": effect(r=>r.field(r.p).some(u=>r.cardOf(u).prizeValue===3&&u.damage>0),function* (r){
     const {target}=yield* r.pickUnits(r.p,'heal',r.field(r.p).filter(u=>r.cardOf(u).prizeValue===3&&u.damage>0));
     target.damage=0;r.p.hand.push(...target.energy.splice(0));
@@ -297,6 +307,20 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'TEF/114': effect(deckHasCards, function* (r) {
+    const top = r.takeDeckCards(r.p, 4);
+    while (top.some(id => r.basicEnergy(id) && r.cards[id].type === 'Metal')) {
+      const pick = yield* r.pickLookedAtCards(r.p, 'metalMaker', top, id => r.basicEnergy(id) && r.cards[id].type === 'Metal', { optional: true });
+      if (!pick) break;
+      const { target } = yield* r.pickUnits(r.p, 'accelerate', r.field(r.p));
+      r.attach(target, top.splice(pick.index, 1)[0], 'deck');
+    }
+    r.shuffle(top);
+    for (const id of top) r.putBottom(r.p, id);
+  }),
+  'BLK/67': effect(deckHasCards, function* (r) {
+    yield* searchHand(r, id => r.pokemon(id) && r.cards[id].type === 'Metal' && r.cards[id].stage > 0, 2);
+  }),
   'JTG/98': effect(r=>r.p.hand.length>0&&deckHasCards(r),function* (r){
     yield* take(r,'hand','discard',any,1,id=>r.p.discard.push(id));r.draw(r.p,2);
   }),
@@ -448,6 +472,35 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'TEF/113': [null, recoil(10)],
+  'CRI/61': [function* (r, a, t, n) {
+    r.deal(a, t, n);
+    if (t.damage < r.cardOf(t).hp) {
+      const pick = yield* r.pickUnits(r.q, 'forcedSwitch', r.benched(r.q));
+      if (pick) r.switch(r.q, pick.target);
+    }
+  }, function* (r, a, t, n) {
+    const eligible = a.energy.filter(id => r.providesEnergy(a, id, 'M'));
+    const use = eligible.length >= 3 && (yield* r.choose(r.p, 'metalHammer', [{ kind: 'confirm' }], { optional: true }));
+    if (use) for (let i = 0; i < 3; i++) {
+      const pick = yield* r.choose(r.p, 'discardAttached', a.energy.flatMap((card,index) => r.providesEnergy(a,card,'M') ? [{kind:'card',card,index,zone:'attached'}] : []));
+      r.discardAttached(a,[r.remove(a.energy,pick.index)]);
+    }
+    r.deal(a,t,n+(use?150:0));
+  }],
+  'PBL/46': [function* (r) { yield* searchBench(r,r.basic,2); }],
+  'PBL/65': [function* (r,a,t,n) {
+    r.deal(a,t,n);
+    const milled=r.takeDeckCards(r.q,2);
+    yield* r.reveal(r.q,milled,{zone:'deck',destinations:milled.map(()=> 'discard'),label:'mill'});
+    r.q.discard.push(...milled);
+  }, function* (r,a,t,n) {
+    r.deal(a,t,n+(r.energyCount(a,'*')>=5?130:0));
+  }],
+  'BLK/67': [function* (r,a,t,n) {
+    r.deal(a,t,n);
+    r.affect(a,'attackDamageTaken',{amount:-30});
+  }],
   'MEG/76': [function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2,attackIndex:0});}],
   'MEG/77': [function* (r,a,t,n){
     r.deal(a,t,n);
