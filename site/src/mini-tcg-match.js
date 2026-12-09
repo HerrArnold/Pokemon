@@ -421,7 +421,8 @@ function legalActions(r) {
   for (const [index, id] of p.hand.entries()) {
     const card = cards[id];
     const action = { kind: 'play', card: id, index };
-    if (basic(id)) {
+    const talonflameEntry = id === 'DLR/88' && field(p).some(u => cardOf(u).type === 'Colorless' && cardOf(u).prizeValue === 3);
+    if (basic(id) || talonflameEntry) {
       for (const slot of openBenchSlots(p)) actions.push({ ...action, kind: 'bench', slot });
     }
     if (card.kind === 'pokemon' && card.stage) {
@@ -459,6 +460,16 @@ function legalActions(r) {
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
       if (!miniAttackLocked(p.active, attackIndex, state.turn) && !missingEnergy(p.active, attack.cost, state)) {
         actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
+      }
+      if (id === '30C/66') {
+        for (const unit of benched(p).filter(u => u.stack.at(-1) !== '30C/66')) {
+          const copyCard = unit.stack.at(-1);
+          for (const [attackIndex, attack] of cards[copyCard].attacks.entries()) {
+            if (!miniAttackLocked(p.active, attackIndex, state.turn) && !missingEnergy(p.active, attack.cost, state)) {
+              actions.push({ kind: 'attack', card: id, copyCard, attackIndex, attack, target: q.active });
+            }
+          }
+        }
       }
     }
   }
@@ -532,7 +543,7 @@ function* apply(r, action) {
       state.attackResult = null;
       if (p.active.confused && !r.coin('confusion', p.active)) r.placeCounters(p.active, 30);
       else {
-        const run = attacks[card]?.[action.attackIndex];
+        const run = attacks[action.copyCard ?? card]?.[action.attackIndex];
         state.resolvingAttack = true;
         try {
           if (run) yield* run(r, p.active, target, action.attack.damage);
