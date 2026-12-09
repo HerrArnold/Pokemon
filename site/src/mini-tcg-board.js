@@ -266,7 +266,74 @@ export function renderMiniTcgOnline(snapshot, send) {
   animate().catch(() => {}).finally(paint);
 }
 
+// Local Standard start: the winner of the coin toss chooses the first player.
+async function standardOpeningCoin(signal){
+  root.innerHTML='<header class="miniHeader"><h1>Grosses TCG</h1><button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Kopf oder Zahl?</h2><p>Wer richtig tippt, entscheidet, wer beginnt.</p><button class="primary" data-side="heads">Kopf</button> <button class="primary" data-side="tails">Zahl</button></section>';
+  root.querySelector('[data-mini-leave]').onclick=()=>leave('back');
+  const choose=selector=>new Promise(resolve=>{
+    const abort=()=>resolve(null);
+    signal.addEventListener('abort',abort,{once:true});
+    root.querySelectorAll(selector).forEach(b=>b.onclick=()=>{
+      signal.removeEventListener('abort',abort);
+      root.querySelectorAll(selector).forEach(x=>x.disabled=true);
+      resolve(b.dataset.side??b.dataset.first);
+    });
+  });
+  const guess=await choose('[data-side]');
+  if(signal.aborted||guess===null)return null;
+  const heads=Math.random()<.5;
+  const won=(guess==='heads')===heads;
+  await animateMiniCoin(root,{reason:'start',heads,name:won?'Du entscheidest':'Der Computer entscheidet'},signal);
+  if(signal.aborted)return null;
+  if(!won){
+    // Prefer going second in decks that benefit from first-turn attacks;
+    // evolution-centric decks generally prefer the first turn.
+    const first=['basic-box','mega-lucario','slowking'].includes(gameSettings.decks[1])?0:1;
+    root.querySelector('.miniOnlineCoin').innerHTML='<h2>Der Computer hat gewonnen.</h2><p>'+(first?'Der Computer beginnt.':'Du beginnst.')+'</p>';
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    return signal.aborted?null:first;
+  }
+  root.querySelector('.miniOnlineCoin').innerHTML='<h2>Du hast den Münzwurf gewonnen!</h2><p>Möchtest du anfangen oder als Zweiter spielen?</p><button class="primary" data-first="0">Ich beginne</button> <button class="primary" data-first="1">Computer beginnt</button>';
+  const first=await choose('[data-first]');
+  return first===null?null:Number(first);
+}
+
+let standardClock=null,standardEndAt=0,standardActionAt=0,standardDecision=null;
+function stopStandardClock(){clearInterval(standardClock);standardClock=null;standardDecision=null;}
+function updateStandardClock(){
+  if(!match||!root||online||match.state.format!=='standard')return;
+  const now=Date.now(), d=match.decision;
+  const finished=!!match.state.result;
+  const action=root.querySelector('.actionClock'),clock=root.querySelector('.matchClock');
+  if(!action||!clock)return;
+  if(finished){action.textContent='–';clock.textContent='Beendet';stopStandardClock();return;}
+  if(d!==standardDecision){standardDecision=d;standardActionAt=now+30000;}
+  // Animation is not player decision time.
+  if(busy)standardActionAt=Math.max(standardActionAt,now+30000);
+  clock.textContent=tableSeconds(standardEndAt-now);
+  action.textContent=d?.player===0?tableSeconds(standardActionAt-now):'–';
+  action.classList.toggle('urgent',d?.player===0&&standardActionAt-now<=10000);
+  if(busy)return;
+  if(now>=standardEndAt){
+    stopOpponent?.();stopOpponent=null;
+    // Best of one: unfinished games are draws, not wins by prize lead.
+    match.state.result={winner:null,reason:'time'};
+    scene?.abort();
+    pendingRetreat=pendingTarget=null;
+    $('modal').close();
+    render({scheduleOpponent:false,showDialog:false});
+    return;
+  }
+  if(d?.player===0&&now>=standardActionAt){
+    const index=chooseMiniTcgAction(match.state,d,gameSettings.difficulty??'normal');
+    $('modal').close();
+    standardActionAt=now+30000;
+    play(index,'Aktionszeit abgelaufen · automatische Entscheidung');
+  }
+}
+
 async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini' } = {}) {
+  stopStandardClock();
   gameSettings = { decks, difficulty, practice, onExit, format };
   clearDrag();
   stopOpponent?.();
@@ -282,8 +349,11 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
   document.body.append(root);
   $('home').hidden = true;
   const openingHands = practice ? [['BRS/24', 'BRS/21', 'HS/116', 'BRS/130'], ['BRS/6', 'BRS/120', 'HS/115', 'BRS/130']] : undefined;
-  match = createMiniTcgMatch(decks, { first: practice || Math.random() < 0.5 ? 0 : 1, tiebreaker, captureMotion: true, openingHands, format });
+  const first = format==='standard' ? await standardOpeningCoin(signalSource.signal) : practice || Math.random()<0.5 ? 0 : 1;
+  if(first===null||signalSource.signal.aborted)return;
+  match = createMiniTcgMatch(decks, { first, tiebreaker, captureMotion: true, openingHands, format });
   message = '';
+  if(format==='standard'){standardEndAt=Date.now()+1800000;standardActionAt=Date.now()+30000;standardClock=setInterval(updateStandardClock,250);}
   render({ scheduleOpponent: false, showDialog: false });
   const draw = animateMiniTransfers(root, match.takeMotion(), backImage(), signalSource.signal);
   if (draw) {
@@ -298,6 +368,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
 }
 
 function leave(destination) {
+  stopStandardClock();
   const { onExit } = gameSettings;
   clearDrag();
   stopOpponent?.();
@@ -513,7 +584,7 @@ function chooseRetreatTarget(target) {
 }
 
 async function play(index, announcement) {
-  if (!match?.decision || busy) return;
+  if (!match?.decision || busy || match.state.result) return;
   const decision = match.decision;
   if (online) {
     if (!onlineAllowed() || !decision.options[index]) return;
@@ -617,7 +688,7 @@ function status() {
         forfeit: 'Die Partie wurde aufgegeben.', admin: 'Flamingo hat die Partie beendet.' }[result.reason];
       return [win, reason].filter(Boolean).join(' ');
     }
-    if (result.winner === null) return 'Gleichstand. Ein Entscheidungsspiel bestimmt den Sieger.';
+    if (result.winner === null) return match.state.format==='standard' ? 'Unentschieden.'+(result.reason==='time'?' Die Spielzeit ist abgelaufen.':'') : 'Gleichstand. Ein Entscheidungsspiel bestimmt den Sieger.';
     const win = result.winner ? 'Der Computer gewinnt.' : 'Du hast gewonnen.';
     if (result.reason === 'deck') return win + ' Beim Nachziehen war das Deck leer.';
     if (result.reason === 'tiebreaker') return win + ' Der Preisvorsprung entscheidet.';
@@ -1149,13 +1220,13 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   stopOpponent = null;
   const state = match.state;
   const [own, foe] = state.players;
-  const d = match.decision;
+  const d = state.result ? null : match.decision;
   const decision = d?.player === 0 && !pendingRetreat && !pendingTarget ? d : null;
   const basicButtons = actionsWhere(decision, a => a.kind === 'end' || decision.prompt === 'mulliganDraw' ||
     ((decision.prompt === 'openingBench' || choosingUnits(decision)) && a.kind === 'pass'));
   const event = state.event?.kind === 'coin' ? (state.event.heads ? 'Kopf' : 'Zahl') : '';
   const note = [message, event, attackText(state.attackResult)].filter(Boolean).join(' · ');
-  const finish = !online && state.result ? (state.result.winner === null
+  const finish = !online && state.result ? (state.result.winner === null && state.format!=='standard'
     ? '<button type="button" class="primary" data-mini-tiebreak>Entscheidungsspiel starten</button>'
     : '<button type="button" class="primary" data-mini-restart>Neue Partie</button>') : '';
   const opponentCards = Array.from({ length: Math.min(6, foe.hand.length) }, back).join('');
@@ -1164,7 +1235,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   const level = miniDifficulties.find(entry => entry.id === gameSettings.difficulty);
   root.innerHTML = '<header class="miniHeader"><div><h1>' + title + '</h1>' + (level && !gameSettings.practice ?
     '<small class="miniGameLevel">Computer · ' + h(level.label) + '</small>' : '') +
-    '</div>' + (online && !online.replay ? timerMarkup() : '') + '<button type="button" data-mini-leave>' +
+    '</div>' + ((online && !online.replay || state.format==='standard') ? timerMarkup() : '') + '<button type="button" data-mini-leave>' +
     (online?.replay ? 'Schliessen' : online ? (online.snapshot.spectator ? 'Zuschauen beenden' : 'Verlassen') : (state.format==='standard'?'Zurück zum grossen TCG':'Zurück zum kleinen TCG')) + '</button></header>' +
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
@@ -1187,6 +1258,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   bind(decision);
   root.classList.remove('miniResolving');
   updateOnlineClock();
+  updateStandardClock();
   for (const id of evolved) root.querySelector('[data-unit="' + id + '"] .miniSlotCard')?.classList.add('miniEvolutionFlash');
   if (!online && scheduleOpponent && d?.player === 1) {
     const choose = (state, decision) => chooseMiniTcgAction(state, decision, gameSettings.difficulty);
