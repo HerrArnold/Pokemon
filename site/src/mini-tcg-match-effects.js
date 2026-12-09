@@ -77,6 +77,11 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  "Wally's Compassion": effect(r=>r.field(r.p).some(u=>r.cardOf(u).prizeValue===3&&u.damage>0),function* (r){
+    const {target}=yield* r.pickUnits(r.p,'heal',r.field(r.p).filter(u=>r.cardOf(u).prizeValue===3&&u.damage>0));
+    target.damage=0;r.p.hand.push(...target.energy.splice(0));
+  }),
+  "Fighting Gong": search((r,id)=>r.cards[id].type==='Fighting'&&(r.basic(id)||r.basicEnergy(id))),
   "Janine's Secret Art": effect(r=>r.field(r.p).some(u=>r.cardOf(u).type==='Darkness')&&deckHasCards(r),function* (r){
     let targets=r.field(r.p).filter(u=>r.cardOf(u).type==='Darkness');
     for(let i=0;i<2&&targets.length;i++){
@@ -443,6 +448,17 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'MEG/76': [function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2,attackIndex:0});}],
+  'MEG/77': [function* (r,a,t,n){
+    r.deal(a,t,n);
+    for(let i=0;i<3&&r.benched(r.p).length;i++){
+      const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',id=>r.basicEnergy(id)&&r.cards[id].type==='Fighting',true);
+      if(!pick)break;
+      const {target}=yield* r.pickUnits(r.p,'accelerate',r.benched(r.p));
+      r.attach(target,r.remove(r.p.discard,pick.index),'discard');
+    }
+  },function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2,attackIndex:1});}],
+  'TWM/112': [function* (r,a,t,n){r.deal(a,t,n,{ignoreWeakness:true,ignoreResistance:true,ignoreTargetEffects:true});}],
   'ASC/155': [function* (r,a,t,n){r.deal(a,t,n,{ignoreTargetEffects:true});},function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
   'SFA/39': [function* (r,a,t){r.deal(a,t,60*(r.state.setup.prizeCount-r.q.prizes.length));}],
   'JTG/98': [function* (r,a,t){
