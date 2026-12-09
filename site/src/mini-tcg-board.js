@@ -979,6 +979,14 @@ function piles(player) {
   return deck + discard;
 }
 
+// Crop the centre of the illustration from the existing card scan.
+const stadiumTextureIds = new Set(['MEG/127','PFL/85','SCR/131','SFA/54','DRI/180','TWM/153','SSP/177','JTG/152','MEG/117']);
+function stadiumTexture(id) {
+  if (!stadiumTextureIds.has(id) || !cards[id]?.image) return '';
+  const src = h(cards[id].image);
+  // Normalised card coordinates: conservative interior crop, excluding title and rule text.
+  return '<svg aria-hidden="true" focusable="false" viewBox="9 23 82 30" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;overflow:hidden;opacity:.35;pointer-events:none"><image href="' + src + '" x="0" y="0" width="100" height="100" preserveAspectRatio="none"/></svg>';
+}
 function stadiumArea(state, decision) {
   if (!state.stadium) {
     return '<div class="miniStadiumSpot"><span class="miniEmptyPile"></span><small>Stadion</small></div>';
@@ -1244,7 +1252,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     (pendingRetreat || pendingTarget ? '<button type="button" data-mini-target-cancel>Abbrechen</button>' : '') + finish + '</div></div>' +
     practiceHint(decision) + '<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + '">' +
     '<div class="miniZone miniZoneOpponent" aria-hidden="true"></div><div class="miniZone miniZoneShared" aria-hidden="true">' +
-    (state.stadium && cards[state.stadium.id]?.artwork ? '<img alt="" src="' + h(cards[state.stadium.id].artwork) + '">' : '') +
+    stadiumTexture(state.stadium?.id) +
     '</div><div class="miniZone miniZoneOwn" aria-hidden="true"></div>' + prizeArea(foe, decision) + prizeArea(own, decision) +
     '<div class="miniOpponentHand" aria-label="Gegnerische Hand"><span class="miniFoeHandCards" aria-hidden="true">' + opponentCards +
     '</span><b class="miniHandCount" aria-label="' + foe.hand.length + ' gegnerische Handkarten">' + foe.hand.length + '</b></div>' +
