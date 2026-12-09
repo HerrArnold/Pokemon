@@ -16,7 +16,9 @@ export const benched = player => player.bench.filter(Boolean);
 export const field = player => [player.active, ...player.bench].filter(Boolean);
 export const count = (array, test) => array.filter(test).length;
 
-export function energyUnits(unit, cardId) {
+export function energyUnits(unit, cardId, state) {
+  if (state && cards[cardId].kind === 'Basic Energy' && cards[cardId].type === 'Grass' &&
+      field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'MEG/10')) return 'GG';
   switch (cardId) {
     case 'WHT/86': return cardOf(unit).stage ? 'CCC' : 'C';
     case 'POR/88': return 'P';
@@ -27,8 +29,8 @@ export function energyUnits(unit, cardId) {
 
 export const providesMiniEnergy = (unit, id, symbol) => [...energyUnits(unit, id)].some(type => type === symbol || type === '*');
 
-export function missingEnergy(unit, cost) {
-  const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id)]);
+export function missingEnergy(unit, cost, state) {
+  const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id, state)]);
   let missing = 0;
   for (const symbol of cost.replace(/C/g, '')) {
     let index = symbols.indexOf(symbol);
@@ -224,7 +226,7 @@ export function retreatPayments(unit, state) {
   return Array.from({ length: Math.min(cost, unit.energy.length) }, (_, i) => i + 1)
     .flatMap(n => combinations(unit.energy, n))
     .filter(indices => {
-      const values = indices.map(i => energyUnits(unit, unit.energy[i]).length);
+      const values = indices.map(i => energyUnits(unit, unit.energy[i], state).length);
       const sum = values.reduce((a, b) => a + b, 0);
       return sum >= cost && sum - Math.min(...values) < cost;
     });
@@ -279,7 +281,8 @@ function rulesFor(state) {
       player[zone].push(...departing);
       state.motion?.push({ kind: 'returnUnit', player: player.index, unit: unit.id, cards: departing, zone });
     },
-    providesEnergy: providesMiniEnergy,
+    providesEnergy: (unit, id, symbol) => [...energyUnits(unit, id, state)].some(type => type === symbol || type === '*'),
+    energyCount: (unit, symbol) => unit.energy.reduce((sum, id) => sum + [...energyUnits(unit, id, state)].filter(type => type === symbol || type === '*').length, 0),
     deal(attacker, target, base, options) {
       const report = attackDamage(state, attacker, target, base, options);
       target.damage += report.total;
@@ -440,7 +443,7 @@ function legalActions(r) {
   if (state.turn !== 1 && canAttackOrRetreat(p.active)) {
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
-      if (!miniAttackLocked(p.active, attackIndex, state.turn) && !missingEnergy(p.active, attack.cost)) {
+      if (!miniAttackLocked(p.active, attackIndex, state.turn) && !missingEnergy(p.active, attack.cost, state)) {
         actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
       }
     }
