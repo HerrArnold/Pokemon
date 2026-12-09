@@ -309,6 +309,8 @@ function rulesFor(state) {
       if (picked) r.affect(target, 'attackLock', { attackIndex: picked.attackIndex });
     },
     placeCounters(target, points) {
+      if (state.resolvingAttack && target.owner !== p.index && (target.energy.includes('TEF/161') ||
+          (state.stadium?.id === 'PFL/85' && !active(state, target)))) return;
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
     },
@@ -428,7 +430,8 @@ function legalActions(r) {
     const trainer = trainers[card.rule];
     const trainerWindow = (card.kind === 'Item' && !hasMiniTurnEffect(p, 'itemLock', state.turn)) ||
       (card.kind === 'Supporter' && !state.supporter && state.turn !== 1);
-    if (trainer && trainerWindow && trainer.legal(r)) actions.push(action);
+    const aceLocked = card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool);
+    if (trainer && trainerWindow && !aceLocked && trainer.legal(r)) actions.push(action);
   }
   for (const target of field(p)) {
     const id = target.stack.at(-1);
@@ -478,6 +481,7 @@ function* apply(r, action) {
     case 'attach':
       state.attached = true;
       r.attach(target, remove(p.hand, index));
+      if (card === 'SSP/191') r.draw(p, 4);
       if (card === 'POR/88' && cardOf(target).type === 'Psychic') {
         for (let i = 0; i < 2 && r.space(p); i++) {
           const pick = yield* r.pickCards(p, 'searchBench', 'deck', id => basic(id) && cards[id].type === 'Psychic', true);
@@ -520,9 +524,12 @@ function* apply(r, action) {
       if (p.active.confused && !r.coin('confusion', p.active)) r.placeCounters(p.active, 30);
       else {
         const run = attacks[card]?.[action.attackIndex];
-        if (run) yield* run(r, p.active, target, action.attack.damage);
-        else r.deal(p.active, target, action.attack.damage);
-        if (action.attack.lockAttack) yield* r.lockAttack(target);
+        state.resolvingAttack = true;
+        try {
+          if (run) yield* run(r, p.active, target, action.attack.damage);
+          else r.deal(p.active, target, action.attack.damage);
+          if (action.attack.lockAttack) yield* r.lockAttack(target);
+        } finally { state.resolvingAttack = false; }
       }
       break;
   }
