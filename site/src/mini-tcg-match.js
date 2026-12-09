@@ -50,7 +50,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
   if (!base) return result;
   if (!active(state, target)) {
-    if (cardOf(target).tera || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && field(state.players[target.owner]).some(u => u.stack.at(-1) === 'DRI/10'))) result.total = 0;
+    if (cardOf(target).tera || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && [state.players[target.owner]?.active,...(state.players[target.owner]?.bench??[])].some(u => u?.stack.at(-1) === 'DRI/10'))) result.total = 0;
     return result;
   }
 
@@ -434,17 +434,17 @@ function legalActions(r) {
         actions.push({ ...action, kind: 'evolve', target });
       }
     }
-    if (energy(id) && !state.attached) {
+    if (energy(id) && !state.attached && !(card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool))) {
       for (const target of field(p)) actions.push({ ...action, kind: 'attach', target });
     }
-    if (card.kind === 'Tool') {
+    const aceLocked = card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool);
+    if (card.kind === 'Tool' && !aceLocked) {
       for (const target of field(p).filter(unit => !unit.tool)) actions.push({ ...action, kind: 'tool', target });
     }
-    if (card.kind === 'Stadium' && !state.playedStadium && cards[state.stadium?.id]?.rule !== card.rule) actions.push({ ...action, kind: 'stadium' });
+    if (card.kind === 'Stadium' && !aceLocked && !state.playedStadium && cards[state.stadium?.id]?.rule !== card.rule) actions.push({ ...action, kind: 'stadium' });
     const trainer = trainers[card.rule];
     const trainerWindow = (card.kind === 'Item' && !hasMiniTurnEffect(p, 'itemLock', state.turn)) ||
       (card.kind === 'Supporter' && !state.supporter && state.turn !== 1);
-    const aceLocked = card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool && state.stadium?.id !== 'TWM/153');
     if (trainer && trainerWindow && !aceLocked && trainer.legal(r)) actions.push(action);
   }
   for (const target of field(p)) {
