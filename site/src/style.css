@@ -849,3 +849,72 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .miniReplayControls { max-width: 1050px; margin: 8px auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .miniReplayControls label { margin-inline-end: 8px; }
 .miniReplayControls input { width: min(36vw, 260px); padding: 0; }
+
+
+/* Independent playmat layers; card slots and interaction targets remain above them. */
+.miniFieldZones {
+  --mini-opponent-mat: linear-gradient(150deg,#354c68,#1d3047);
+  --mini-own-mat: linear-gradient(30deg,#23463d,#345f50);
+  --mini-shared-mat: linear-gradient(90deg,#35474b,#53635f,#35474b);
+  --mini-shared-overlap: calc(var(--mini-card) * .32);
+}
+.miniFieldZones > .miniZone {
+  pointer-events: none;
+  position: relative;
+  align-self: stretch;
+  justify-self: stretch;
+  z-index: -1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #a9c0c333;
+}
+.miniFieldZones > .miniZoneOpponent {
+  grid-area: 1 / 1 / 4 / -1;
+  border-radius: 13px 13px 0 0;
+  background: var(--mini-opponent-mat) center / cover;
+}
+.miniFieldZones > .miniZoneOwn {
+  grid-area: 5 / 1 / 8 / -1;
+  border-radius: 0 0 13px 13px;
+  background: var(--mini-own-mat) center / cover;
+}
+.miniFieldZones > .miniZoneShared {
+  grid-area: 4 / 1 / 5 / -1;
+  z-index: -1;
+  margin-block: calc(-1 * var(--mini-shared-overlap));
+  background: var(--mini-shared-mat) center / cover;
+}
+.miniFieldZones > .miniZoneShared img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.miniFieldZones > .miniFieldLine { background: transparent; }
+.miniFieldZones .miniBenchStandard,
+.miniFieldZones .miniBenchExpanded {
+  display: grid;
+  justify-content: center;
+  justify-items: center;
+  gap: clamp(5px,1vw,12px);
+}
+.miniFieldZones .miniBenchStandard {
+  grid-template-columns: repeat(5,minmax(0,var(--mini-card)));
+}
+.miniFieldZones .miniBenchExpanded {
+  grid-template-columns: repeat(4,minmax(0,var(--mini-card)));
+  grid-auto-rows: auto;
+}
+.miniFieldZones .miniBenchStandard > .miniSlot,
+.miniFieldZones .miniBenchExpanded > .miniSlot { width: 100%; }
+.standardTcgField .miniPrizeRow {
+  grid-template-columns: repeat(2,minmax(0,47px));
+  max-width: 100px;
+}
+@media (max-width: 640px) {
+  .miniFieldZones { --mini-shared-overlap: calc(var(--mini-card) * .25); }
+  .miniFieldZones .miniBenchStandard,.miniFieldZones .miniBenchExpanded { gap: 4px; }
+}
