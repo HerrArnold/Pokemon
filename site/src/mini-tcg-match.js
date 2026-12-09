@@ -282,7 +282,7 @@ function rulesFor(state) {
       state.motion?.push({ kind: 'returnUnit', player: player.index, unit: unit.id, cards: departing, zone });
     },
     providesEnergy: (unit, id, symbol) => [...energyUnits(unit, id, state)].some(type => type === symbol || type === '*'),
-    energyCount: (unit, symbol) => unit.energy.reduce((sum, id) => sum + [...energyUnits(unit, id, state)].filter(type => type === symbol || type === '*').length, 0),
+    energyCount: (unit, symbol) => unit.energy.reduce((sum, id) => sum + [...energyUnits(unit, id, state)].filter(type => symbol === '*' || type === symbol || type === '*').length, 0),
     deal(attacker, target, base, options) {
       const report = attackDamage(state, attacker, target, base, options);
       target.damage += report.total;
