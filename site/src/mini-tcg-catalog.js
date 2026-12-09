@@ -303,4 +303,10 @@ export const MINI_DECK_CARDS = {
   "MEE/15": {"name":"Finsternis-Energie","source":"https://limitlesstcg.com/cards/de/MEE/15","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEE/MEE_015_R_DE_LG.png","kind":"Basic Energy","rule":"Darkness Energy","type":"Darkness"},
   "MEE/16": {"name":"Metall-Energie","source":"https://limitlesstcg.com/cards/de/MEE/16","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEE/MEE_016_R_DE_LG.png","kind":"Basic Energy","rule":"Metal Energy","type":"Metal"},
   "SCR/131": {"name":"Höhlensystem Null","kind":"Stadium","rule":"Area Zero Underdepths","source":"https://limitlesstcg.com/cards/de/SCR/131","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SCR/SCR_131_R_DE_LG.png"},
+  "POR/76": {"name":"Richter","kind":"Supporter","rule":"Judge","source":"https://limitlesstcg.com/cards/de/POR/76","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/POR/POR_076_R_DE_LG.png"},
+  "TEF/144": {"name":"Knursp","kind":"Item","rule":"Buddy-Buddy Poffin","source":"https://limitlesstcg.com/cards/de/TEF/144","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/TEF/TEF_144_R_DE_LG.png"},
+  "ASC/184": {"name":"Knursp","kind":"Item","rule":"Buddy-Buddy Poffin","source":"https://limitlesstcg.com/cards/de/ASC/184","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/ASC/ASC_184_R_DE_LG.png"},
+  "POR/71": {"name":"Zermalmhammer","kind":"Item","rule":"Crushing Hammer","source":"https://limitlesstcg.com/cards/de/POR/71","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/POR/POR_071_R_DE_LG.png"},
+  "MEG/115": {"name":"Energie-Umschalter","kind":"Item","rule":"Energy Switch","source":"https://limitlesstcg.com/cards/de/MEG/115","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEG/MEG_115_R_DE_LG.png"},
+  "DRI/164": {"name":"Energie-Recycler","kind":"Item","rule":"Energy Recycler","source":"https://limitlesstcg.com/cards/de/DRI/164","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/DRI/DRI_164_R_DE_LG.png"},
 };
