@@ -1,3 +1,4 @@
+import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECK_CARDS as cards, MINI_DECKS, MINI_STAGE_TWO_BASICS } from './mini-tcg-catalog.js';
 import { MINI_TCG_SETUP } from './mini-tcg-setup.js';
 import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniConditions } from './mini-tcg-conditions.js';
@@ -663,9 +664,11 @@ export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, t
   if (!['mini', 'standard'].includes(format)) throw new Error('Unknown TCG format');
   const setup = format === 'standard' ? STANDARD_TCG_SETUP : MINI_TCG_SETUP;
   const benchSize = setup.benchSlots;
+  const pool = format === 'standard' ? STANDARD_TCG_DECKS : MINI_DECKS;
+  const decks = deckIds.map(id => pool.find(deck => deck.id === id));
+  if (decks.length !== 2 || decks.some(d => !d) || ![0, 1].includes(first)) throw new Error('Choose two supported decks and a starting player');
+  if (format === 'standard' && !deckLists) deckLists = decks.map(deck => Object.entries(deck.cards).flatMap(([id,n]) => Array(n).fill(id)));
   if (format === 'standard' && (!Array.isArray(deckLists) || deckLists.length !== 2 || deckLists.some(list => !Array.isArray(list) || list.length !== 60 || list.some(id => !cards[id]) || !list.some(basic)))) throw new Error('Standard TCG requires two supported 60-card deck lists');
-  const decks = deckIds.map(id => MINI_DECKS.find(deck => deck.id === id));
-  if (decks.length !== 2 || decks.some(d => !d) || ![0, 1].includes(first)) throw new Error('Choose two Mini-TCG decks and a starting player');
   const state = {
     turn: 0, nextId: 1, current: first, random, tiebreaker, online, result: null, stadium: null, format, setup,
     motion: captureMotion ? [] : null,
