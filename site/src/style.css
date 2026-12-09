@@ -643,3 +643,69 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
   clip-path: polygon(56% 0, 96% 0, 67% 35%, 100% 35%, 24% 100%, 40% 57%, 0 57%);
 }
 .miniConditionOverlay.miniStatus-paralyzed i:nth-child(2) { top: 53%; right: 57%; }
+
+.miniPlaySetup, .miniLesson, .miniRuleList article {
+  border: 1px solid #84b1a673; border-radius: 16px; background: #132e38;
+}
+.miniPlaySetup { width: min(100%, 660px); margin: 0 auto; padding: clamp(12px, 3vw, 26px); }
+.miniPlaySetup label, .miniPlaySettings { display: grid; gap: 6px; text-align: left; }
+.miniPlaySetup label { min-width: 0; }
+.miniPlaySettings { max-width: 410px; margin: 18px auto 0; }
+.miniPlaySettings p { margin: 0 0 8px; min-height: 2.7em; color: #cde0d7; }
+.miniPlaySetup .miniDeckPreview { min-height: min(31vw, 162px); }
+@media (max-height: 740px) {
+  .miniPlaySetup .miniDeckPreview { min-height: 123px; }
+  .miniPlaySetup .miniDeckPreview img, .miniPlaySetup .miniRandomPreview { width: min(22vw, 88px); }
+}
+.miniRandomPreview { display: block; width: min(28vw, 116px); margin: 0 auto; position: relative; }
+.miniRandomPreview b {
+  position: absolute; inset: 0; display: grid; place-items: center; margin: auto;
+  width: 43%; height: 39%; border-radius: 50%; background: #142936eb;
+  color: #ffdc87; font-size: clamp(1.1rem, 5vw, 2.2rem);
+}
+.miniPracticeHint { max-width: 1050px; margin: 0 auto 5px; text-align: center; color: #e5efbc; font-size: .82rem; }
+.miniGameLevel { color: #c4ddd1; font-size: .73rem; }
+
+.miniRuleList {
+  list-style: none; margin: 0 auto; padding: 0; max-width: 880px; display: grid; gap: 12px;
+}
+.miniRuleList article {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px;
+  align-items: center; padding: clamp(12px, 2vw, 20px); text-align: left;
+}
+.miniRuleList h2, .miniLesson h2 { font-size: clamp(1.16rem, 2.7vw, 1.55rem); margin: 0 0 8px; }
+.miniRuleList p, .miniLesson > p { margin: 0 0 10px; line-height: 1.5; color: #deece7; }
+.miniRuleList p:last-child { margin-bottom: 0; }
+.miniLearnFigure { margin: 0; text-align: center; }
+.miniLearnFigure button { font-size: .8rem; margin-top: 7px; padding: 6px 10px; }
+.miniLearnScene { display: flex; flex-wrap: wrap; gap: clamp(5px, 1vw, 12px); justify-content: center; align-items: start; }
+.miniLearnCard {
+  display: grid; justify-items: center; align-content: start; gap: 3px; width: 66px; text-align: center;
+  outline: 2px solid transparent; border-radius: 6px; position: relative;
+}
+.miniLearnCard img { width: 100%; height: auto; aspect-ratio: 23/32; object-fit: contain; border-radius: 6px; }
+.miniLearnCard strong { font-size: .72rem; line-height: 1.2; overflow-wrap: anywhere; }
+.miniLearnCard small { font-size: .68rem; color: #d1dfd7; line-height: 1.12; }
+.miniLearnReference { margin: 18px 0; }
+.miniLearnReference a { color: #ffde9c; }
+.miniLesson { max-width: 710px; margin: 0 auto; padding: clamp(14px, 3vw, 28px); }
+.miniLesson .miniLessonProgress { color: #ffdb86; font-size: .83rem; }
+.miniLessonBoard { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: clamp(12px, 3vw, 25px); padding: 8px 0; }
+.miniLesson .miniLearnCard { width: min(24vw, 104px); }
+.miniLesson button.miniLearnCard { padding: 5px; height: 100%; min-height: 100%; background: #203a45; }
+.miniLesson button.miniLearnCard:disabled { opacity: .66; }
+.miniLesson .miniLearnCard strong { font-size: .8rem; }
+.miniLessonContext { outline-color: #8ba9ad63; padding: 4px; }
+.miniLesson button.miniLessonCorrect { outline-color: #99e7ac; opacity: 1; }
+.miniLessonCorrect img { animation: miniLessonCorrect .62s ease-out both; }
+@keyframes miniLessonCorrect { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-6px) scale(1.045); filter: brightness(1.22); } }
+.miniLesson .miniLessonFeedback { min-height: 2.4em; color: #ffe4a2; }
+.miniLessonNav { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
+.miniPracticeDecks { margin-block: 16px; }
+@media (max-width: 640px) {
+  .miniRuleList article { grid-template-columns: 1fr; }
+  .miniLearnCard { width: min(17vw, 66px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .miniLessonCorrect img { animation: none; }
+}

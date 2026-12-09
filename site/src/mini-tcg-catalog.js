@@ -110,7 +110,7 @@ export const MINI_DECKS = [
       "ASC/196": 1,
       "BLK/79": 1,
       "HS/115": 6,
-      "WHT/86": 1
+      "DRI/168": 1
     }
   },
   {
@@ -227,6 +227,7 @@ export const MINI_DECK_CARDS = {
   "BST/124": {"name":"Energieaufbereitung","source":"https://limitlesstcg.com/cards/de/BST/124","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/BST/BST_124_R_DE_LG.png","kind":"Item","rule":"Energy Recycler"},
   "BST/128": {"name":"Connies Fokus","source":"https://limitlesstcg.com/cards/de/BST/128","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/BST/BST_128_R_DE_LG.png","kind":"Supporter","rule":"Korrina's Focus"},
   "CL/95": {"name":"Metall-Energie","source":"https://limitlesstcg.com/cards/de/CL/95","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/CL/CL_095_R_DE_LG.png","kind":"Basic Energy","rule":"Metal Energy","type":"Metal"},
+  "DRI/168": {"name":"Zauberasche","source":"https://limitlesstcg.com/cards/de/DRI/168","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/DRI/DRI_168_R_DE_LG.png","kind":"Item","rule":"Sacred Ash"},
   "DLR/2": {"name":"Gehweiher","source":"https://limitlesstcg.com/cards/de/DLR/2","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/DLR/DLR_002_R_DE_LG.png","kind":"pokemon","species":"Surskit","type":"Grass","hp":50,"stage":0,"weakness":"Fire","resistance":"none","retreat":1,"attacks":[{"name":"Vervielfachung","cost":"C","damage":0,"variable":false},{"name":"Käferbiss","cost":"G","damage":10,"variable":false}]},
   "DLR/3": {"name":"Maskeregen","source":"https://limitlesstcg.com/cards/de/DLR/3","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/DLR/DLR_003_R_DE_LG.png","kind":"pokemon","species":"Masquerain","type":"Grass","hp":110,"stage":1,"evolvesFrom":"Surskit","weakness":"Fire","resistance":"none","retreat":1,"attacks":[{"name":"Furchterregendes Muster","cost":"C","damage":30,"variable":false},{"name":"Käferkomplott","cost":"G","damage":50,"variable":true}]},
   "DLR/6": {"name":"Wadribie","source":"https://limitlesstcg.com/cards/de/DLR/6","image":"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/DLR/DLR_006_R_DE_LG.png","kind":"pokemon","species":"Combee","type":"Grass","hp":50,"stage":0,"weakness":"Fire","resistance":"none","retreat":1,"attacks":[{"name":"Ausblenden","cost":"G","damage":10,"variable":false},{"name":"Käferkomplott","cost":"CCC","damage":50,"variable":true}]},

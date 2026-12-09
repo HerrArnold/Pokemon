@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MINI_DECKS, MINI_DECK_CARDS } from '../site/src/mini-tcg-catalog.js';
+import { chooseMiniTcgAction } from '../site/src/mini-tcg-opponent.js';
+import { resolveMiniDecks } from '../site/src/mini-tcg-play-options.js';
 import { attackDamage, createMiniTcgMatch, damageAmount, energyUnits, maxHp, miniHandRestriction, missingEnergy, retreatCost, retreatPayments } from '../site/src/mini-tcg-match.js';
 import { attacks, stadiums, trainers } from '../site/src/mini-tcg-match-effects.js';
 import { miniCardActionAreas, miniStadiumEffectArea } from '../site/src/mini-tcg-card-areas.js';
@@ -15,6 +17,7 @@ const makeRules = (p, q, shuffled = []) => ({
   p, q, cards: MINI_DECK_CARDS,
   pokemon: id => MINI_DECK_CARDS[id].kind === 'pokemon',
   *reveal() {},
+  takeDeckCards(player, count, fromBottom) { return player.deck.splice(fromBottom ? -count : 0, count); },
   shuffle(cards) { shuffled.push([...cards]); cards.reverse(); },
   shuffleHand(player) { player.deck.push(...player.hand.splice(0)); this.shuffle(player.deck); },
   draw(player, count) { player.hand.push(...player.deck.splice(0, count)); },
@@ -25,7 +28,10 @@ const makeRules = (p, q, shuffled = []) => ({
 
 test('all eight approved lists have 30 cards, exact German card images, and the correct Solrock', () => {
   assert.equal(MINI_DECKS.length, 8);
-  assert.equal(Object.keys(MINI_DECK_CARDS).length, 93);
+  assert.equal(new Set(MINI_DECKS.flatMap(deck => Object.keys(deck.cards))).size, 93);
+  const bugClub = MINI_DECKS.find(deck => deck.id === 'bug-out');
+  assert.equal(bugClub.cards['DRI/168'], 1);
+  assert.equal(bugClub.cards['WHT/86'], undefined);
   for (const deck of MINI_DECKS) {
     assert.equal(Object.values(deck.cards).reduce((n, count) => n + count, 0), 30);
     for (const id of Object.keys(deck.cards)) {
@@ -712,4 +718,72 @@ test('an attack can choose a specific opposing attack and that choice leaves the
   assert.equal(miniTurnEffects(defender, match.state.turn).find(effect => effect.kind === 'attackLock').attackIndex, 0);
   pickAction(match, a => a.kind === 'end');
   assert.equal(miniTurnEffects(defender, match.state.turn).length, 0);
+});
+
+test('the first practice match deals its prepared hand while normal deck conservation still holds', () => {
+  const hand = ['BRS/24', 'BRS/21', 'HS/116', 'BRS/130'];
+  const match = createMiniTcgMatch(['fire', 'grass'], { openingHands: [hand] });
+  assert.deepEqual(match.state.players[0].hand, hand);
+  assert.equal(match.state.players[0].deck.length, 26);
+  assert.equal(match.decision.prompt, 'starter');
+});
+
+test('each seat resolves a random Mini-TCG deck independently', () => {
+  const rolls = [0.99, 0.01];
+  assert.deepEqual(resolveMiniDecks(['random', 'random'], () => rolls.shift()), [MINI_DECKS.at(-1).id, MINI_DECKS[0].id]);
+  assert.deepEqual(resolveMiniDecks(['dragon', 'random'], () => 0.51), ['dragon', MINI_DECKS[4].id]);
+});
+
+test('Sacred Ash reveals eligible Pokémon only, takes at least one and never takes a sixth', () => {
+  const match = controlledTurn(p => {
+    p.hand = ['DRI/168'];
+    p.deck = ['HS/115', 'HS/115'];
+    p.discard = ['BRS/130', 'HS/115'];
+  }, false, true);
+  const p = match.state.players[0];
+  assert.ok(!match.decision.options.some(a => a.card === 'DRI/168'));
+  pickAction(match, a => a.kind === 'end');
+  p.discard.push('DLR/2', 'DLR/3', 'DLR/27', 'DLR/28', 'DLR/58', 'PBL/9');
+  pickAction(match, a => a.kind === 'end');
+  pickAction(match, a => a.kind === 'play' && a.card === 'DRI/168');
+  assert.deepEqual(match.decision.view.cards.slice(0, 2), ['BRS/130', 'HS/115']);
+  assert.ok(!match.decision.options.some(a => a.kind === 'pass'));
+  for (const id of ['DLR/2', 'DLR/3', 'DLR/27', 'DLR/28', 'DLR/58']) pickAction(match, a => a.card === id);
+  assert.equal(match.decision.prompt, 'publicReveal');
+  assert.equal(match.decision.revealed.length, 5);
+  match.dispatch(0);
+  assert.deepEqual(p.discard, ['BRS/130', 'HS/115', 'PBL/9', 'DRI/168']);
+});
+
+test('the Bug Club Pro keeps Webarak and Thermopod in hand unless the active Pokémon risks the last knockout', () => {
+  for (const inDanger of [false, true]) {
+    const match = controlledTurn((p, q) => {
+      p.deckId = 'bug-out';
+      p.active = unit('DLR/2', 0, ['HS/115']);
+      p.bench = [null, null, null];
+      p.hand = ['DLR/58', 'PBL/9'];
+      p.deck = ['JTG/146', 'HS/115'];
+      q.active = unit(inDanger ? 'BRS/26' : 'MEG/72', 1, inDanger ? ['HS/116', 'HS/116'] : []);
+    });
+    const decision = match.decision;
+    const choice = decision.options[chooseMiniTcgAction(match.state, decision, 'pro')];
+    assert.equal(choice.kind === 'bench', inDanger);
+    if (inDanger) assert.ok(['DLR/58', 'PBL/9'].includes(choice.card));
+  }
+});
+
+test('one missing type beats extra energy when the Pro powers up Grandiras', () => {
+  const match = controlledTurn((p, q) => {
+    p.deckId = 'dragon';
+    p.active = unit('DLR/75', 0, ['HS/118', 'HS/116']);
+    p.bench = [unit('ASC/153', 0), null, null];
+    p.hand = ['HS/116', 'HS/120'];
+    p.deck = ['30C/111', 'WHT/81', 'HS/118'];
+    q.active = unit('MEG/72', 1);
+  });
+  const actions = match.decision.options.filter(a => a.kind === 'attach');
+  const decision = { ...match.decision, options: actions };
+  const chosen = actions[chooseMiniTcgAction(match.state, decision, 'pro')];
+  assert.equal(chosen.card, 'HS/120');
+  assert.equal(chosen.target, match.state.players[0].active);
 });

@@ -62,14 +62,26 @@ export function damageAmount(state, attacker, target, base, options) {
 }
 
 function shuffle(state, items) {
+  const owner = state.players.find(player => player.deck === items);
+  if (owner) owner.knownBottom = [];
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(state.random() * (i + 1));
     [items[i], items[j]] = [items[j], items[i]];
   }
 }
 
+function takeDeckCards(player, count, fromBottom = false) {
+  const size = Math.min(count, player.deck.length);
+  if (!size) return [];
+  const start = fromBottom ? player.deck.length - size : 0;
+  const result = player.deck.splice(start, size);
+  if (fromBottom) player.knownBottom.splice(Math.max(0, player.knownBottom.length - size));
+  else player.knownBottom.splice(0, Math.max(0, player.knownBottom.length - player.deck.length));
+  return result;
+}
+
 function draw(state, player, number, record = true) {
-  const drawn = player.deck.splice(0, Math.max(0, number));
+  const drawn = takeDeckCards(player, Math.max(0, number));
   player.hand.push(...drawn);
   if (record && drawn.length) state.motion?.push({ kind: 'draw', player: player.index, count: drawn.length });
 }
@@ -123,11 +135,11 @@ const unitChoice = (unit, kind = 'target') => ({ kind, target: unit });
 const cardChoice = (card, index, zone) => ({ kind: 'card', card, index, zone });
 const pass = { kind: 'pass' };
 
-function* choose(player, prompt, options, { optional = false, source = null, showEmpty = false, view = null, force = false } = {}) {
+function* choose(player, prompt, options, { optional = false, source = null, showEmpty = false, view = null, force = false, context } = {}) {
   if (!options.length && !showEmpty) return null;
   const choices = optional ? [...options, pass] : options;
   if (choices.length === 1 && !showEmpty && !force && !['action', 'starter', 'prize', 'promote'].includes(prompt)) return choices[0];
-  const index = yield { player: player.index, prompt, options: choices, optional, source, view };
+  const index = yield { player: player.index, prompt, options: choices, optional, source, view, ...(context ? { context } : {}) };
   if (!Number.isInteger(index) || !choices[index]) throw new RangeError('Invalid decision');
   return choices[index] === pass ? null : choices[index];
 }
@@ -239,6 +251,16 @@ function rulesFor(state) {
       state.motion?.push({ kind: 'coin', heads, reason, name: cardOf(unit).name });
       return heads;
     }, draw: (player, n) => draw(state, player, n), remove,
+    takeDeckCards,
+    takeDeckCard(player, index) {
+      const knownIndex = index - (player.deck.length - player.knownBottom.length);
+      if (knownIndex >= 0) player.knownBottom.splice(knownIndex, 1);
+      return remove(player.deck, index);
+    },
+    putBottom(player, id) {
+      player.deck.push(id);
+      player.knownBottom.push(id);
+    },
     *reveal(player, shown, { zone = 'deck', destinations, label = 'search' } = {}) {
       if (!shown.length || !state.motion) return;
       yield {
@@ -289,10 +311,10 @@ function rulesFor(state) {
     },
     oldEnough: target => oldEnough(state, p, target),
     candy: (target, id) => canUseCandy(state, p, target, id) && !evolutionLocked(state, p, target),
-    pickUnits: (player, prompt, units, optional = false) => choose(player, prompt, units.map(unit => unitChoice(unit)), {
-      optional, source: r.source, force: Boolean(state.motion && player.index === 0),
+    pickUnits: (player, prompt, units, optional = false, context) => choose(player, prompt, units.map(unit => unitChoice(unit)), {
+      optional, context, source: r.source, force: Boolean(state.motion && player.index === 0),
     }),
-    pickCards(player, prompt, zone, filter, optional = false) {
+    pickCards(player, prompt, zone, filter, optional = false, context) {
       const pool = player[zone];
       const options = pool.flatMap((id, index) => filter(id, index) ? [cardChoice(id, index, zone)] : []);
       if (prompt === 'recoverEnergy' && !optional && options.length && options.every(a => a.card === options[0].card)) {
@@ -300,7 +322,7 @@ function rulesFor(state) {
       }
       const view = state.motion && player.index === 0 ? { kind: 'grid', zone, cards: pool.slice() } : null;
       return choose(player, prompt, options, {
-        optional, source: r.source, view, force: Boolean(view && options.length && zone === 'deck'),
+        optional, context, source: r.source, view, force: Boolean(view && options.length && zone === 'deck'),
         showEmpty: Boolean(view && optional && pool.length && zone === 'deck'),
       });
     },
@@ -464,12 +486,21 @@ function* apply(r, action) {
   }
 }
 
-function* opening(state) {
+function* opening(state, openingHands) {
   const starting = state.players[state.current];
   const second = state.players[1 - state.current];
   for (const player of [starting, second]) {
     shuffle(state, player.deck);
-    draw(state, player, handSize);
+    const prepared = openingHands?.[player.index];
+    if (prepared) {
+      if (prepared.length !== handSize || !prepared.some(basic)) throw new Error('Invalid opening hand');
+      for (const id of prepared) {
+        const index = player.deck.indexOf(id);
+        if (index < 0) throw new Error('Opening card missing from deck');
+        player.hand.push(remove(player.deck, index));
+      }
+      state.motion?.push({ kind: 'draw', player: player.index, count: handSize });
+    } else draw(state, player, handSize);
     while (!player.hand.some(basic)) {
       player.mulligans++;
       if (state.motion) {
@@ -503,8 +534,8 @@ function* opening(state) {
   }
 }
 
-function* playMatch(state) {
-  yield* opening(state);
+function* playMatch(state, openingHands) {
+  yield* opening(state, openingHands);
   while (!state.result) {
     const p = state.players[state.current];
     state.turn++;
@@ -541,7 +572,7 @@ function* playMatch(state) {
   return state.result;
 }
 
-export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false } = {}) {
+export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands } = {}) {
   const decks = deckIds.map(id => MINI_DECKS.find(deck => deck.id === id));
   if (decks.length !== 2 || decks.some(d => !d) || ![0, 1].includes(first)) throw new Error('Choose two Mini-TCG decks and a starting player');
   const state = {
@@ -550,10 +581,10 @@ export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, t
     players: decks.map((deck, index) => ({
       index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], prizes: [],
       deck: Object.entries(deck.cards).flatMap(([id, n]) => Array(n).fill(id)),
-      turns: 0, mulligans: 0,
+      turns: 0, mulligans: 0, knownBottom: [],
     })),
   };
-  const flow = playMatch(state);
+  const flow = playMatch(state, openingHands);
   let step = flow.next();
   return {
     state,

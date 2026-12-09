@@ -1,6 +1,7 @@
 import { MINI_DECKS, MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
 import { cardOf, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
+import { miniDifficulties, resolveMiniDecks } from './mini-tcg-play-options.js';
 import { queueMiniOpponent } from './mini-tcg-opponent-motion.js';
 import { miniCardActionAreas, miniStadiumEffectArea } from './mini-tcg-card-areas.js';
 import { miniSpecialConditions } from './mini-tcg-conditions.js';
@@ -45,36 +46,47 @@ const prompts = {
   transferAttached: 'Wähle eine angelegte Energie zum Verschieben.',
 };
 
-let root, match, stopOpponent, lastOptions, message, activeDrag;
+let root, match, stopOpponent, gameSettings, message, activeDrag;
 let scene, pendingRetreat, pendingTarget, busy = false;
+let rememberedSetup = { own: 'fire', opponent: 'solrock', difficulty: 'normal' };
 
-export function openMiniTcg() {
-  const options = MINI_DECKS.map(d => '<option value="' + d.id + '">' + h(deckLabel(d)) + '</option>').join('');
+export function mountMiniTcgSetup(container, onExit) {
+  const options = '<option value="random">Zufälliges Deck</option>' + MINI_DECKS.map(d =>
+    '<option value="' + d.id + '">' + h(deckLabel(d)) + '</option>').join('');
   const select = (key, label) => '<div><label>' + label + '<select name="' + key + '">' + options +
     '</select></label><div data-deck-preview="' + key + '" class="miniDeckPreview"></div></div>';
-  const modal = info('<form class="miniDecks"><h2>Kleines TCG</h2><p>30 Karten · 3 Preise · 3 Bankplätze · 4 Starthandkarten</p>' +
-    '<div class="miniDeckSelect">' + select('own', 'Dein Deck') + select('opponent', 'Deck des Computers') +
-    '</div><button type="submit" class="primary">Partie starten</button></form>');
-  const form = modal.querySelector('form');
-  form.elements.own.value = lastOptions?.[0] ?? 'fire';
-  form.elements.opponent.value = lastOptions?.[1] ?? 'solrock';
-  for (const key of ['own', 'opponent']) {
-    const update = () => {
-      const index = MINI_DECKS.findIndex(d => d.id === form.elements[key].value);
-      form.querySelector('[data-deck-preview="' + key + '"]').innerHTML = image(starterPreviews[index]);
-    };
-    update();
-    form.elements[key].onchange = update;
-  }
+  const levels = miniDifficulties.map(({ id, label }) => '<option value="' + id + '">' + h(label) + '</option>').join('');
+  container.innerHTML = '<form class="miniDecks miniPlaySetup"><div class="miniDeckSelect">' +
+    select('own', 'Dein Deck') + select('opponent', 'Deck des Computers') + '</div><div class="miniPlaySettings">' +
+    '<label>Schwierigkeit<select name="difficulty" aria-describedby="miniDifficultyDescription">' + levels + '</select></label>' +
+    '<p id="miniDifficultyDescription"></p><button type="submit" class="primary">Partie starten</button></div></form>';
+  const form = container.querySelector('form');
+  for (const key of ['own', 'opponent', 'difficulty']) form.elements[key].value = rememberedSetup[key];
+  const update = () => {
+    for (const key of ['own', 'opponent']) {
+      const index = MINI_DECKS.findIndex(deck => deck.id === form.elements[key].value);
+      form.querySelector('[data-deck-preview="' + key + '"]').innerHTML = index < 0
+        ? '<span class="miniRandomPreview">' + back() + '<b aria-hidden="true">?</b></span>' : image(starterPreviews[index]);
+    }
+    container.querySelector('#miniDifficultyDescription').textContent =
+      miniDifficulties.find(level => level.id === form.elements.difficulty.value).description;
+  };
+  update();
+  form.onchange = update;
   form.onsubmit = event => {
     event.preventDefault();
-    $('modal').close();
-    start([form.elements.own.value, form.elements.opponent.value]);
+    const { own, opponent, difficulty } = Object.fromEntries(new FormData(form));
+    rememberedSetup = { own, opponent, difficulty };
+    start(resolveMiniDecks([own, opponent]), { difficulty, onExit });
   };
 }
 
-async function start(decks, tiebreaker = false) {
-  lastOptions = decks;
+export function startMiniTcgPractice(onExit) {
+  start(['fire', 'grass'], { difficulty: 'easy', practice: true, onExit });
+}
+
+async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit } = {}) {
+  gameSettings = { decks, difficulty, practice, onExit };
   clearDrag();
   stopOpponent?.();
   stopOpponent = null;
@@ -88,7 +100,8 @@ async function start(decks, tiebreaker = false) {
   root.className = 'miniBoard';
   document.body.append(root);
   $('home').hidden = true;
-  match = createMiniTcgMatch(decks, { first: Math.random() < 0.5 ? 0 : 1, tiebreaker, captureMotion: true });
+  const openingHands = practice ? [['BRS/24', 'BRS/21', 'HS/116', 'BRS/130'], ['BRS/6', 'BRS/120', 'HS/115', 'BRS/130']] : undefined;
+  match = createMiniTcgMatch(decks, { first: practice || Math.random() < 0.5 ? 0 : 1, tiebreaker, captureMotion: true, openingHands });
   message = '';
   render({ scheduleOpponent: false, showDialog: false });
   const draw = animateMiniTransfers(root, match.takeMotion(), backImage(), signalSource.signal);
@@ -103,7 +116,8 @@ async function start(decks, tiebreaker = false) {
   render();
 }
 
-function leave() {
+function leave(destination) {
+  const { onExit } = gameSettings;
   clearDrag();
   stopOpponent?.();
   stopOpponent = null;
@@ -114,6 +128,7 @@ function leave() {
   root.remove();
   root = null;
   $('home').hidden = false;
+  onExit?.(destination);
 }
 
 function actionName(a, prompt) {
@@ -809,11 +824,14 @@ function hand(player, decision) {
 }
 
 function bind(decision) {
-  root.querySelector('[data-mini-leave]').onclick = leave;
+  root.querySelector('[data-mini-leave]').onclick = () => leave('back');
   const restart = root.querySelector('[data-mini-restart]');
-  if (restart) restart.onclick = () => { leave(); openMiniTcg(); };
+  if (restart) restart.onclick = () => {
+    if (gameSettings.practice) start(gameSettings.decks, gameSettings);
+    else leave('restart');
+  };
   const tiebreak = root.querySelector('[data-mini-tiebreak]');
-  if (tiebreak) tiebreak.onclick = () => start(lastOptions, true);
+  if (tiebreak) tiebreak.onclick = () => start(gameSettings.decks, { ...gameSettings, tiebreaker: true });
   bindChoices(root);
   root.querySelectorAll('[data-discard]').forEach(b => b.onclick = () => {
     const player = match.state.players[Number(b.dataset.discard)];
@@ -901,6 +919,14 @@ function attackText(report) {
   return report.target + ' · ' + report.total + ' Schaden' + (detail === String(report.base) ? '' : ' (' + detail + ')');
 }
 
+function practiceHint(decision) {
+  if (!gameSettings.practice || !decision || decision.player !== 0 || decision.prompt !== 'action') return '';
+  let hint = 'Lege eine passende Energie an oder spiele eine markierte Karte. Wenn du fertig bist, beende den Zug.';
+  if (match.state.turn === 1) hint = 'Du darfst schon Energie anlegen und Basis-Pokémon auf die Bank legen. Klicke danach auf «Zug beenden».';
+  else if (decision.options.some(a => a.kind === 'attack')) hint = 'Tippe dein aktives Pokémon an und wähle eine markierte Attacke. Damit endet dein Zug.';
+  return '<p class="miniPracticeHint">' + h(hint) + '</p>';
+}
+
 function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {}) {
   clearDrag();
   stopOpponent?.();
@@ -918,13 +944,16 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     : '<button type="button" class="primary" data-mini-restart>Neue Partie</button>') : '';
   const opponentCards = Array.from({ length: Math.min(6, foe.hand.length) }, back).join('');
 
-  root.innerHTML = '<header class="miniHeader"><h1>' + (state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : 'Kleines TCG') +
-    '</h1><button type="button" data-mini-leave>Zurück zur Arena</button></header>' +
+  const title = state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
+  const level = miniDifficulties.find(entry => entry.id === gameSettings.difficulty);
+  root.innerHTML = '<header class="miniHeader"><div><h1>' + title + '</h1>' + (level && !gameSettings.practice ?
+    '<small class="miniGameLevel">Computer · ' + h(level.label) + '</small>' : '') +
+    '</div><button type="button" data-mini-leave>Zurück zum kleinen TCG</button></header>' +
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
     (pendingRetreat || pendingTarget ? '<button type="button" data-mini-target-cancel>Abbrechen</button>' : '') + finish + '</div></div>' +
-    '<div class="miniField">' + prizeArea(foe, decision) + prizeArea(own, decision) +
+    practiceHint(decision) + '<div class="miniField">' + prizeArea(foe, decision) + prizeArea(own, decision) +
     '<div class="miniOpponentHand" aria-label="Gegnerische Hand"><span class="miniFoeHandCards" aria-hidden="true">' + opponentCards +
     '</span><b class="miniHandCount" aria-label="' + foe.hand.length + ' gegnerische Handkarten">' + foe.hand.length + '</b></div>' +
     benchRow(foe, decision) + '<div class="miniOpponentActive" aria-label="Gegnerisches aktives Pokémon">' +
@@ -937,5 +966,8 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     '<small>Keine Karten auf der Hand.</small>') + '</div></div></section></div>' + (showDialog ? effectDialog(decision) : '');
   bind(decision);
   for (const id of evolved) root.querySelector('[data-unit="' + id + '"] .miniSlotCard')?.classList.add('miniEvolutionFlash');
-  if (scheduleOpponent && d?.player === 1) stopOpponent = queueMiniOpponent(root, match, chooseMiniTcgAction, play, backImage());
+  if (scheduleOpponent && d?.player === 1) {
+    const choose = (state, decision) => chooseMiniTcgAction(state, decision, gameSettings.difficulty);
+    stopOpponent = queueMiniOpponent(root, match, choose, play, backImage());
+  }
 }

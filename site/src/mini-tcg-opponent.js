@@ -18,6 +18,77 @@ const cannotUseFirstMove = new Set(['BRS/92:0', 'DLR/2:0', 'BRS/127:0', 'DLR/58:
 const cone = (player, species) => field(player).some(u => cardOf(u).species === species);
 const candidateId = unit => unit.stack.at(-1);
 
+const bugAttackers = new Set(['DLR/3', 'DLR/6', 'DLR/58', 'PBL/9']);
+const bugReserves = new Set(['DLR/58', 'PBL/9']);
+const deckLists = Object.fromEntries(MINI_DECKS.map(({ id, cards }) => [id, cards]));
+
+function estimatedDeckHits(player, size, matches, fromBottom = false) {
+  const known = player.knownBottom ?? [];
+  const knownInWindow = fromBottom ? known.slice(-size) : known.slice(0, Math.max(0, size - (player.deck.length - known.length)));
+  const visible = [...player.hand, ...player.discard, ...known,
+    ...field(player).flatMap(unit => [...unit.stack, ...unit.energy])];
+  const copies = Object.entries(deckLists[player.deckId] ?? {}).reduce((n, [id, count]) => n + (matches(id) ? count : 0), 0);
+  const unknown = player.deck.length - known.length + player.prizes.length;
+  const available = Math.max(0, copies - visible.filter(matches).length);
+  return knownInWindow.filter(matches).length + (size - knownInWindow.length) * (unknown ? Math.min(1, available / unknown) : 0);
+}
+
+function publicThreat(state, opponent, target) {
+  const source = opponent.active;
+  if (!source || source.asleep || source.paralyzed) return 0;
+  const card = cardOf(source);
+  const board = { ...state, players: state.players.map(p => p.index === target.owner ? { ...p, active: target } : p) };
+  return Math.max(0, ...card.attacks.map((attack, index) => {
+    if (miniAttackLocked(source, index, state.turn + 1)) return 0;
+    const missing = missingEnergy(source, attack.cost);
+    if (missing > 1 || (missing && !deckCards[opponent.deckId].some(id => energy(id) &&
+      !missingEnergy({ ...source, energy: [...source.energy, id] }, attack.cost)))) return 0;
+    let damage = attack.damage;
+    if (candidateId(source) === 'BRS/21') damage += source.damage ? 70 : 0;
+    if (candidateId(source) === 'BRS/8' && index === 0) damage *= field(opponent).filter(u => cardOf(u).stage).length;
+    if (candidateId(source) === 'BRS/79') damage += 60 * source.energy.filter(id => providesMiniEnergy(source, id, 'F')).length;
+    if (candidateId(source) === 'MEG/75' && !benched(opponent).some(u => cardOf(u).species === 'Lunatone')) return 0;
+    if (candidateId(source) === 'MEG/56') return opponent.hand.length * 20;
+    return damageAmount(board, source, target, damage);
+  }));
+}
+
+function emergencyBench(state, player, opponent) {
+  return !benched(player).length && player.active &&
+    publicThreat(state, opponent, player.active) >= remainingHp(state, player.active);
+}
+
+function holdEvolution(state, player, opponent, action) {
+  const { target, card: id } = action;
+  if (active(state, target)) return false;
+  if (cardOf(player.active).species === 'Torterra' && cardOf(target).stage === 0 &&
+    !missingEnergy(player.active, cardOf(player.active).attacks[0].cost)) {
+    const current = bestAttack(state, player, opponent, player.active);
+    const hp = remainingHp(state, opponent.active);
+    if (current < hp && current + 50 >= hp) return false;
+  }
+  if (['BRS/7', 'BRS/79', 'BRS/91', 'DLR/28', 'TWM/129', 'MEG/55', 'MEG/56', 'DLR/75'].includes(id)) return false;
+  if (id === 'BRS/121') return player.hand.length >= 5;
+  if (id === 'BRS/11') return !(player.active && player.active.energy.length && target.energy.length >= 2);
+  if (id === 'MEG/73') return !benched(opponent).some(unit => remainingHp(state, unit) <= bestAttack(state, player, { ...opponent, active: unit }, player.active));
+  const next = { ...target, stack: [...target.stack, id] };
+  const threat = publicThreat(state, opponent, target);
+  if (threat >= remainingHp(state, target)) return publicThreat(state, opponent, next) >= remainingHp(state, next);
+  return target.energy.length === 0 && !player.hand.some(energy);
+}
+
+function planningPower(state, p, q, unit) {
+  return Math.max(0, ...cardOf(unit).attacks.map((attack, index) => {
+    if (miniAttackLocked(unit, index, state.turn)) return 0;
+    const gaps = missingEnergy(unit, attack.cost);
+    // A charged Rayquaza can get its bonus by moving up from the Bench.
+    const planned = candidateId(unit) === 'ASC/153' && !active(state, unit) && index === 0
+      ? { ...unit, movedTurn: state.turn } : unit;
+    const power = attackValue(state, p, planned, attack, index, q);
+    return gaps <= 2 ? power / (1 + gaps * 1.25) : 0;
+  }));
+}
+
 function attackValue(state, player, unit, attack, index, opponent) {
   const target = opponent.active;
   if (!target) return 0;
@@ -38,7 +109,8 @@ function attackValue(state, player, unit, attack, index, opponent) {
       options = { ignoreWeakness: true };
       break;
     case 'BRS/26':
-      if (index === 0) base = Math.min(player.deck.length, 5) * 21;
+      if (index === 0) base = player.index === state.current
+        ? 80 * estimatedDeckHits(player, Math.min(player.deck.length, 5), energy) : Math.min(player.deck.length, 5) * 21;
       else penalty = unit.energy.length * 14;
       break;
     case 'BRS/94':
@@ -68,7 +140,9 @@ function attackValue(state, player, unit, attack, index, opponent) {
       break;
     case 'DLR/3': case 'DLR/6': case 'DLR/58': case 'PBL/9':
       if (index === 1) {
-        base = Math.min(player.deck.length, 7) * 17;
+        base = player.index === state.current && player.knownBottom?.length
+          ? 50 * estimatedDeckHits(player, Math.min(player.deck.length, 7), id => bugAttackers.has(id), true)
+          : Math.min(player.deck.length, 7) * 17;
         bonus = player.deck.length > 5 ? 8 : 0;
       } else if (id === 'DLR/3') bonus = hasMiniTurnEffect(opponent.active, 'attackLock', state.turn + 1) ? 0 : 66;
       else if (id === 'DLR/6') penalty = bench.length ? 20 : 1000;
@@ -174,6 +248,13 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
   if (strategy === 'setup' && target && !active(state, unit)) points += 18;
   if (target && player.hand.includes(target)) points += 8;
   if (unit.energy.length) points -= 4 * unit.energy.length;
+  if (strategy === 'easy') points += active(state, unit) ? 20 : -12;
+  if (strategy === 'pro') {
+    points += (planningPower(state, player, opponent, withEnergy) - planningPower(state, player, opponent, unit)) * .65;
+    if (publicThreat(state, opponent, unit) >= remainingHp(state, unit) && newlyReady < remainingHp(state, opponent.active) &&
+      (benched(player).length || !active(state, unit))) points -= 45;
+    if (player.deckId === 'bug-out' && (bugReserves.has(candidateId(unit)) || candidateId(unit) === 'DLR/28')) points -= 42;
+  }
   if (id === 'WHT/86' && (!active(state, unit) || newlyReady <= unready || state.turn === 1)) points -= 115;
   if (id === 'POR/88' && cardOf(unit).type === 'Psychic' && benched(player).length < 3) points += 24;
   if (active(state, unit) && opponent.active && cardOf(opponent.active).type === cardOf(unit).weakness && remainingHp(state, unit) < 100) points -= strategy === 'setup' ? 23 : 10;
@@ -184,18 +265,32 @@ function actionValue(state, p, q, a, strategy) {
   switch (a.kind) {
     case 'end': return 0;
     case 'bench': {
+      if (strategy === 'pro' && p.deckId === 'bug-out') {
+        if (bugReserves.has(a.card)) {
+          return emergencyBench(state, p, q) && !p.hand.some(id => basic(id) && !bugReserves.has(id)) ? 365 : -25;
+        }
+        if (a.card === 'DLR/2' && !cone(p, 'Surskit')) return 425;
+        if (a.card === 'DLR/27' && !cone(p, 'Frillish') && !cone(p, 'Jellicent')) return 389;
+      }
       if (!benched(p).length) return 330 + chooseCard(state, p, q, a.card, strategy);
       if (benched(p).length < 2) return 275 + chooseCard(state, p, q, a.card, strategy);
       const useful = ['MEG/74', 'MEG/75', 'DLR/2'].includes(a.card) && !cone(p, cards[a.card].species);
       return useful ? 245 : chooseCard(state, p, q, a.card, strategy) > 36 ? 175 : -2;
     }
-    case 'evolve': return 510 + signatureValue(p, a.card);
+    case 'evolve': return strategy === 'pro' && holdEvolution(state, p, q, a) ? -9 : 510 + signatureValue(p, a.card);
     case 'ability': {
       if (a.card === 'BRS/79') {
         if (remainingHp(state, a.target) <= 20) return -10;
         if (a.target.energy.filter(x => cards[x].type === 'Fighting').length >= 3) return -8;
+        if (strategy === 'pro') {
+          const danger = publicThreat(state, q, a.target);
+          const ready = bestAttack(state, p, q, a.target);
+          if (danger >= remainingHp(state, a.target) - 20 && ready >= remainingHp(state, q.active)) return -12;
+          if (a.target.energy.length >= 2 && ready >= remainingHp(state, q.active)) return -8;
+        }
         return p.deck.length ? 275 + Number(active(state, a.target)) * 34 : -4;
       }
+      if (strategy === 'easy' && a.card === 'DLR/75' && bestAttack(state, p, q, p.active) >= remainingHp(state, q.active)) return -1;
       if (a.card === 'BRS/121') return p.hand.length >= 4 ? 225 : 311;
       if (a.card === 'TWM/38') return p.deck.length > 3 && p.hand.length < 8 ? 235 : -4;
       if (a.card === 'MEG/74') return p.deck.length > 3 && (p.hand.filter(energy).length >= 2 || state.attached || p.hand.length <= 2) ? 300 : -10;
@@ -224,12 +319,24 @@ function actionValue(state, p, q, a, strategy) {
       const cost = a.payment.length;
       const upgrade = after - current + (blocked ? 49 : 0) - 22 * cost;
       const save = remainingHp(state, p.active) <= 40 && p.active.energy.length >= 1 ? 17 : 0;
-      return state.turn > 1 && upgrade + save >= (strategy === 'tempo' ? 18 : 27) ? 190 + Math.min(90, upgrade) : -5;
+      const threatened = strategy === 'pro' && publicThreat(state, q, p.active) >= remainingHp(state, p.active);
+      const rescue = threatened && (p.active.energy.length >= 2 || p.prizes.length > q.prizes.length) &&
+        publicThreat(state, q, a.target) < remainingHp(state, a.target) ? 40 : 0;
+      return state.turn > 1 && upgrade + save + rescue >= (strategy === 'easy' ? 45 : strategy === 'setup' ? 27 : 18) ?
+        190 + Math.min(90, upgrade + rescue) : -5;
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if (strategy === 'pro' && a.card === 'DLR/3' && a.attackIndex === 0) {
+        const prevents = publicThreat(state, q, p.active);
+        estimated = damageAmount(state, p.active, q.active, a.attack.damage) + Math.min(85, prevents * .65);
+      }
       if (!cannotUseFirstMove.has(a.card + ':' + a.attackIndex) && estimated >= remainingHp(state, q.active)) estimated += 69;
-      return Math.min(estimated, 193);
+      if (strategy !== 'pro') return Math.min(estimated, 193);
+      const hp = remainingHp(state, q.active);
+      const swift = ['fire', 'darkness', 'lucario', 'psychic'].includes(p.deckId);
+      return Math.min(estimated, 214) + (swift && estimated > 65 ? 41 : 0) +
+        (p.prizes.length === 1 && estimated >= hp && a.attack.damage > 0 ? 360 : 0);
     }
     case 'play': return trainerValue(state, p, q, a, strategy);
     default: return -1;
@@ -241,7 +348,23 @@ function trainerValue(state, p, q, a, strategy) {
   const size = p.hand.length - 1;
   const drawWindow = p.deck.length > 3 || (p.hand.length < 3 && p.prizes.length === 1);
   switch (rule) {
-    case 'Rare Candy': return 480;
+    case 'Rare Candy': {
+      if (strategy !== 'pro') return 480;
+      const targets = field(p).filter(unit => {
+        const stageOne = nextStage(p, unit);
+        const stageTwo = stageOne && nextStage(p, fromCard(stageOne, p.index));
+        return basic(candidateId(unit)) && unit.putOnTurn < state.turn && p.hand.includes(stageTwo) &&
+          !holdEvolution(state, p, q, { target: unit, card: stageTwo });
+      });
+      return targets.length ? 480 : -4;
+    }
+    case 'Sacred Ash': {
+      const options = p.discard.filter(pokemon);
+      const wanted = options.filter(id => ['DLR/2', 'DLR/3', 'DLR/28'].includes(id));
+      if (p.deck.length <= 5) return 355;
+      if (strategy === 'pro' && p.knownBottom?.some(id => bugAttackers.has(id)) && !wanted.length) return -8;
+      return wanted.length >= 1 || options.length >= 3 ? 260 : -4;
+    }
     case 'Night Stretcher': return p.discard.some(id => basicEnergy(id)) && !p.hand.some(energy) && !state.attached
         ? 307 : p.discard.some(id => pokemon(id) && field(p).some(u => nextStage(p, u) === id)) ? 446 : -1;
     case 'Poké Pad': return 325;
@@ -261,7 +384,8 @@ function trainerValue(state, p, q, a, strategy) {
     case 'Switch': return bestAttack(state, p, q, p.active) + 25 < Math.max(0, ...benched(p).map(u => bestAttack(state, p, q, u, { moved: true }))) || hasMiniTurnEffect(p.active, 'attackLock', state.turn) ? 240 : -4;
     case "Boss's Orders": {
       const power = bestAttack(state, p, q, p.active);
-      return power < remainingHp(state, q.active) && benched(q).some(u => remainingHp(state, u) <= power) ? 306 : -7;
+      if (power < remainingHp(state, q.active) && benched(q).some(u => remainingHp(state, u) <= power)) return strategy === 'easy' ? 181 : 306;
+      return -7;
     }
     case "Marnie's Pride": return benched(p).some(u => u.energy.length < 2) ? 299 : -3;
     case "Team Yell's Cheer": return p.deck.length < 9 && p.discard.filter(id => pokemon(id) || cards[id].kind === 'Supporter').length >= 2 ? 258 : -3;
@@ -271,7 +395,8 @@ function trainerValue(state, p, q, a, strategy) {
     case "Colress's Tenacity": return p.deck.length > 3 && (!p.hand.some(energy) || !state.stadium) ? 257 : -3;
     case 'Hilda': return p.deck.length > 3 && (field(p).some(u => nextStage(p, u) && !p.hand.includes(nextStage(p, u))) || !p.hand.some(energy)) ? 322 : -2;
     case "Brock's Scouting": return p.deck.length > 3 && (benched(p).length < 2 || field(p).some(u => nextStage(p, u) && !p.hand.includes(nextStage(p, u)))) ? 256 : -1;
-    case 'Kofu': return drawWindow && (p.deck.length >= 4 || p.hand.some(id => cards[id].species === 'Masquerain')) ? 286 : -2;
+    case 'Kofu': return drawWindow && (p.deck.length >= 4 || p.hand.some(id => bugAttackers.has(id))) ?
+      (strategy === 'pro' && p.hand.filter(id => bugReserves.has(id)).length >= 2 ? 346 : 286) : -2;
     case "Professor's Research": return drawWindow && size <= (strategy === 'tempo' ? 3 : 2) ? 308 - 5 * size : -3;
     case 'Barry': case 'Cheren': return drawWindow && size <= 6 ? 277 - 2 * size : -4;
     case "Korrina's Focus": return drawWindow && size <= 3 ? 297 - 3 * size : -4;
@@ -281,7 +406,7 @@ function trainerValue(state, p, q, a, strategy) {
   }
 }
 
-function choiceValue(state, p, q, prompt, option, strategy) {
+function choiceValue(state, p, q, prompt, option, strategy, context) {
   const u = option.target;
   const id = option.card;
   if (prompt === 'action') return actionValue(state, p, q, option, strategy);
@@ -292,9 +417,14 @@ function choiceValue(state, p, q, prompt, option, strategy) {
   if (prompt === 'starter') {
     const test = fromCard(id, p.index);
     const outlet = cards[id].attacks.some(a => a.cost === 'C' || a.cost.length === 1 && p.hand.some(x => energy(x) && missingEnergy({ ...test, energy: [x] }, a.cost) === 0));
-    return chooseCard(state, p, q, id, strategy) + (outlet ? 22 : 0) + (id === 'MEG/75' ? 12 : 0);
+    return chooseCard(state, p, q, id, strategy) + (outlet ? 22 : 0) + (id === 'MEG/75' ? 12 : 0) -
+      (strategy === 'pro' && p.deckId === 'bug-out' && bugReserves.has(id) ? 80 : 0);
   }
   if (prompt === 'openingBench' || prompt === 'searchBench') {
+    if (strategy === 'pro' && p.deckId === 'bug-out') {
+      if (option.kind === 'pass') return 14;
+      if (bugReserves.has(id)) return emergencyBench(state, p, q) ? 32 : -35;
+    }
     return option.kind === 'pass' ? benched(p).length >= 2 ? 48 : 2 : chooseCard(state, p, q, id, strategy);
   }
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
@@ -314,9 +444,17 @@ function choiceValue(state, p, q, prompt, option, strategy) {
     return canKo ? 180 + value : (currentKo ? -10 : 45 - value * 0.2);
   }
   if (prompt === 'cyclone') return option.kind === 'pass' ? 1 : q.active.energy.length >= 2 && benched(q).every(v => v.energy.length === 0) ? 2 : 0;
+  if ((prompt === 'recoverEnergy' || prompt === 'transferAttached') && context?.target && option.kind !== 'pass') {
+    return 30 + attachmentValue(state, p, q, context.target, id, strategy);
+  }
   if (prompt === 'discard' || prompt === 'bottom' || prompt === 'discardAttached' || prompt === 'transferAttached') {
     if (option.kind === 'pass') return prompt === 'bottom' && p.deck.length <= 8 && p.deckId === 'bug-out' ? 0 : 11;
     if (prompt === 'bottom' && p.deckId === 'bug-out' && ['DLR/3', 'DLR/6', 'DLR/58', 'PBL/9'].includes(id)) {
+      if (strategy === 'pro') {
+        if (bugReserves.has(id)) return emergencyBench(state, p, q) && !p.hand.some(x => basic(x) && !bugReserves.has(x)) ? -10 : 110;
+        if (id === 'DLR/3' && p.hand.filter(x => x === id).length === 1 && !cone(p, 'Masquerain')) return -22;
+        if (id === 'DLR/6' && !benched(p).length) return -12;
+      }
       if (id !== 'DLR/3' || p.hand.filter(x => x === id).length > 1 || cone(p, 'Masquerain')) return 80;
     }
     if (prompt === 'discardAttached' || prompt === 'transferAttached') return cards[id].kind === 'Special Energy' ? 20 : 5;
@@ -333,12 +471,16 @@ function choiceValue(state, p, q, prompt, option, strategy) {
   }
   if (prompt === 'accelerate' || prompt.startsWith('beatScales:')) {
     if (!u) return 0;
-    const source = prompt.split(':')[1] ?? p.discard.find(basicEnergy) ?? p.hand.find(energy);
-    if (state.stadium?.id === 'BRS/144' && candidateId(u) === 'BRS/21' && u.damage === 0) return 140;
-    if (remainingHp(state, u) <= 20) return -2;
-    return (source ? attachmentValue(state, p, q, u, source, strategy) : 10) + 8;
+    const sources = context?.energies ?? [prompt.split(':')[1] ?? p.discard.find(basicEnergy) ?? p.hand.find(energy)].filter(Boolean);
+    if (remainingHp(state, u) <= (context?.damage ?? 0)) return -2;
+    if (context?.damage && candidateId(u) === 'BRS/21' && u.damage === 0) return 140;
+    return Math.max(10, ...sources.map(id => attachmentValue(state, p, q, u, id, strategy))) + 8;
   }
-  if (prompt === 'rareCandyTarget') return unitValue(state, p, q, u, strategy);
+  if (prompt === 'rareCandyTarget') {
+    const stage = nextStage(p, u);
+    const evolution = stage && nextStage(p, fromCard(stage, p.index));
+    return unitValue(state, p, q, u, strategy) + (evolution && strategy === 'pro' && !holdEvolution(state, p, q, { target: u, card: evolution }) ? 90 : 0);
+  }
   if (prompt === 'searchEnergyAttach' || prompt === 'searchEvolution' || prompt === 'rareCandy') return option.kind === 'pass' ? -1 : 50 + signatureValue(p, id);
   if (prompt === 'evolutionDraw') return option.kind === 'pass' ? p.deck.length < 4 ? 4 : 0 : 3;
   if (prompt === 'mulliganDraw') return option.number;
@@ -352,7 +494,8 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
   let best = -Infinity;
   let choice = 0;
   for (const [index, option] of decision.options.entries()) {
-    const score = choiceValue(state, p, q, decision.prompt, option, strategy);
+    let score = choiceValue(state, p, q, decision.prompt, option, strategy, decision.context);
+    if (strategy === 'easy' && decision.prompt === 'action' && option.kind === 'attack') score += score > 0 ? 85 : 0;
     if (score > best) {
       best = score;
       choice = index;

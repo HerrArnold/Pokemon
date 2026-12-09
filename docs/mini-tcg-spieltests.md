@@ -1,55 +1,57 @@
-# Mini-TCG · Spieltests der acht Decks
+# Kleines TCG · Deckstrategien und Spieltests
 
-Die acht eingereichten Listen stehen in [mini-tcg-catalog.js](../site/src/mini-tcg-catalog.js). Jedes Deck hat 30 Karten. Eine Partie beginnt mit vier Starthandkarten und drei verdeckten Preisen. Jede Seite hat drei Bankplätze.
-
-Das Kampfdeck nutzt **Sonnfel MEG 075**. Im Unlichtdeck fällt **Forschung des Professors BRS 147** weg. Beim Pokémon-GO-Promodruck im Pflanzendeck führt Limitless die Nummer SWSH178 unter **SP 178**. Alle 93 Bildadressen der deutschen Drucke haben im Test eine PNG-Datei geliefert. Die Spielansicht lädt sie von Limitless. [Sonnfel MEG 075](https://limitlesstcg.com/cards/de/MEG/75) · [Promodruck SP 178](https://limitlesstcg.com/cards/de/SP/178)
-
-## Resultate der Vergleichspartien
-
-Der Simulator hat 8'960 Partien mit der Engine der Browser-Version gespielt. Pro Paarung waren es 320 Partien. Beide Seiten begannen gleich oft. Die beiden Computerstrategien **Tempo** und **Aufbau** wurden gleichmässig gegeneinander verteilt. Tempo nutzt früher verfügbare Attacken und Wechsel, Aufbau gewichtet die Entwicklung und Energieversorgung der Bank stärker. Reproduzierbar mit `node scripts/mini-tcg-matchups.mjs 320`.
-
-| Deck | Siege | Gesamt | Tempo | Aufbau |
-| --- | ---: | ---: | ---: | ---: |
-| Drachen / Grandiras | 1425 von 2240 | 63,6 % | 64,5 % | 62,8 % |
-| Feuer / Panferno | 1423 von 2240 | 63,5 % | 64,6 % | 62,4 % |
-| Kampf / Sonnfel | 1380 von 2240 | 61,6 % | 62,9 % | 60,4 % |
-| Psycho / Simsala | 1193 von 2240 | 53,3 % | 54,0 % | 52,5 % |
-| Kampf / Lucario | 1162 von 2240 | 51,9 % | 52,9 % | 50,9 % |
-| Pflanze / Chelterrar | 814 von 2240 | 36,3 % | 37,3 % | 35,4 % |
-| Käfer / Maskeregen | 795 von 2240 | 35,5 % | 34,1 % | 36,9 % |
-| Unlicht / Olangaar | 754 von 2240 | 33,7 % | 35,7 % | 31,6 % |
-
-Siege sind als Anteil aller Partien angegeben. Die 14 Unentschieden zählen als eigene Ergebnisse. Das führende Deck und Feuer trennen zwei Siege. Die Ergebnisse messen die beiden programmierten Spielweisen. Entscheidungen am Tisch und stärker spezialisierte Strategien können die Reihenfolge verändern.
-
-### Alle Paarungen
-
-Die Zeile zeigt die Siegquote des genannten Decks gegen das Deck in der Spalte. Bei Unentschieden ergeben die zwei zugehörigen Werte zusammen weniger als 100 %.
-
-| Deck | Feuer | Unlicht | Pflanze | Lucario | Käfer | Drachen | Sonnfel | Psycho |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Feuer | – | 75,6 % | 78,8 % | 54,7 % | 83,4 % | 48,1 % | 45,9 % | 58,1 % |
-| Unlicht | 24,4 % | – | 43,8 % | 38,1 % | 38,8 % | 22,8 % | 21,9 % | 45,9 % |
-| Pflanze | 21,3 % | 56,3 % | – | 36,3 % | 52,5 % | 21,3 % | 35,6 % | 31,3 % |
-| Lucario | 44,7 % | 61,6 % | 63,4 % | – | 70,6 % | 38,1 % | 38,1 % | 46,6 % |
-| Käfer | 16,6 % | 61,3 % | 47,5 % | 29,4 % | – | 32,5 % | 30,6 % | 30,6 % |
-| Drachen | 51,9 % | 77,2 % | 78,8 % | 61,9 % | 67,5 % | – | 47,5 % | 60,6 % |
-| Sonnfel | 53,4 % | 77,8 % | 63,4 % | 61,6 % | 69,4 % | 52,2 % | – | 53,4 % |
-| Psycho | 41,9 % | 54,1 % | 68,8 % | 53,4 % | 69,4 % | 39,4 % | 45,9 % | – |
+Die [acht Decklisten](../site/src/mini-tcg-catalog.js) verwenden je 30 Karten, vier Starthandkarten, drei verdeckte Preise und drei Bankplätze. Der Käfer-Klub verwendet **eine Zauberasche DRI 168**. Sie mischt ein bis fünf gewählte Pokémon aus dem Ablagestapel zurück. [Deutscher Kartendruck](https://limitlesstcg.com/cards/de/DRI/168) · [Pokémon-Errata](https://mcdn.pokemon.com/pokemon-prod/raw/upload/v1/live/static-assets/content-assets/cms2/pdf/trading-card-game/tcg_errata.pdf#page=1)
 
 ## Spielweise pro Deck
 
-| Deck | Spielplan | Ergebnis aus dem Test |
+| Deck | Bewährter Spielplan | Wann sich ein anderer Zug lohnt |
 | --- | --- | --- |
-| Feuer / Panferno | Lavabecken lädt Lavados auf der Bank und aktiviert mit zwei Schadensmarken dessen Bonus. Panferno kann mit einer Feuer-Energie die Deckoberseite einsetzen oder mit zwei Energien sicher 160 Schaden machen und alle Energien ablegen. | Gewann 252 von 320 gegen Pflanze und 267 gegen Käfer. Gegen Sonnfel und Drachen hatte Feuer eine negative Bilanz. |
-| Unlicht / Olangaar | Bähmon lädt die Bank mit seinem Suchangriff. Kleoparda tauscht eine Karte gegen zwei und kann damit Unlicht-Energie für Finsterpflaster ablegen. Olangaar greift mit zwei Energien zuverlässig an oder zielt mit mehr Unlicht-Energien auf ein verwundetes Bank-Pokémon. | Tempo erzielte 400 Siege, Aufbau 354. Gegen Psycho blieb das Deck mit 147 von 320 nah an der Hälfte. Gegen Sonnfel und Drachen gewann es je unter 25 %. |
-| Pflanze / Chelterrar | Chelcarain sucht die nächste Pflanzenentwicklung, Bidifas füllt die Hand auf. Ab zwei Entwicklungen im Spiel verursacht Chelterrars günstige Attacke 100 Schaden. Bei drei Bankplätzen ist die Wahl der Entwicklungslinien entscheidend. | Schlug Unlicht mit 180 und Käfer mit 168 Siegen. Gegen Feuer und Drachen waren es jeweils 68 Siege. |
-| Kampf / Lucario | Milza kann über seine Münzwurf-Attacke direkt Maxax werden. Ein frühes Maxax greift mit einer beliebigen Energie für 60 an. Lucario bündelt Kampf-Energie für einen grossen Treffer und legt sie danach ab. | Erzielte 226 Siege gegen Käfer und 203 gegen Pflanze. Gegen Drachen und Sonnfel waren es jeweils 122. Die zwei Metall-Energien bleiben für Maxax wertvoll. |
-| Käfer / Maskeregen | Apoquallyp und Kombu legen passende Pokémon unter das Deck. Maskeregen kann den Angriff des verteidigenden Pokémon für einen Zug sperren oder mit einer Pflanzen-Energie die Unterseite des Decks nutzen. Nach dem Stapeln können Suchkarten und Misch-Effekte die Vorbereitung aufheben. | Aufbau gewann 413 Partien, Tempo 382. Gegen Unlicht gewann Aufbau 107 von 160, Tempo 89 von 160. Gegen Feuer gewann das Deck insgesamt 53 von 320. |
-| Drachen / Grandiras | Phandra filtert Karten für die Hand. Grandiras beschleunigt Basis-Energien auf Drachen-Pokémon. Rayquaza profitiert davon, im richtigen Zug von der Bank in die Aktive Position zu wechseln. Leucht-Energie hilft, Blitz- und Kampf-Anforderungen zu decken, je Anhang mit einer Einheit. | Höchste Gesamtzahl an Siegen. Gegen Pflanze waren es 252 von 320. Sonnfel hielt das Deck bei 152 von 320. Gegen Psycho gewann die Tempo-Variante 107 von 160 und Aufbau 87 von 160. |
-| Kampf / Sonnfel | Sonnfel greift für eine Kampf-Energie an, sobald Lunastein auf der Bank ist. Lunastein kann eine Basis-Kampf-Energie gegen drei Karten tauschen. Hariyama zieht eine gegnerische Bankkarte nach vorne. Schwerkraftberg senkt Phase-2-KP und erleichtert K. o. gegen Entwicklungen. | Einziges Deck mit positiver Bilanz gegen alle sieben Gegner, darunter Feuer mit 171 und Drachen mit 167 Siegen. |
-| Psycho / Simsala | Abra gezielt suchen und Kadabra sowie Simsala aus der Hand entwickeln, damit ihre Fähigkeiten Karten nachziehen. Simsala legt pro Handkarte zwei Schadensmarken. Evoli bietet aus der Aktiven Position schnellen Zugang zu Feelinara, das die gegnerische Bank stören kann. | Gewann 222 Partien gegen Käfer und 220 gegen Pflanze. Gegen Drachen gewann es 126, gegen Feuer 134. |
+| Magma-Meute | Bank-Lavados mit Magmabecken aufladen. Die Schadensmarken schalten seinen Zusatzschaden frei. Panferno nimmt bei einer Energie den Wirbel und kann mit zwei Energien 160 Schaden fest einplanen. | Ist ein K. o. mit 160 bereits sicher, schützt der feste Angriff vor einer schwachen Aufdeckung. Liegen nur wenige Energien im Deck, sinkt der erwartete Wirbelschaden. |
+| Schatten-Schurken | Bähmon bringt weitere Basis-Pokémon ins Spiel. Kleoparda zieht Karten und kann Unlicht-Energie für Finsterpflaster ablegen. Olangaar sucht mit seinem Zielangriff ein leichtes K. o. auf der gegnerischen Bank. | Wenig Energie breit zu verteilen schwächt Olangaar. Wichtige Entwicklungen rechtzeitig sichern, wenn der Gegner sie mit Befehl vom Boss nach vorne holen könnte. |
+| Baum-Bande | Chelcarain sucht Pflanzen-Pokémon. Bidifas füllt eine kleine Hand auf. Eine zusätzliche Entwicklung im Spiel gibt Chelterrars günstiger Attacke 50 Schaden mehr. | Prüfe vor einer Entwicklung, ob sie einen K. o. ermöglicht oder die unteren KP vor einem drohenden Treffer schützt. Ein freier Bankplatz ist für den nächsten Entwicklungszweig wertvoll. |
+| Aura-Asse | Mit Milza früh nach Maxax suchen. Lucario bündelt Kampf-Energie für einen grossen Treffer. Metall-Energie fürs Maxax aufheben und dessen Rückstoss mitrechnen. | Direkter Angriff war erfolgreich. Einen bereits ausreichenden Angriff zu verzögern oder Lucario durch eine unnötige Fähigkeit zu verwunden kostet Tempo. |
+| Käfer-Klub | Gehweiher und Maskeregen aufbauen. Apoquallyp zieht und legt passende Käferkomplott-Pokémon nach unten. Webarak und Thermopod bleiben als Material auf der Hand. Sie kommen als Notreserve auf die Bank, wenn ein K. o. sonst die Partie beenden könnte. | Wenn ein gefährlicher Angriff droht, kann Furchterregendes Muster den Gegner bremsen. Nach dem Vorbereiten der Deckunterseite mit Suchen oder Zauberasche warten, sofern der geplante Treffer wichtiger ist. |
+| Drachen-Donner | Phandra verbessert die Hand. Grandiras verteilt passende Basis-Energie. Für Einhämmern zuerst fehlende Blitz- und Kampf-Energie decken. Rayquaza kann nach dem Einwechseln schon mit seiner günstigeren Attacke Druck machen. | Eine dritte Energie an einem fertigen Angreifer hilft meist weniger als die richtige erste oder zweite Energie beim nächsten Angreifer. |
+| Sonnen-Steine | Sonnfel mit Lunastein auf der Bank spielt einen günstigen Angriff. Lunastein zieht Karten, sobald Kampf-Energie entbehrlich ist. Hariyama holt ein erreichbares Ziel nach vorne. Premium Power Pro gezielt für ein K. o. einsetzen. | Ohne Lunastein auf der Bank verursacht Kosmischer Strahl keinen Schaden. Gegen wenige Phase-2-Pokémon hilft Schwerkraftberg seltener. |
+| Gedanken-Gilde | Kadabra und Simsala bringen über Entwicklung neue Handkarten. Viele Handkarten machen Simsala stark. Feelinara verwirrt einen gefährlichen Angreifer, wenn ein schneller K. o. fehlt. | Eine grosse Hand kurz vor Simsala für geringen Ertrag umzubauen schwächt den Angriff. Verwirrung verliert Wirkung, sobald der Gegner wechseln kann. |
 
-Mit den gelieferten Energien sind **Sanfter Hieb** von Apoquallyp, **Giftstachel** von Webarak, **Brandrodung** von Thermopod und **Gedankenherrscher** von Skelabra in ihren Decks nicht bezahlbar. Die Karten haben weiter ihre anderen Aufgaben. Apoquallyp bereitet die Unterseite des Decks vor, Webarak und Thermopod zählen für «Bug Out», Skelabra kann Karten ziehen lassen.
+Der Profi schätzt Schaden und Energiekosten aus dem Spielfeld und dem bekannten Decktyp ab. Eine Entwicklung auf der Bank kann er zurückhalten, wenn sie aktuell keinen Vorteil bringt. Vor einer möglichen Aktivierung von Befehl vom Boss wägt er die zusätzlichen KP und die Schwäche ab. Für Käferkomplott kennt der Computer die Karten, die er selbst unter sein Deck gelegt hat. Beim Mischen endet dieses Wissen.
+
+Sanfter Hieb von Apoquallyp, Giftstachel von Webarak, Brandrodung von Thermopod und Gedankenherrscher von Skelabra benötigen Energietypen ausserhalb ihrer jeweiligen Deckliste. Apoquallyp und Skelabra liefern vor allem Karten, Webarak und Thermopod zählen für Käferkomplott.
+
+## Vergleichspartien
+
+Die Browser-Engine spielte **10’080 Partien** über alle 28 Paarungen verschiedener Decks und **2’880 Partien** mit identischen Decks. Pro Paarung waren es 360 Partien mit ausgeglichenen Startseiten und denselben Startbedingungen je Profilkombination. Unentschieden sind im Nenner der Siegquoten enthalten. Reproduzierbar mit `node scripts/mini-tcg-matchups.mjs 360`.
+
+| Deck | Siege | Gesamt | Einfach | Normal | Profi |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Drachen-Donner | 1718 / 2520 | 68,2 % | 62,4 % | 71,0 % | 71,2 % |
+| Sonnen-Steine | 1574 / 2520 | 62,5 % | 58,2 % | 62,1 % | 67,0 % |
+| Magma-Meute | 1573 / 2520 | 62,4 % | 62,1 % | 63,3 % | 61,8 % |
+| Aura-Asse | 1351 / 2520 | 53,6 % | 55,8 % | 55,0 % | 50,0 % |
+| Gedanken-Gilde | 1199 / 2520 | 47,6 % | 46,7 % | 44,6 % | 51,4 % |
+| Käfer-Klub | 1141 / 2520 | 45,3 % | 41,9 % | 42,7 % | 51,2 % |
+| Schatten-Schurken | 765 / 2520 | 30,4 % | 31,7 % | 29,9 % | 29,5 % |
+| Baum-Bande | 744 / 2520 | 29,5 % | 28,3 % | 29,5 % | 30,7 % |
+
+Über alle unterschiedlichen Paarungen lag Profi bei **51,6 %**, Normal bei 49,8 % und Einfach bei 48,4 %. Mit identischen Decks lag Normal bei 51,8 %, Profi bei 50,3 % und Einfach bei 47,5 %. Das günstigste Profil hängt vom Deck ab. Bei Aura-Assen war die direkte Spielweise von Einfach erfolgreicher, bei Käfer-Klub, Sonnen-Steinen und Gedanken-Gilde lag Profi vorn.
+
+Bei gleich vielen Einsätzen pro Profil legte der Käfer-Klub Webarak und Thermopod auf Normal **744 Mal** auf die Bank und auf Profi **156 Mal**. Profi setzte Maskeregens Käferkomplott 1950 Mal ein, Normal 1521 Mal. Die drei Profile nutzten Zauberasche zusammen 665 Mal. Die Messung zeigt die Wirkung der Spielweisen mit diesen Startbedingungen. Sie misst keine menschlichen Spielentscheidungen.
+
+### Alle Paarungen
+
+Jede Zeile zeigt die Siegquote des Decks gegen die Decks in den Spalten. Bei Unentschieden ergeben die beiden Quoten zusammen weniger als 100 Prozent.
+
+| Deck | Feuer | Unlicht | Pflanze | Aura | Käfer | Drache | Sonnfel | Psycho |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Magma-Meute | – | 79,4 % | 77,8 % | 62,2 % | 72,8 % | 45,0 % | 43,6 % | 56,1 % |
+| Schatten-Schurken | 20,6 % | – | 53,3 % | 21,9 % | 37,5 % | 15,0 % | 18,1 % | 46,1 % |
+| Baum-Bande | 22,2 % | 46,7 % | – | 22,5 % | 35,8 % | 13,6 % | 34,2 % | 31,7 % |
+| Aura-Asse | 36,9 % | 78,1 % | 76,7 % | – | 53,1 % | 33,1 % | 41,1 % | 56,4 % |
+| Käfer-Klub | 27,2 % | 62,5 % | 64,2 % | 46,9 % | – | 33,9 % | 45,3 % | 36,9 % |
+| Drachen-Donner | 55,0 % | 85,0 % | 86,4 % | 66,9 % | 66,1 % | – | 48,9 % | 68,9 % |
+| Sonnen-Steine | 55,0 % | 81,9 % | 65,8 % | 58,9 % | 54,2 % | 51,1 % | – | 70,3 % |
+| Gedanken-Gilde | 43,9 % | 53,9 % | 68,3 % | 43,6 % | 63,1 % | 31,1 % | 29,2 % | – |
 
 ## Geprüfte Sonderregeln
 

@@ -19,7 +19,7 @@ function verifyConservation(state) {
   }
 }
 
-function play(ids, first, seed, strategy, coverage) {
+function play(ids, first, seed, strategy, coverage, coverageByProfile) {
   const match = createMiniTcgMatch(ids, { first, random: seededRandom(seed) });
   for (let n = 0; match.decision; n++) {
     const d = match.decision;
@@ -30,6 +30,8 @@ function play(ids, first, seed, strategy, coverage) {
     if (d.prompt === 'action') {
       const key = a.kind + '/' + (a.card ?? '') + (a.attackIndex !== undefined ? '/' + a.attackIndex : '');
       coverage[key] = (coverage[key] ?? 0) + 1;
+      const profile = coverageByProfile[strategy[d.player]];
+      profile[key] = (profile[key] ?? 0) + 1;
     }
     match.dispatch(action);
   }
@@ -37,26 +39,32 @@ function play(ids, first, seed, strategy, coverage) {
   return match.state.result;
 }
 
-const perPair = Number(process.argv[2] ?? 160);
-if (perPair < 8 || perPair % 8 !== 0) throw new Error('Match count must be a multiple of eight');
+const profiles = (process.argv[3] ?? 'easy,normal,pro').split(',');
+const cycle = 2 * profiles.length ** 2;
+const perPair = Number(process.argv[2] ?? cycle * 10);
+if (!Number.isInteger(perPair) || perPair < cycle || perPair % cycle !== 0) {
+  throw new Error('The number of matches must be a multiple of ' + cycle);
+}
 const decks = MINI_DECKS.map(d => d.id);
-const profiles = ['tempo', 'setup'];
 const coverage = {};
+const coverageByProfile = Object.fromEntries(profiles.map(profile => [profile, {}]));
 const rows = [];
+const mirrors = [];
 for (const [i, a] of decks.entries()) {
   for (const [j, b] of decks.entries()) {
-    if (i >= j) continue;
+    if (i > j) continue;
     const row = {
       decks: [a, b],
       wins: [0, 0], ties: 0, firstWins: 0,
-      profiles: profiles.map(() => [{ wins: 0, games: 0 }, { wins: 0, games: 0 }]),
+      profiles: Array.from({ length: 2 }, () => profiles.map(() => ({ wins: 0, games: 0 }))),
       reasons: {},
     };
     for (let n = 0; n < perPair; n++) {
-      const number = [Math.floor((n % 8) / 2) % 2, Math.floor((n % 8) / 4)];
+      const pair = Math.floor((n % cycle) / 2);
+      const number = [pair % profiles.length, Math.floor(pair / profiles.length)];
       const first = n % 2;
-      const seed = (0x5eeda11 + Math.imul(i * 8 + j + 1, 0x9e3779b1) + Math.imul(n + 1, 0x85ebca6b)) >>> 0;
-      const { winner, reason } = play([a, b], first, seed, number.map(k => profiles[k]), coverage);
+      const seed = (0x5eeda11 + Math.imul(i * 8 + j + 1, 0x9e3779b1) + Math.imul(Math.floor(n / cycle) + 1, 0x85ebca6b)) >>> 0;
+      const { winner, reason } = play([a, b], first, seed, number.map(k => profiles[k]), coverage, coverageByProfile);
       row.profiles[0][number[0]].games++;
       row.profiles[1][number[1]].games++;
       row.reasons[reason] = (row.reasons[reason] ?? 0) + 1;
@@ -67,7 +75,7 @@ for (const [i, a] of decks.entries()) {
         if (winner === first) row.firstWins++;
       }
     }
-    rows.push(row);
+    (i === j ? mirrors : rows).push(row);
   }
 }
-console.log(JSON.stringify({ perPair, profiles, rows, coverage }, null, 2));
+console.log(JSON.stringify({ perPair, profiles, rows, mirrors, coverage, coverageByProfile }, null, 2));
