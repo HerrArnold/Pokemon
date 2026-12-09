@@ -1,6 +1,6 @@
 export const MINI_STAGE_TWO_BASICS = new Map([
   ['Infernape', 'Chimchar'], ['Grimmsnarl', 'Impidimp'], ['Torterra', 'Turtwig'],
-  ['Haxorus', 'Axew'], ['Kommo-o', 'Jangmo-o'], ['Alakazam', 'Abra'], ['Chandelure', 'Litwick'], ['Dragapult', 'Dreepy'],
+  ['Haxorus', 'Axew'], ['Kommo-o', 'Jangmo-o'], ['Alakazam', 'Abra'], ['Chandelure', 'Litwick'], ['Dragapult', 'Dreepy'], ['Hydrapple', 'Applin'], ['Meganium', 'Chikorita'],
 ]);
 
 export const MINI_DECKS = [
