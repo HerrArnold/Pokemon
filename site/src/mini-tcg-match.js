@@ -360,6 +360,7 @@ function* settleKnockouts(state) {
   const losses = state.players.map(player => field(player).filter(unit => remainingHp(state, unit) <= 0));
   for (const player of state.players) {
     for (const unit of losses[player.index]) {
+      if (state.turn > 0 && state.current !== player.index && !state.inCheckup) player.lastOpponentTurnKnockout = state.turn;
       state.motion?.push({ kind: 'knockout', player: player.index, unit: unit.id, card: unit.stack.at(-1) });
       player.discard.push(...removeFromField(player, unit));
     }
@@ -420,7 +421,7 @@ function legalActions(r) {
   for (const target of field(p)) {
     const id = target.stack.at(-1);
     const ability = abilities[id];
-    if (ability && target.usedTurn !== state.turn && ability.legal(r, target)) actions.push({ kind: 'ability', card: id, target });
+    if (ability && !ability.onPlay && target.usedTurn !== state.turn && ability.legal(r, target)) actions.push({ kind: 'ability', card: id, target });
   }
   const stadium = stadiums[state.stadium?.id];
   if (stadium && !state.usedStadium.has(state.stadium.id) && stadium.legal(r)) actions.push({ kind: 'useStadium', card: state.stadium.id });
@@ -445,8 +446,13 @@ function* apply(r, action) {
   const { kind, card, index, target } = action;
   r.source = card ?? null;
   switch (kind) {
-    case 'bench':
-      bench(state, p, remove(p.hand, index), action.slot);
+    case 'bench': {
+      const placed = bench(state, p, remove(p.hand, index), action.slot);
+      const entry = abilities[card];
+      if (entry?.onPlay && entry.legal(r, placed)) {
+        const use = yield* r.choose(p, 'entryAbility', [{ kind: 'confirm' }], { optional: true });
+        if (use) yield* entry.run(r, placed);
+      }
       if (card === 'BRS/126' && benched(q).length) {
         const use = yield* r.choose(p, 'cyclone', [{ kind: 'confirm' }], { optional: true });
         if (use) {
@@ -455,6 +461,7 @@ function* apply(r, action) {
         }
       }
       break;
+    }
     case 'evolve': yield* evolve(r, target, remove(p.hand, index), true); break;
     case 'attach':
       state.attached = true;
@@ -620,9 +627,11 @@ function* playMatch(state, openingHands) {
       r.discardAttached(unit, ignition);
       unit.energy = unit.energy.filter(id => id !== 'WHT/86');
     }
+    state.inCheckup = true;
     checkMiniConditions(state.players.map(player => player.active).filter(Boolean), state.turn, state.current, r.coin,
       (condition, damage, unit) => state.motion?.push({ kind: 'conditionDamage', condition, damage, unit: unit.id, name: cardOf(unit).name }));
     yield* settleKnockouts(state);
+    state.inCheckup = false;
     state.current = 1 - state.current;
   }
   return state.result;
