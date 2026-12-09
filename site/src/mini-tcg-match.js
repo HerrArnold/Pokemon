@@ -50,7 +50,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
   if (!base) return result;
   if (!active(state, target)) {
-    if (cardOf(target).tera) result.total = 0;
+    if (cardOf(target).tera || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && field(state.players[target.owner]).some(u => u.stack.at(-1) === 'DRI/10'))) result.total = 0;
     return result;
   }
 
@@ -61,7 +61,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (from.type === 'Fighting') result.bonus = miniTurnEffectAmount(state.players[attacker.owner], 'fightingDamageBonus', state.turn);
   const clefairyWeakness = from.type === 'Psychic' && to.type === 'Dragon' &&
     field(state.players[attacker.owner]).some(unit => unit.stack.at(-1) === 'JTG/56');
-  if (attacker.poison && attacker.tool === 'PRE/95') result.bonus += 40;
+  if (state.stadium?.id !== 'TWM/153' && attacker.poison && attacker.tool === 'PRE/95') result.bonus += 40;
   if (state.players[attacker.owner].blackBeltTurn === state.turn && to.ruleBox && to.prizeValue >= 2) result.bonus += 40;
   if (!ignoreWeakness && (from.type === to.weakness || clefairyWeakness)) result.weakness = 2;
   if (!ignoreResistance && from.type === to.resistance) result.resistance = 30;
@@ -118,6 +118,10 @@ function bench(state, player, id, index = player.bench.indexOf(null)) {
   if (player.bench[index] !== null) throw new Error('Bench position is unavailable');
   const unit = newUnit(state, player.index, id);
   player.bench[index] = unit;
+  if (state.turn > 0 && state.current === player.index && state.stadium?.id === 'MEG/127' && basic(id) && cards[id].type !== 'Darkness') {
+    unit.damage += 20;
+    state.motion?.push({kind:'conditionDamage',condition:'stadium',damage:20,unit:unit.id,name:cards[id].name});
+  }
   return unit;
 }
 
@@ -225,7 +229,7 @@ export function retreatCost(unit, state) {
   if (state?.stadium?.id === 'JTG/152' && cardOf(unit).species.startsWith("N's ")) return 0;
   if (state && cardOf(unit).stage === 0 && field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'SSP/76')) return 0;
   const increase = state ? miniTurnEffectAmount(unit, 'retreatCostIncrease', state.turn) : 0;
-  return Math.max(0, cardOf(unit).retreat + increase - (['BLK/79','ASC/181'].includes(unit.tool) ? 2 : 0));
+  return Math.max(0, cardOf(unit).retreat + increase - (state?.stadium?.id !== 'TWM/153' && ['BLK/79','ASC/181'].includes(unit.tool) ? 2 : 0));
 }
 
 export function retreatPayments(unit, state) {
@@ -390,7 +394,7 @@ function* settleKnockouts(state) {
   }
   yield* reconcileBenches(state);
   for (const player of state.players) {
-    const prizes = losses[1 - player.index].reduce((sum, unit) => sum + (state.format === 'standard' ? Math.max(0, (cardOf(unit).prizeValue ?? 1) - Number(unit.tool === 'JTG/151' && cardOf(unit).species.startsWith("Lillie's ") && unit.attackDamageKnockoutTurn === state.turn && !state.inCheckup)) : 1), 0);
+    const prizes = losses[1 - player.index].reduce((sum, unit) => sum + (state.format === 'standard' ? Math.max(0, (cardOf(unit).prizeValue ?? 1) - Number(state.stadium?.id !== 'TWM/153' && unit.tool === 'JTG/151' && cardOf(unit).species.startsWith("Lillie's ") && unit.attackDamageKnockoutTurn === state.turn && !state.inCheckup)) : 1), 0);
     for (let i = 0; i < prizes && player.prizes.length; i++) {
       const choice = yield* choose(player, 'prize', player.prizes.map((_, index) => ({ kind: 'prize', index })));
       player.hand.push(remove(player.prizes, choice.index));
@@ -440,7 +444,7 @@ function legalActions(r) {
     const trainer = trainers[card.rule];
     const trainerWindow = (card.kind === 'Item' && !hasMiniTurnEffect(p, 'itemLock', state.turn)) ||
       (card.kind === 'Supporter' && !state.supporter && state.turn !== 1);
-    const aceLocked = card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool);
+    const aceLocked = card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool && state.stadium?.id !== 'TWM/153');
     if (trainer && trainerWindow && !aceLocked && trainer.legal(r)) actions.push(action);
   }
   for (const target of field(p)) {
