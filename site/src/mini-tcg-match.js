@@ -160,7 +160,9 @@ function canNormallyEvolve(state, player, unit, id) {
   const target = cards[id];
   const current = cardOf(unit);
   const eevee = current.species === 'Eevee' && player.active === unit;
-  return target.evolvesFrom === current.species && (eevee || oldEnough(state, player, unit));
+  const forest = state.stadium?.id === 'MEG/117' && player.turns > 1 &&
+    current.type === 'Grass' && target.type === 'Grass';
+  return target.evolvesFrom === current.species && (eevee || forest || oldEnough(state, player, unit));
 }
 
 function canUseCandy(state, player, unit, id) {
