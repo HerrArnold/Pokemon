@@ -84,3 +84,32 @@ for(let i=0;i<8;i++)for(let j=i;j<8;j++)for(const first of [0,1]){
     assert.ok(match.state.result,'match failed to finish in 4000 decisions');
   });
 }
+
+import { chooseMiniTcgAction } from '../site/src/mini-tcg-opponent.js';
+for(let i=0;i<8;i++)for(let j=i;j<8;j++)for(const first of [0,1]){
+  const ds=[STANDARD_TCG_DECKS[i],STANDARD_TCG_DECKS[j]];
+  test('Standard AI game: '+ds.map(d=>d.id).join(' vs ')+' first='+first,()=>{
+    const seed=2000+i*16+j*2+first;
+    const match=createMiniTcgMatch(ds.map(d=>d.id),{format:'standard',first,random:random(seed)});
+    let steps=0;
+    const recent=[];
+    while(match.decision&&steps++<4000){
+      const d=match.decision;
+      assert.ok(d.options.length,'empty decision '+d.prompt);
+      const index=chooseMiniTcgAction(match.state,d,'pro');
+      assert.ok(Number.isInteger(index)&&d.options[index],'invalid AI decision');
+      recent.push({turn:match.state.turn,prompt:d.prompt,kind:d.options[index].kind,card:d.options[index].card});
+      if(recent.length>10)recent.shift();
+      try{match.dispatch(index);}catch(e){throw new Error(JSON.stringify(recent),{cause:e});}
+      if(match.decision?.prompt==='action'||!match.decision){
+        for(const [k,p] of match.state.players.entries()){
+          const actual=inventory(p);
+          if(match.state.stadium?.owner===k)actual.push(match.state.stadium.id);
+          assert.deepEqual(actual.sort(),expand(ds[k]).sort(),'card conservation at turn '+match.state.turn);
+          assert.ok(p.bench.length===5||p.bench.length===8);
+        }
+      }
+    }
+    assert.ok(match.state.result,'AI game did not finish: '+JSON.stringify(recent));
+  });
+}
