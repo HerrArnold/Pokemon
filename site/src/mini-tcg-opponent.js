@@ -1,10 +1,19 @@
+import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
 import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, missingEnergy, pokemon, providesMiniEnergy, remainingHp } from './mini-tcg-match.js';
 
 import { hasMiniTurnEffect, miniAttackLocked } from './mini-tcg-turn-effects.js';
 
-const deckCards = Object.fromEntries(MINI_DECKS.map(deck => [deck.id, Object.keys(deck.cards)]));
+const deckCards = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS].map(deck => [deck.id, Object.keys(deck.cards)]));
 const signature = {
+  'dragapult-hammers':['ASC/160','ASC/159','ASC/158','ASC/99','ASC/16'],
+  'alakazam-clefairy':['MEG/56','MEG/55','MEG/54','TEF/129','JTG/56'],
+  'basic-box':['MEG/104','POR/62','TWM/25','TEF/123','JTG/56'],
+  'slowking':['SCR/58','SCR/57','MEG/104','30C/66'],
+  'mega-excadrill':['PBL/65','PBL/46','TEF/114','TEF/113','BLK/67'],
+  'ns-zoroark':['JTG/98','JTG/97','ASC/155','SFA/39'],
+  'hydrapple':['SCR/14','TWM/25','MEG/10','MEG/9','TWM/17','TWM/18'],
+  'mega-lucario':['MEG/77','MEG/76','MEG/75','MEG/74','TWM/112'],
   fire: ['BRS/21', 'BRS/26', 'BRS/24', 'BRS/25'],
   darkness: ['BRS/94', 'BRS/92', 'BRS/93', 'BRS/91', 'BRS/90'],
   grass: ['BRS/8', 'BRS/6', 'BRS/7', 'BRS/121', 'BRS/120'],
@@ -20,7 +29,7 @@ const candidateId = unit => unit.stack.at(-1);
 
 const bugAttackers = new Set(['DLR/3', 'DLR/6', 'DLR/58', 'PBL/9']);
 const bugReserves = new Set(['DLR/58', 'PBL/9']);
-const deckLists = Object.fromEntries(MINI_DECKS.map(({ id, cards }) => [id, cards]));
+const deckLists = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS].map(({ id, cards }) => [id, cards]));
 
 function estimatedDeckHits(player, size, matches, fromBottom = false) {
   const known = player.knownBottom ?? [];
@@ -41,7 +50,7 @@ function publicThreat(state, opponent, target) {
   return Math.max(0, ...card.attacks.map((attack, index) => {
     if (miniAttackLocked(source, index, state.turn + 1)) return 0;
     const missing = missingEnergy(source, attack.cost);
-    if (missing > 1 || (missing && !deckCards[opponent.deckId].some(id => energy(id) &&
+    if (missing > 1 || (missing && !(deckCards[opponent.deckId] ?? []).some(id => energy(id) &&
       !missingEnergy({ ...source, energy: [...source.energy, id] }, attack.cost)))) return 0;
     let damage = attack.damage;
     if (candidateId(source) === 'BRS/21') damage += source.damage ? 70 : 0;
@@ -172,12 +181,12 @@ function fromCard(id, owner) {
 
 function nextStage(player, unit) {
   const species = cardOf(unit).species;
-  return deckCards[player.deckId].find(id => cards[id].evolvesFrom === species)
+  return (deckCards[player.deckId] ?? []).find(id => cards[id].evolvesFrom === species)
     ?? (species === 'Axew' ? 'BRS/112' : species === 'Litwick' ? 'TWM/38' : null);
 }
 
 function signatureValue(player, id) {
-  const i = signature[player.deckId].indexOf(id);
+  const i = (signature[player.deckId] ?? []).indexOf(id);
   return i >= 0 ? 34 - i * 4 : 0;
 }
 
