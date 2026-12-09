@@ -4,7 +4,7 @@ import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniC
 import { abilities, attacks, evolutionTriggers, stadiums, trainers } from './mini-tcg-match-effects.js';
 import { applyMiniTurnEffect, expireMiniTurnEffects, hasMiniTurnEffect, miniAttackLocked, miniTurnEffectAmount } from './mini-tcg-turn-effects.js';
 
-const { openingHandSize: handSize, prizeCount: prizeSize, benchSlots: benchSize } = MINI_TCG_SETUP;
+export const STANDARD_TCG_SETUP = Object.freeze({ openingHandSize: 7, prizeCount: 6, benchSlots: 5 });
 const energySymbols = { Grass: 'G', Fire: 'R', Water: 'W', Lightning: 'L', Psychic: 'P', Fighting: 'F', Darkness: 'D', Metal: 'M', Colorless: 'C' };
 export const pokemon = id => cards[id]?.kind === 'pokemon';
 export const basic = id => pokemon(id) && cards[id].stage === 0;
@@ -228,7 +228,7 @@ function rulesFor(state) {
   const q = state.players[1 - state.current];
   const r = {
     state, p, q, cards, field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, source: null,
-    space: player => benchSize - benched(player).length, shuffle: items => shuffle(state, items),
+    space: player => openBenchSlots(player).length, shuffle: items => shuffle(state, items),
     shuffleHand: player => shuffleHandIntoDeck(state, player),
     discardHand(player) {
       const discarded = player.hand.splice(0);
@@ -482,6 +482,7 @@ function* apply(r, action) {
 }
 
 function* opening(state, openingHands) {
+  const { openingHandSize: handSize, prizeCount: prizeSize, benchSlots: benchSize } = state.setup;
   const starting = state.players[state.current];
   const second = state.players[1 - state.current];
   for (const player of [starting, second]) {
@@ -599,11 +600,15 @@ function* playMatch(state, openingHands) {
   return state.result;
 }
 
-export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists } = {}) {
+export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists, format = 'mini' } = {}) {
+  if (!['mini', 'standard'].includes(format)) throw new Error('Unknown TCG format');
+  const setup = format === 'standard' ? STANDARD_TCG_SETUP : MINI_TCG_SETUP;
+  const benchSize = setup.benchSlots;
+  if (format === 'standard' && (!Array.isArray(deckLists) || deckLists.length !== 2 || deckLists.some(list => !Array.isArray(list) || list.length !== 60 || list.some(id => !cards[id]) || !list.some(basic)))) throw new Error('Standard TCG requires two supported 60-card deck lists');
   const decks = deckIds.map(id => MINI_DECKS.find(deck => deck.id === id));
   if (decks.length !== 2 || decks.some(d => !d) || ![0, 1].includes(first)) throw new Error('Choose two Mini-TCG decks and a starting player');
   const state = {
-    turn: 0, nextId: 1, current: first, random, tiebreaker, online, result: null, stadium: null,
+    turn: 0, nextId: 1, current: first, random, tiebreaker, online, result: null, stadium: null, format, setup,
     motion: captureMotion ? [] : null,
     players: decks.map((deck, index) => ({
       index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], prizes: [],
