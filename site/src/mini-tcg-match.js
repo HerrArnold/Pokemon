@@ -298,6 +298,9 @@ function rulesFor(state) {
     deal(attacker, target, base, options) {
       const report = attackDamage(state, attacker, target, base, options);
       target.damage += report.total;
+      if (state.resolvingAttack && report.total > 0 && target.stack.at(-1)==='PBL/41' && remainingHp(state,target)<=0 && r.coin('durableBody',target)) {
+        target.damage=maxHp(state,target)-10;
+      }
       if (state.resolvingAttack && attacker.owner !== target.owner && report.total > 0 && remainingHp(state, target) <= 0) target.attackDamageKnockoutTurn = state.turn;
       state.attackResult = { ...report, target: cardOf(target).name };
     },
@@ -487,6 +490,15 @@ function* apply(r, action) {
   switch (kind) {
     case 'bench': {
       const placed = bench(state, p, remove(p.hand, index), action.slot);
+      if(card==='SSP/56' && state.stadium){
+        const use=yield* r.choose(p,'entryAbility',[{kind:'confirm'}],{optional:true});
+        if(use){
+          const previous=state.stadium;
+          state.players[previous.owner].discard.push(previous.id);
+          state.stadium=null;
+          yield* reconcileBenches(state,previous.owner);
+        }
+      }
       const entry = abilities[card];
       if (!(state.stadium?.id === 'DRI/180' && cards[card].type === 'Colorless') && entry?.onPlay && entry.legal(r, placed)) {
         const use = yield* r.choose(p, 'entryAbility', [{ kind: 'confirm' }], { optional: true });
