@@ -45,7 +45,7 @@ export const maxHp = (state, unit) => cardOf(unit).hp - (state.stadium?.id === '
 export const remainingHp = (state, unit) => maxHp(state, unit) - unit.damage;
 export const active = (state, unit) => state.players[unit.owner].active === unit;
 
-export function attackDamage(state, attacker, target, base, { ignoreWeakness = false, ignoreResistance = false } = {}) {
+export function attackDamage(state, attacker, target, base, { ignoreWeakness = false, ignoreResistance = false, ignoreTargetEffects = false } = {}) {
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
   if (!base) return result;
   if (!active(state, target)) {
@@ -60,7 +60,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
     field(state.players[attacker.owner]).some(unit => unit.stack.at(-1) === 'JTG/56');
   if (!ignoreWeakness && (from.type === to.weakness || clefairyWeakness)) result.weakness = 2;
   if (!ignoreResistance && from.type === to.resistance) result.resistance = 30;
-  result.after = miniTurnEffectAmount(target, 'attackDamageTaken', state.turn);
+  result.after = ignoreTargetEffects ? 0 : miniTurnEffectAmount(target, 'attackDamageTaken', state.turn);
   result.total = Math.max(0, (base + result.bonus) * result.weakness - result.resistance + result.after);
   return result;
 }
@@ -288,14 +288,17 @@ function rulesFor(state) {
     deal(attacker, target, base, options) {
       const report = attackDamage(state, attacker, target, base, options);
       target.damage += report.total;
+      if (state.resolvingAttack && attacker.owner !== target.owner && report.total > 0 && remainingHp(state, target) <= 0) target.attackDamageKnockoutTurn = state.turn;
       state.attackResult = { ...report, target: cardOf(target).name };
     },
     inflict(target, condition) {
       if (!active(state, target)) return;
+      if (state.resolvingAttack && target.owner !== p.index && target.energy.includes('TEF/161')) return;
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
     },
     affect(subject, kind, { turn = state.turn + 1, amount, stack, attackIndex } = {}) {
+      if (state.resolvingAttack && subject.owner === q.index && subject.energy?.includes('TEF/161')) return;
       applyMiniTurnEffect(subject, kind, turn, { source: r.source, amount, stack, attackIndex });
       if (kind === 'attackLock' && state.motion) {
         const card = cardOf(subject);
@@ -381,7 +384,7 @@ function* settleKnockouts(state) {
   }
   yield* reconcileBenches(state);
   for (const player of state.players) {
-    const prizes = losses[1 - player.index].reduce((sum, unit) => sum + (state.format === 'standard' ? (cardOf(unit).prizeValue ?? 1) : 1), 0);
+    const prizes = losses[1 - player.index].reduce((sum, unit) => sum + (state.format === 'standard' ? Math.max(0, (cardOf(unit).prizeValue ?? 1) - Number(unit.tool === 'JTG/151' && cardOf(unit).species.startsWith("Lillie's ") && unit.attackDamageKnockoutTurn === state.turn && !state.inCheckup)) : 1), 0);
     for (let i = 0; i < prizes && player.prizes.length; i++) {
       const choice = yield* choose(player, 'prize', player.prizes.map((_, index) => ({ kind: 'prize', index })));
       player.hand.push(remove(player.prizes, choice.index));
