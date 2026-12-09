@@ -496,19 +496,51 @@ function* opening(state, openingHands) {
       }
       state.motion?.push({ kind: 'draw', player: player.index, count: handSize });
     } else draw(state, player, handSize);
-    while (!player.hand.some(basic)) {
-      player.mulligans++;
-      if (state.motion) {
-        yield {
-          player: 0, prompt: 'mulliganReveal', shownBy: player.index, revealed: player.hand.slice(),
-          options: [{ kind: 'confirm' }],
-        };
-      }
-      shuffleHandIntoDeck(state, player);
-      draw(state, player, handSize);
+  }
+  // Resolve shared mulligans together, before either player chooses a starter.
+  const order = [starting, second];
+  function* reveal(player) {
+    if (state.motion && !state.online) {
+      yield { player: 0, prompt: 'mulliganReveal', shownBy: player.index,
+        revealed: player.hand.slice(), options: [{ kind: 'confirm' }] };
     }
+  }
+  function redraw(player) {
+    player.mulligans++;
+    shuffleHandIntoDeck(state, player);
+    draw(state, player, handSize);
+  }
+  function* commitStarter(player) {
     const target = yield* choose(player, 'starter', player.hand.flatMap((id, i) => basic(id) ? [cardChoice(id, i, 'hand')] : []));
     player.active = newUnit(state, player.index, remove(player.hand, target.index));
+  }
+  while (order.every(player => !player.hand.some(basic))) {
+    for (const player of order) yield* reveal(player);
+    for (const player of order) redraw(player);
+  }
+  // A valid starter must be locked before the other hand is revealed.
+  const invalid = order.find(player => !player.hand.some(basic));
+  if (invalid) {
+    const valid = state.players[1 - invalid.index];
+    yield* commitStarter(valid);
+    while (!invalid.hand.some(basic)) {
+      yield* reveal(invalid);
+      redraw(invalid);
+    }
+    yield* commitStarter(invalid);
+  } else {
+    // Collect both choices before placing either active Pokémon.
+    const choices = [];
+    for (const player of order) {
+      const target = yield* choose(player, 'starter', player.hand.flatMap((id, i) => basic(id) ? [cardChoice(id, i, 'hand')] : []));
+      choices.push(target);
+    }
+    for (let i = 0; i < order.length; i++) {
+      const player = order[i];
+      player.active = newUnit(state, player.index, remove(player.hand, choices[i].index));
+    }
+  }
+  for (const player of order) {
     while (benched(player).length < benchSize) {
       const options = player.hand.flatMap((id, i) => basic(id)
         ? openBenchSlots(player).map(slot => ({ ...cardChoice(id, i, 'hand'), slot }))
