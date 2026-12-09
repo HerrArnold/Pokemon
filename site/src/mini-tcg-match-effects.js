@@ -189,7 +189,15 @@ export const stadiums = {
 };
 
 export const abilities = {
-  'POR/62': { ...search((r, id) => r.cards[id].kind === 'Supporter'), onPlay: true },
+  'POR/62': { ...effect(r => deckHasCards(r) && r.p.lastDitchTurn !== r.state.turn, function* (r) {
+    r.p.lastDitchTurn = r.state.turn;
+    yield* searchHand(r, id => r.cards[id].kind === 'Supporter');
+  }), onPlay: true },
+  'TEF/129': effect(deckHasCards, function* (r, unit) {
+    r.draw(r.p, 3);
+    r.returnUnit(r.p, unit, 'deck');
+    r.shuffle(r.p.deck);
+  }),
   'ASC/142': effect(r => r.p.lastOpponentTurnKnockout === r.state.turn - 1 &&
     r.p.flipTheScriptTurn !== r.state.turn && deckHasCards(r), function* (r) {
     r.p.flipTheScriptTurn = r.state.turn;
@@ -284,6 +292,17 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'POR/62': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n);
+    r.returnUnit(r.p, attacker, 'hand');
+  }],
+  'ASC/160': [null, function* (r, attacker, target, n) {
+    r.deal(attacker, target, n);
+    for (let i = 0; i < 6 && r.benched(r.q).length; i++) {
+      const { target: selected } = yield* r.pickUnits(r.p, 'spreadCounter', r.benched(r.q));
+      r.placeCounters(selected, 10);
+    }
+  }],
   'ASC/142': [function* (r, attacker) {
     const pick = yield* r.pickUnits(r.p, 'snipe', r.field(r.q));
     if (pick) r.deal(attacker, pick.target, 100);
