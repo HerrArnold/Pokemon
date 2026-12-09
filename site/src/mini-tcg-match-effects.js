@@ -189,6 +189,19 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'TWM/25': effect(r => r.p.hand.some(id => r.basicEnergy(id) && r.cards[id].type === 'Grass'), function* (r, unit) {
+    const pick = yield* r.pickCards(r.p, 'attachEnergy', 'hand', id => r.basicEnergy(id) && r.cards[id].type === 'Grass');
+    if (!pick) return;
+    r.attach(unit, r.remove(r.p.hand, pick.index), 'hand');
+    r.draw(r.p, 1);
+  }),
+  'SCR/14': effect(r => r.p.hand.some(id => r.basicEnergy(id) && r.cards[id].type === 'Grass'), function* (r) {
+    const pick = yield* r.pickCards(r.p, 'attachEnergy', 'hand', id => r.basicEnergy(id) && r.cards[id].type === 'Grass');
+    if (!pick) return;
+    const { target } = yield* r.pickUnits(r.p, 'accelerate', r.field(r.p));
+    r.attach(target, r.remove(r.p.hand, pick.index), 'hand');
+    target.damage = Math.max(0, target.damage - 30);
+  }),
   'TWM/95': effect((r, unit) => unit.energy.some(id => r.providesEnergy(unit, id, 'D')) &&
     r.field(r.p).some(u => u.damage >= 10) && r.field(r.q).length > 0, function* (r) {
     const from = yield* r.pickUnits(r.p, 'moveCountersFrom', r.field(r.p).filter(u => u.damage >= 10));
@@ -304,6 +317,21 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'TWM/17': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n + (r.coin() ? 20 : 0));
+  }],
+  'TWM/18': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n * r.benched(r.p).length);
+  }],
+  'MEG/9': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n);
+    if (target.damage >= r.cardOf(target).hp) return;
+    const pick = yield* r.pickUnits(r.q, 'forcedSwitch', r.benched(r.q));
+    if (pick) r.switch(r.q, pick.target);
+  }],
+  'MEG/12': [function* (r) {
+    yield* searchHand(r, id => (r.pokemon(id) && r.cards[id].type === 'Grass') || r.cards[id].kind === 'Stadium', 3);
+  }],
   'JTG/56': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n + 20 * (r.benched(r.p).length + r.benched(r.q).length));
   }],
