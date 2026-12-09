@@ -1,4 +1,7 @@
+import { MINI_DECK_CARDS } from './mini-tcg-catalog.js';
+
 const stadiumEffectAreas = {
+  'SFA/54': [7, 60, 93, 80],
   'BRS/144': [8.5, 60, 93, 79],
   'ASC/203': [6.8, 62, 93.7, 77.5],
 };
@@ -59,8 +62,16 @@ const measuredCards = {
 const actionRectangle = ([top, bottom]) => [5.5, top, 95.3, bottom];
 
 export function miniCardActionAreas(id) {
-  const card = measuredCards[id];
-  if (!card) return null;
+  const alias = { 'ASC/158': 'TWM/128', 'ASC/159': 'TWM/129' }[id];
+  const card = measuredCards[id] ?? measuredCards[alias];
+  if (!card) {
+    const data = MINI_DECK_CARDS[id];
+    if (data?.kind !== 'pokemon') return null;
+    // Provisional geometry for new prints; individual scans still require measurement.
+    const start = data.ability ? 65 : 53;
+    const step = (85 - start) / Math.max(1, data.attacks.length);
+    return { attacks: data.attacks.map((_,i)=>actionRectangle([start+i*step,start+(i+1)*step])), ability: data.ability ? actionRectangle([53,65]) : null, retreat: [60.2,85.8,96.5,89.7], provisional: true };
+  }
   return {
     attacks: card.attacks.map(actionRectangle),
     ability: card.ability ? actionRectangle(card.ability) : null,
