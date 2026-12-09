@@ -636,8 +636,16 @@ function* opening(state, openingHands) {
   }
 }
 
+// Public progress only: ignore hand/deck cycling and mere switching.
+function progressKey(state) {
+  return JSON.stringify(state.players.map(p=>[p.prizes.length,
+    field(p).map(u=>[u.id,u.stack,u.energy.slice().sort(),u.tool,u.damage]).sort((a,b)=>a[0]-b[0])]));
+}
 function* playMatch(state, openingHands) {
   yield* opening(state, openingHands);
+  let previousProgress = progressKey(state);
+  state.lastProgressTurn = 0;
+  const markProgress = () => { const key = progressKey(state); if(key !== previousProgress){state.lastProgressTurn=state.turn;previousProgress=key;} };
   while (!state.result) {
     const p = state.players[state.current];
     state.turn++;
@@ -659,6 +667,7 @@ function* playMatch(state, openingHands) {
       state.event = null;
       yield* apply(r, action);
       yield* settleKnockouts(state);
+      markProgress();
     } while (!state.result && !['attack', 'end'].includes(action.kind));
     if (state.result) break;
     for (const unit of field(p)) {
@@ -671,6 +680,7 @@ function* playMatch(state, openingHands) {
       (condition, damage, unit) => state.motion?.push({ kind: 'conditionDamage', condition, damage, unit: unit.id, name: cardOf(unit).name }));
     yield* settleKnockouts(state);
     state.inCheckup = false;
+    markProgress();
     state.current = 1 - state.current;
   }
   return state.result;
