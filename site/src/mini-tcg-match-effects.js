@@ -88,6 +88,28 @@ export const trainers = {
     r.shuffleHand(r.p);
     r.draw(r.p, r.p.prizes.length === 6 ? 8 : 6);
   }),
+  Judge: effect(any, function* (r) {
+    r.shuffleHand(r.p);
+    r.shuffleHand(r.q);
+    r.draw(r.p, 4);
+    r.draw(r.q, 4);
+  }),
+  "Buddy-Buddy Poffin": effect(r => r.space(r.p) && deckHasCards(r), function* (r) {
+    yield* searchBench(r, id => r.basic(id) && r.cards[id].hp <= 70, 2);
+  }),
+  "Crushing Hammer": effect(r => r.field(r.q).some(u => u.energy.length), function* (r) {
+    if (!r.coin('trainer')) return;
+    const pick = yield* r.pickUnits(r.p, 'discardEnergyTarget', r.field(r.q).filter(u => u.energy.length));
+    const target = pick.target;
+    const chosen = yield* r.choose(r.p, 'discardAttached', target.energy.map((card, index) => ({ kind: 'card', card, index, zone: 'attached' })), { force: true });
+    r.discardAttached(target, [r.remove(target.energy, chosen.index)]);
+  }),
+  "Energy Switch": effect(r => r.field(r.p).length > 1 && r.field(r.p).some(u => u.energy.some(r.basicEnergy)), function* (r) {
+    const { target: from } = yield* r.pickUnits(r.p, 'energySwitchFrom', r.field(r.p).filter(u => u.energy.some(r.basicEnergy)));
+    const chosen = yield* r.choose(r.p, 'transferAttached', from.energy.flatMap((card, index) => r.basicEnergy(card) ? [{ kind: 'card', card, index, zone: 'attached' }] : []), { force: true });
+    const { target: to } = yield* r.pickUnits(r.p, 'energySwitchTo', r.field(r.p).filter(u => u !== from));
+    r.attach(to, r.remove(from.energy, chosen.index), 'field');
+  }),
   Copycat: effect(canRefresh, function* (r) {
     r.shuffleHand(r.p);
     r.draw(r.p, r.q.hand.length);
@@ -106,7 +128,7 @@ export const trainers = {
   "Night Stretcher": recovery((r, id) => r.pokemon(id) || r.basicEnergy(id), 1, 'hand'),
   Tarragon: recovery((r, id) => (r.pokemon(id) || r.basicEnergy(id)) && r.cards[id].type === 'Fighting', 4, 'hand'),
   "Energy Search": search((r, id) => r.basicEnergy(id)),
-  "Poké Pad": search((r, id) => r.pokemon(id)),
+  "Poké Pad": search((r, id) => r.pokemon(id) && !r.cards[id].ruleBox && (r.cards[id].prizeValue ?? 1) === 1),
   "Team Rocket's Petrel": search((r, id) => !r.pokemon(id) && !r.energy(id)),
   "Ultra Ball": effect(r => r.p.hand.length >= 3 && deckHasCards(r), function* (r) {
     yield* take(r, 'hand', 'discard', any, 2, id => r.p.discard.push(id));
@@ -211,6 +233,8 @@ export const abilities = {
     r.draw(r.q, 1);
   }),
 };
+
+abilities['ASC/159'] = abilities['TWM/129'];
 
 const onEvolutionDraw = n => function* (r) {
   if (r.p.deck.length && (yield* r.choose(r.p, 'evolutionDraw', [{ kind: 'draw', number: n }], { optional: true }))) r.draw(r.p, n);
