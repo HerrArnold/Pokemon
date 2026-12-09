@@ -1,3 +1,4 @@
+import { standardPrefersFirst } from './standard-tcg-start.js';
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECKS, MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
 import { cardOf, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
@@ -288,7 +289,7 @@ async function standardOpeningCoin(signal){
   if(!won){
     // Prefer going second in decks that benefit from first-turn attacks;
     // evolution-centric decks generally prefer the first turn.
-    const first=['basic-box','mega-lucario','slowking'].includes(gameSettings.decks[1])?0:1;
+    const first=standardPrefersFirst(gameSettings.decks[1],gameSettings.decks[0])?1:0;
     root.querySelector('.miniOnlineCoin').innerHTML='<h2>Der Computer hat gewonnen.</h2><p>'+(first?'Der Computer beginnt.':'Du beginnst.')+'</p>';
     await new Promise(resolve=>setTimeout(resolve,1200));
     return signal.aborted?null:first;
