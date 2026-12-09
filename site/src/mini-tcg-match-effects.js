@@ -299,6 +299,10 @@ export const trainers = {
 };
 
 export const stadiums = {
+  'SFA/54': effect(r => r.p.hand.length > 0, function* (r) {
+    const pick = yield* r.pickCards(r.p,'topDeck','hand',any);
+    if(pick) r.p.deck.unshift(r.remove(r.p.hand,pick.index));
+  }),
   'BRS/144': attachFromDiscard(
     (r, id) => r.cards[id].type === 'Fire' && r.basicEnergy(id),
     (r, unit) => r.cardOf(unit).type === 'Fire', 20,
@@ -472,6 +476,46 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'SSP/111': [function* (r,a,t){
+    r.deal(a,t,20*r.field(r.p).filter(u=>r.cardOf(u).stage===0).length);
+  }],
+  'SCR/57': [function* (r){yield* recycle(r,r.pokemon,1,'hand');}],
+  'SCR/58': [function* (r,a,t){
+    const top=r.takeDeckCards(r.p,1);
+    if(!top.length)return;
+    const id=top[0];
+    yield* r.reveal(r.p,top,{destinations:['discard'],label:'mill'});
+    r.p.discard.push(id);
+    if(!r.pokemon(id)||r.cards[id].ruleBox||(r.cards[id].prizeValue??1)>1)return;
+    const options=r.cards[id].attacks.map((attack,attackIndex)=>({kind:'attackChoice',card:id,attack,attackIndex}));
+    const pick=yield* r.choose(r.p,'copyAttack',options,{force:true});
+    if(!pick)return;
+    const run=attacks[id]?.[pick.attackIndex];
+    if(run)yield* run(r,a,t,pick.attack.damage);else r.deal(a,t,pick.attack.damage);
+  }],
+  'SFA/47': [function* (r,a){
+    r.discardAttached(a,a.energy.splice(0));
+    let targets=r.field(r.q);
+    for(let i=0;i<3&&targets.length;i++){
+      const pick=yield* r.pickUnits(r.p,'snipe',targets);
+      if(!pick)break;
+      r.deal(a,pick.target,110);
+      targets=targets.filter(u=>u!==pick.target);
+    }
+  }],
+  'PBL/41': [function* (r,a,t,n){
+    r.deal(a,t,n);
+    const pick=yield* r.pickUnits(r.p,'spreadCounter',r.benched(r.q));
+    if(pick)r.placeCounters(pick.target,50);
+  }],
+  'POR/52': [null,function* (r,a,t,n){
+    r.deal(a,t,n);a.damage+=70;r.inflict(t,'paralyzed');r.inflict(t,'poison');
+  }],
+  'DRI/78': [null,function* (r,a){
+    r.discardAttached(a,a.energy.splice(0));
+    const pick=yield* r.pickUnits(r.p,'snipe',r.benched(r.q).filter(u=>r.cardOf(u).ruleBox&&(r.cardOf(u).prizeValue??1)>=2));
+    if(pick)r.deal(a,pick.target,210);
+  }],
   'TEF/113': [null, recoil(10)],
   'CRI/61': [function* (r, a, t, n) {
     r.deal(a, t, n);
