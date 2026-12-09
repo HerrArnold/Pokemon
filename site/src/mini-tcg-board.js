@@ -1,3 +1,4 @@
+import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECKS, MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
 import { cardOf, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
 import { miniVisibleGame, newMiniLog, projectMiniOnline } from './mini-tcg-replay-core.js';
@@ -10,8 +11,8 @@ import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-
 import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js';
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
-const deckLabel = deck => deck.name + ' (' + deck.type + ')';
-const deckLabels = Object.fromEntries(MINI_DECKS.map(deck => [deck.id, deckLabel(deck)]));
+const deckLabel = deck => deck.name + (deck.type ? ' (' + deck.type + ')' : '');
+const deckLabels = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS].map(deck => [deck.id, deckLabel(deck)]));
 const h = value => escapeStat(String(value));
 const backImage = () => path('cards/back.webp');
 const back = () => '<img draggable="false" src="' + h(backImage()) + '" alt="">';
@@ -51,8 +52,10 @@ let root, match, stopOpponent, gameSettings, message, activeDrag;
 let scene, pendingRetreat, pendingTarget, busy = false;
 let rememberedSetup = { own: 'fire', opponent: 'solrock', difficulty: 'normal' };
 
-export function mountMiniTcgSetup(container, onExit) {
-  const options = '<option value="random">Zufälliges Deck</option>' + MINI_DECKS.map(d =>
+export function mountMiniTcgSetup(container, onExit, format = 'mini') {
+  const pool = format === 'standard' ? STANDARD_TCG_DECKS : MINI_DECKS;
+  const previews = format === 'standard' ? ['ASC/160','MEG/56','MEG/104','SCR/58','PBL/65','JTG/98','SCR/14','MEG/77'] : starterPreviews;
+  const options = '<option value="random">Zufälliges Deck</option>' + pool.map(d =>
     '<option value="' + d.id + '">' + h(deckLabel(d)) + '</option>').join('');
   const select = (key, label) => '<div><label>' + label + '<select name="' + key + '">' + options +
     '</select></label><div data-deck-preview="' + key + '" class="miniDeckPreview"></div></div>';
@@ -62,12 +65,12 @@ export function mountMiniTcgSetup(container, onExit) {
     '<label>Schwierigkeit<select name="difficulty" aria-describedby="miniDifficultyDescription">' + levels + '</select></label>' +
     '<p id="miniDifficultyDescription"></p><button type="submit" class="primary">Partie starten</button></div></form>';
   const form = container.querySelector('form');
-  for (const key of ['own', 'opponent', 'difficulty']) form.elements[key].value = rememberedSetup[key];
+  for (const key of ['own', 'opponent', 'difficulty']) form.elements[key].value = key==='difficulty' || pool.some(d=>d.id===rememberedSetup[key]) ? rememberedSetup[key] : 'random';
   const update = () => {
     for (const key of ['own', 'opponent']) {
-      const index = MINI_DECKS.findIndex(deck => deck.id === form.elements[key].value);
+      const index = pool.findIndex(deck => deck.id === form.elements[key].value);
       form.querySelector('[data-deck-preview="' + key + '"]').innerHTML = index < 0
-        ? '<span class="miniRandomPreview">' + back() + '<b aria-hidden="true">?</b></span>' : image(starterPreviews[index]);
+        ? '<span class="miniRandomPreview">' + back() + '<b aria-hidden="true">?</b></span>' : image(previews[index]);
     }
     container.querySelector('#miniDifficultyDescription').textContent =
       miniDifficulties.find(level => level.id === form.elements.difficulty.value).description;
@@ -78,7 +81,8 @@ export function mountMiniTcgSetup(container, onExit) {
     event.preventDefault();
     const { own, opponent, difficulty } = Object.fromEntries(new FormData(form));
     rememberedSetup = { own, opponent, difficulty };
-    start(resolveMiniDecks([own, opponent]), { difficulty, onExit });
+    const decks = [own,opponent].map(id=>id==='random'?pool[Math.floor(Math.random()*pool.length)].id:id);
+    start(decks, { difficulty, onExit, format });
   };
 }
 
@@ -262,8 +266,8 @@ export function renderMiniTcgOnline(snapshot, send) {
   animate().catch(() => {}).finally(paint);
 }
 
-async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit } = {}) {
-  gameSettings = { decks, difficulty, practice, onExit };
+async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini' } = {}) {
+  gameSettings = { decks, difficulty, practice, onExit, format };
   clearDrag();
   stopOpponent?.();
   stopOpponent = null;
@@ -278,7 +282,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
   document.body.append(root);
   $('home').hidden = true;
   const openingHands = practice ? [['BRS/24', 'BRS/21', 'HS/116', 'BRS/130'], ['BRS/6', 'BRS/120', 'HS/115', 'BRS/130']] : undefined;
-  match = createMiniTcgMatch(decks, { first: practice || Math.random() < 0.5 ? 0 : 1, tiebreaker, captureMotion: true, openingHands });
+  match = createMiniTcgMatch(decks, { first: practice || Math.random() < 0.5 ? 0 : 1, tiebreaker, captureMotion: true, openingHands, format });
   message = '';
   render({ scheduleOpponent: false, showDialog: false });
   const draw = animateMiniTransfers(root, match.takeMotion(), backImage(), signalSource.signal);
@@ -410,6 +414,7 @@ function unitControls(unit, choices, retreats, blocked) {
   const areas = miniCardActionAreas(unit.stack.at(-1));
   if (!areas) return '';
   const controls = choices.map(([action, index]) => {
+    if(action.copyCard || areas.provisional) return '';
     const area = action.kind === 'attack' ? areas.attacks[action.attackIndex] : areas.ability;
     return area ? cardHit(area, actionName(action), 'data-mini-choice="' + index + '"', action.kind) : '';
   });
@@ -439,7 +444,9 @@ function inspectUnit(unit, choices, retreats) {
   if (unit.tool) ordered.push({ id: unit.tool, description: 'Angehängte Pokémon-Ausrüstung' });
   const blocked = blockedAttacks(unit);
   const overlay = unitControls(unit, choices, retreats, blocked);
-  const fallback = miniCardActionAreas(unit.stack.at(-1)) ? '' : choices.map(([a, i]) => button(i, actionName(a))).join('') +
+  const layout = miniCardActionAreas(unit.stack.at(-1));
+  const extra = layout && !layout.provisional ? choices.filter(([a])=>a.copyCard).map(([a,i])=>button(i,actionName(a)+' · '+cards[a.copyCard].name)).join('') : '';
+  const fallback = layout && !layout.provisional ? extra : choices.map(([a, i]) => button(i, actionName(a))).join('') +
     blocked.map(({ label }) => '<button type="button" disabled>' + h(label) + '</button>').join('') +
     (retreats.length ? '<button type="button" data-mini-card-retreat>Rückzug</button>' : '');
   if (ordered.length === 1) {
@@ -1153,12 +1160,12 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     : '<button type="button" class="primary" data-mini-restart>Neue Partie</button>') : '';
   const opponentCards = Array.from({ length: Math.min(6, foe.hand.length) }, back).join('');
 
-  const title = online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
+  const title = state.format==='standard' ? 'Grosses TCG · Testversion' : online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
   const level = miniDifficulties.find(entry => entry.id === gameSettings.difficulty);
   root.innerHTML = '<header class="miniHeader"><div><h1>' + title + '</h1>' + (level && !gameSettings.practice ?
     '<small class="miniGameLevel">Computer · ' + h(level.label) + '</small>' : '') +
     '</div>' + (online && !online.replay ? timerMarkup() : '') + '<button type="button" data-mini-leave>' +
-    (online?.replay ? 'Schliessen' : online ? (online.snapshot.spectator ? 'Zuschauen beenden' : 'Verlassen') : 'Zurück zum kleinen TCG') + '</button></header>' +
+    (online?.replay ? 'Schliessen' : online ? (online.snapshot.spectator ? 'Zuschauen beenden' : 'Verlassen') : (state.format==='standard'?'Zurück zum grossen TCG':'Zurück zum kleinen TCG')) + '</button></header>' +
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
