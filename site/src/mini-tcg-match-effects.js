@@ -77,6 +77,12 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  "Unfair Stamp": effect(r => r.p.lastOpponentTurnKnockout === r.state.turn - 1, function* (r) {
+    r.shuffleHand(r.p);
+    r.shuffleHand(r.q);
+    r.draw(r.p, 5);
+    r.draw(r.q, 2);
+  }),
   Barry: drawThree,
   Cheren: drawThree,
   "Korrina's Focus": effect(r => deckHasCards(r) && r.p.hand.length <= 6, drawTo(6)),
@@ -183,6 +189,12 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'POR/62': { ...search((r, id) => r.cards[id].kind === 'Supporter'), onPlay: true },
+  'ASC/142': effect(r => r.p.lastOpponentTurnKnockout === r.state.turn - 1 &&
+    r.p.flipTheScriptTurn !== r.state.turn && deckHasCards(r), function* (r) {
+    r.p.flipTheScriptTurn = r.state.turn;
+    r.draw(r.p, 3);
+  }),
   'BRS/91': effect(r => r.p.hand.length > 0 && deckHasCards(r), function* (r) {
     const pick = yield* r.pickCards(r.p, 'discard', 'hand', any);
     r.p.discard.push(r.remove(r.p.hand, pick.index));
@@ -272,6 +284,10 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'ASC/142': [function* (r, attacker) {
+    const pick = yield* r.pickUnits(r.p, 'snipe', r.field(r.q));
+    if (pick) r.deal(attacker, pick.target, 100);
+  }],
   'BRS/24': [discardOneAttack],
   'BRS/25': [null, discardOneAttack],
   'BRS/26': [function* (r, attacker, target) {
