@@ -108,6 +108,16 @@ function attackValue(state, player, unit, attack, index, opponent) {
   let penalty = 0;
   let options = {};
   switch (id) {
+    case 'ASC/160': if(index===1)bonus+=Math.min(60,benched(opponent).length*30);break;
+    case 'SSP/111': base=20*field(player).filter(u=>cardOf(u).stage===0).length;break;
+    case 'SCR/58': if(index===0){base=0;bonus=player.hand.some(x=>pokemon(x)&&cards[x].stage>=1&&!cards[x].ruleBox)?100:35;}break;
+    case 'TWM/25': base=30+30*(unit.energy.length+(target.energy?.length??0));break;
+    case 'SCR/14': base=30+30*field(player).reduce((n,u)=>n+u.energy.filter(x=>cards[x].type==='Grass').length,0);break;
+    case 'JTG/98': base=Math.max(0,...bench.filter(u=>cardOf(u).species.startsWith("N's ")).flatMap(u=>cardOf(u).attacks.map(a=>a.damage)));break;
+    case 'SFA/39': base=60*((state.setup?.prizeCount??3)-opponent.prizes.length);break;
+    case 'MEG/104': bonus=45;break;
+    case 'MEG/77': if(index===0)bonus+=Math.min(3,player.discard.filter(basicEnergy).length)*18;break;
+    case 'PBL/65': if(index===1&&unit.energy.length>=5)base+=130;break;
     case 'MEG/56': return player.hand.length * 20;
     case 'MEG/75':
       if (!bench.some(p => cardOf(p).species === 'Lunatone')) return -8;
@@ -288,6 +298,13 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'evolve': return strategy === 'pro' && holdEvolution(state, p, q, a) ? -9 : 510 + signatureValue(p, a.card);
     case 'ability': {
+      if(state.format==='standard'){
+        if(a.card==='TEF/129')return a.target===p.active&&benched(p).length===0?-10:p.hand.length<7?350:130;
+        if(a.card==='SFA/39')return p.active.poison?-10:bestAttack(state,p,q,p.active)<40?250:-5;
+        if(a.card==='TWM/95')return 380;
+        if(a.card==='TEF/114'||a.card==='TWM/25'||a.card==='SCR/14')return 390;
+        if(a.card==='JTG/98')return p.hand.length<=7?350:-4;
+      }
       if (a.card === 'BRS/79') {
         if (remainingHp(state, a.target) <= 20) return -10;
         if (a.target.energy.filter(x => cards[x].type === 'Fighting').length >= 3) return -8;
@@ -354,6 +371,24 @@ function actionValue(state, p, q, a, strategy) {
 
 function trainerValue(state, p, q, a, strategy) {
   const rule = cards[a.card].rule;
+  if(state.format==='standard'){
+    const room=p.bench.filter(u=>!u).length;
+    const hand=p.hand.length-1;
+    switch(rule){
+      case 'Buddy-Buddy Poffin': case 'Precious Trolley': return room>=2?390:room?260:-5;
+      case 'Cyrano': return hand<7?350:150;
+      case 'Dawn': return field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)))?390:250;
+      case 'Crispin': return state.attached?265:340;
+      case 'Crushing Hammer': return field(q).some(u=>u.energy.length)?290:-5;
+      case 'Unfair Stamp': return 420;
+      case 'Bug Catching Set': case 'Fighting Gong': case 'Tera Orb': case 'Pokégear 3.0': return 315;
+      case 'Secret Box': return hand>=5?355:190;
+      case 'N\'s PP Up': case 'Glass Trumpet': case 'Wondrous Patch': return 330;
+      case 'Ciphermaniac\'s Codebreaking': return p.deckId==='slowking'?365:hand<4?280:120;
+      case 'Iris\'s Fighting Spirit': return hand<4?335:-5;
+      case 'Special Red Card': return q.hand.length>4?285:-5;
+    }
+  }
   const size = p.hand.length - 1;
   const drawWindow = p.deck.length > 3 || (p.hand.length < 3 && p.prizes.length === 1);
   switch (rule) {
@@ -419,6 +454,12 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   const u = option.target;
   const id = option.card;
   if (prompt === 'action') return actionValue(state, p, q, option, strategy);
+  if(state.format==='standard'){
+    if(prompt==='copyAttack')return option.attack?.damage??-1;
+    if(prompt==='topDeck'&&p.deckId==='slowking')return id&&pokemon(id)&&!cards[id].ruleBox&&id!=='SCR/58'?Math.max(...cards[id].attacks.map(a=>a.damage))+30:-5;
+    if(prompt==='heal')return u?.damage??-1;
+    if(prompt==='pokegear'||prompt==='metalMaker')return id?chooseCard(state,p,q,id,strategy):-1;
+  }
   if (prompt === 'lockAttack') {
     const missing = missingEnergy(u, option.attack.cost);
     return attackValue(state, q, u, option.attack, option.attackIndex, p) / (missing + 1);
