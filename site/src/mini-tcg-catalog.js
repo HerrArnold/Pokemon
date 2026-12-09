@@ -183,7 +183,8 @@ export const MINI_DECKS = [
       "ASC/198": 1,
       "SFA/61": 1,
       "ASC/203": 2,
-      "HS/119": 5,
+      "HS/119": 3,
+      "PAL/191": 2,
       "POR/88": 2
     }
   }

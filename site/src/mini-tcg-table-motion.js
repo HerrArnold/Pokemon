@@ -170,7 +170,7 @@ export function animateMiniAction(root, state, decision, action, signal) {
     ], { duration: 420, easing: 'ease-in-out' }, signal);
   }
 
-  if (!action.payment.length) return null;
+  if (!action.payment?.length) return null;
   const energy = state.players[owner].active.energy;
   const from = active.parentElement.querySelector('.miniEnergyCounts') ?? active;
   const discard = discardPile(root, owner);
@@ -179,6 +179,7 @@ export function animateMiniAction(root, state, decision, action, signal) {
 }
 
 const coinText = {
+  start: ['Spielbeginn', '', ''],
   attack: ['Münzwurf für die Attacke', '', ''],
   confusion: ['Münzwurf wegen Verwirrung', 'Die Attacke gelingt.', 'Die Attacke scheitert. Das Pokémon erhält 3 Schadensmarken.'],
   burn: ['Münzwurf wegen Verbrennung', 'Die Verbrennung endet.', 'Das Pokémon bleibt verbrannt.'],

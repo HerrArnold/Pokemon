@@ -1,5 +1,6 @@
 import { MINI_DECKS, MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
 import { cardOf, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
+import { miniVisibleGame, newMiniLog, projectMiniOnline } from './mini-tcg-replay-core.js';
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
 import { miniDifficulties, resolveMiniDecks } from './mini-tcg-play-options.js';
 import { queueMiniOpponent } from './mini-tcg-opponent-motion.js';
@@ -83,6 +84,182 @@ export function mountMiniTcgSetup(container, onExit) {
 
 export function startMiniTcgPractice(onExit) {
   start(['fire', 'grass'], { difficulty: 'easy', practice: true, onExit });
+}
+
+
+let online, onlineClock;
+const seatLabel = seat => online ? online.snapshot.names[seat === 0 ? online.snapshot.you : 1 - online.snapshot.you]
+  : seat ? 'Computer' : 'Du';
+const tableSeconds = ms => {
+  const t = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+};
+
+function onlineTime(snapshot) {
+  return snapshot.paused ? snapshot.serverNow : Date.now() + online.offset;
+}
+
+function onlineAllowed() {
+  if (!online || online.replay || online.requesting) return false;
+  const s = online.snapshot, now = onlineTime(s);
+  if (s.paused || s.spectator) return false;
+  if (s.phase === 'coin') return s.you === 0 && now < s.coinDeadline;
+  return s.phase === 'play' && Boolean(s.decision) && now >= s.startAt && now < Math.min(s.actionAt, s.endAt);
+}
+
+function timerMarkup() {
+  return '<div class="miniOnlineTimers"><strong class="actionClock" aria-label="Aktionszeit"></strong>' +
+    '<small class="matchClock" aria-label="Partiezeit"></small></div>';
+}
+
+function updateOnlineClock() {
+  if (!online) return;
+  const s = online.snapshot, time = onlineTime(s);
+  const action = root.querySelector('.actionClock'), clock = root.querySelector('.matchClock');
+  if (!action || !clock) return;
+  const remaining = s.phase === 'coin' ? s.coinDeadline - time : s.phase === 'finished'
+    ? 0 : Math.min(s.actionAt, s.endAt) - Math.max(time, s.startAt);
+  action.textContent = tableSeconds(remaining);
+  action.classList.toggle('urgent', !s.paused && remaining > 0 && remaining <= 10000);
+  action.classList.toggle('expired', !s.paused && s.phase !== 'finished' && remaining <= 0);
+  clock.textContent = s.phase === 'finished' ? 'Beendet' : s.endAt ? tableSeconds(s.endAt - Math.max(time, s.startAt)) : '15:00';
+  const allowed = onlineAllowed();
+  root.classList.toggle('miniOnlineWaiting', !allowed);
+  root.querySelectorAll('[data-mini-coin], .miniMessageActions [data-mini-choice]').forEach(button => {
+    button.disabled = !allowed;
+  });
+}
+
+async function sendOnline(kind, body = {}) {
+  if (!online || online.requesting) return;
+  const current = online;
+  current.requesting = true;
+  updateOnlineClock();
+  try {
+    await current.send(kind, { revision: current.snapshot.revision, ...body });
+  } finally {
+    if (current === online) {
+      current.requesting = false;
+      updateOnlineClock();
+    }
+  }
+}
+
+function onlineExit() {
+  const { snapshot: s, replay } = online;
+  if (replay || s.spectator || s.phase === 'finished') return sendOnline('leave');
+  if (confirm('Möchtest du die Partie wirklich aufgeben?')) return sendOnline('forfeit');
+}
+
+function coinTable() {
+  const s = online.snapshot;
+  root.innerHTML = '<header class="miniHeader"><h1>Kleines TCG · Multiplayer</h1>' + timerMarkup() +
+    '<button type="button" data-mini-leave>' + (s.spectator ? 'Zuschauen beenden' : 'Verlassen') + '</button></header>' +
+    '<section class="miniOnlineCoin panel"><h2>Kopf oder Zahl?</h2><p role="status">' + h(s.you === 0 && !s.spectator
+      ? 'Wähle eine Seite. Wer richtig tippt, beginnt.' : s.names[0] + ' wählt. Wer richtig tippt, beginnt.') +
+    '</p><button class="primary" data-mini-coin="heads">Kopf</button> <button class="primary" data-mini-coin="tails">Zahl</button>' +
+    '<p class="miniNote" aria-live="polite"></p></section>';
+  root.querySelector('[data-mini-leave]').onclick = onlineExit;
+  root.querySelectorAll('[data-mini-coin]').forEach(button => {
+    button.onclick = () => { if (onlineAllowed()) sendOnline('coin', { choice: button.dataset.miniCoin }); };
+  });
+  updateOnlineClock();
+}
+
+export function stopMiniTcgOnline() {
+  if (!online) return;
+  const close = online.onClose;
+  clearInterval(onlineClock);
+  online = null;
+  TCGPauseOverlay.show(false);
+  scene?.abort();
+  clearDrag();
+  root?.remove();
+  root = match = null;
+  pendingRetreat = pendingTarget = null;
+  busy = false;
+  $('home').hidden = false;
+  close?.();
+}
+
+export function miniTcgOnlineStatus(text) {
+  const note = online && root?.querySelector('.miniNote');
+  if (note) note.textContent = text;
+}
+
+export function renderMiniTcgOnline(snapshot, send) {
+  const previous = online?.snapshot;
+  if (snapshot.id !== previous?.id) {
+    stopMiniTcgOnline();
+    online = { snapshot, send, offset: snapshot.serverNow - Date.now() };
+    gameSettings = {};
+    scene = new AbortController();
+    root = document.createElement('main');
+    root.className = 'miniBoard';
+    document.body.append(root);
+    $('home').hidden = true;
+    onlineClock = setInterval(updateOnlineClock, 250);
+  }
+  online.offset = snapshot.serverNow - Date.now();
+  online.snapshot = snapshot;
+  TCGPauseOverlay.show(snapshot.paused);
+  if (previous?.id === snapshot.id && previous.revision === snapshot.revision) {
+    updateOnlineClock();
+    return;
+  }
+  pendingRetreat = pendingTarget = null;
+  if (!snapshot.game) {
+    coinTable();
+    return;
+  }
+
+  const wasPlaying = previous?.id === snapshot.id && previous.game;
+  const before = match?.state;
+  const local = projectMiniOnline(snapshot);
+  const events = wasPlaying && previous.sequence < snapshot.sequence
+    ? snapshot.motion.map(event => event.player === undefined ? event : { ...event, player: event.player ^ snapshot.you }) : [];
+  match = local;
+  const last = snapshot.last && { ...snapshot.last, player: snapshot.last.player ^ snapshot.you };
+  const card = last && cards[last.card];
+  message = card && ['attack', 'play', 'stadium', 'tool', 'bench', 'evolve', 'attach'].includes(last.kind) ?
+    seatLabel(last.player) + ' · ' + (last.kind === 'attack' ? card.attacks[last.attackIndex].name : card.name) : '';
+  const signal = scene.signal;
+  const paint = () => {
+    if (signal.aborted || online.snapshot.revision !== snapshot.revision) return;
+    busy = false;
+    render({ evolved: events.filter(event => event.kind === 'evolve').map(event => event.unit) });
+  };
+  if (!wasPlaying && previous?.phase === 'coin' && onlineTime(snapshot) < snapshot.startAt) {
+    render({ showDialog: false });
+    busy = true;
+    const first = snapshot.coin.choice === snapshot.coin.result ? 0 : 1;
+    animateMiniCoin(root, { reason: 'start', heads: snapshot.coin.result === 'heads', name: snapshot.names[first] + ' beginnt' }, signal)
+      .then(() => animateMiniTransfers(root, snapshot.motion.map(event => ({ ...event, player: event.player ^ snapshot.you })), backImage(), signal))
+      .catch(() => {}).finally(paint);
+    return;
+  }
+  if (!events.length && !(['attack', 'retreat'].includes(last?.kind) && wasPlaying && previous.sequence < snapshot.sequence)) {
+    paint();
+    return;
+  }
+
+  busy = true;
+  root.classList.add('miniResolving');
+  root.querySelector('.miniEffectDialog[open]')?.close();
+  const confusion = events.find(event => event.kind === 'coin' && event.reason === 'confusion');
+  const animate = async () => {
+    if (confusion) await animateMiniCoin(root, confusion, signal);
+    if (signal.aborted) return;
+    if (last && (!confusion || confusion.heads)) await animateMiniAction(root, before,
+      { player: last.player, prompt: 'action' }, last, signal);
+    if (signal.aborted) return;
+    await animateMiniTransfers(root, events.filter(event => event !== confusion), backImage(), signal, last);
+    if (signal.aborted) return;
+    if (local.decision && (local.decision.prompt === 'publicReveal' || local.decision.view?.kind === 'peek')) {
+      await animateMiniPeek(root, local.decision, backImage(), signal);
+    }
+  };
+  animate().catch(() => {}).finally(paint);
 }
 
 async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit } = {}) {
@@ -331,6 +508,24 @@ function chooseRetreatTarget(target) {
 async function play(index, announcement) {
   if (!match?.decision || busy) return;
   const decision = match.decision;
+  if (online) {
+    if (!onlineAllowed() || !decision.options[index]) return;
+    const s = online.snapshot;
+    const action = decision.options[index];
+    const signal = scene.signal;
+    const animation = animateMiniPublicReveal(root, decision, action, backImage(), signal) ??
+      animateMiniRecon(root, decision, action, backImage(), signal) ??
+      animateMiniSelection(root, decision, action, backImage(), signal);
+    if (animation) {
+      busy = true;
+      await animation;
+      if (signal.aborted) return;
+      busy = false;
+    }
+    if (s.revision === online.snapshot.revision) await sendOnline('play', { index, sequence: s.sequence });
+    if (!signal.aborted && s.revision === online.snapshot.revision) render();
+    return;
+  }
   const { options, player, prompt } = decision;
   const a = options[index];
   const signal = scene.signal;
@@ -396,7 +591,7 @@ function promptText(decision) {
   if (decision.prompt === 'publicReveal') return 'Die aufgedeckten Karten sind für beide Spieler sichtbar.';
   if (decision.prompt === 'beatScalesCards') return 'Wähle eine Basis-Energie oder schliesse die Auswahl ab.';
   if (decision.prompt === 'mulliganReveal') return decision.shownBy
-    ? 'Der Computer hat kein Basis-Pokémon.' : 'Du hast kein Basis-Pokémon.';
+    ? (online ? seatLabel(1) : 'Der Computer') + ' hat kein Basis-Pokémon.' : 'Du hast kein Basis-Pokémon.';
   if (decision.prompt.startsWith('beatScales:')) {
     return 'Wähle das Drachen-Pokémon für ' + cards[decision.prompt.split(':')[1]].name + '.';
   }
@@ -409,11 +604,24 @@ function status() {
   const { result } = match.state;
   const d = match.decision;
   if (result) {
+    if (online) {
+      const win = result.winner === null ? 'Unentschieden.' : seatLabel(result.winner) + ' gewinnt.';
+      const reason = { time: 'Die Spielzeit ist abgelaufen.', deck: 'Beim Nachziehen war das Deck leer.',
+        forfeit: 'Die Partie wurde aufgegeben.', admin: 'Flamingo hat die Partie beendet.' }[result.reason];
+      return [win, reason].filter(Boolean).join(' ');
+    }
     if (result.winner === null) return 'Gleichstand. Ein Entscheidungsspiel bestimmt den Sieger.';
     const win = result.winner ? 'Der Computer gewinnt.' : 'Du hast gewonnen.';
     if (result.reason === 'deck') return win + ' Beim Nachziehen war das Deck leer.';
     if (result.reason === 'tiebreaker') return win + ' Der Preisvorsprung entscheidet.';
     return win;
+  }
+  if (online) {
+    const s = online.snapshot;
+    if (online.replay) return s.names[s.turn] + ' ist am Zug.';
+    if (s.paused) return 'Flamingo hat die Partie pausiert.';
+    if (!d) return s.spectator ? s.names[s.turn] + ' ist am Zug.' :
+      s.you === s.turn || (s.last && s.last.player === s.you) ? 'Warte auf die andere Person.' : s.names[s.turn] + ' ist am Zug.';
   }
   if (d.player) return 'Der Computer ist am Zug.';
   return d.prompt === 'action' ? 'Du bist am Zug.' : promptText(d);
@@ -430,7 +638,8 @@ function mulliganDialog(decision) {
     '" aria-label="' + h(cards[id].name) + '">' + flipCard(id) + '</button>').join('');
   return '<dialog class="miniEffectDialog miniCardSelection" aria-labelledby="miniEffectTitle"><h2 id="miniEffectTitle">' +
     h(promptText(decision)) + '</h2><p>' + (decision.shownBy
-    ? 'Du kannst seine Handkarten anklicken und anschauen. Danach mischt der Computer sie ins Deck und zieht neu.'
+    ? (online ? 'Schau dir die Karten an. Danach wird die Hand ins Deck gemischt und neu gezogen.' :
+      'Du kannst seine Handkarten anklicken und anschauen. Danach mischt der Computer sie ins Deck und zieht neu.')
     : 'Du kannst deine Handkarten anschauen. Danach mischst du sie ins Deck und ziehst neu.') +
     '</p><div class="miniMulliganCards">' + cardsShown + '</div><div class="miniMulliganPreview" hidden></div>' +
     '<div class="miniSelectionActions">' + button(0, decision.shownBy ? 'Weiter' : 'Neu ziehen', 'primary') + '</div></dialog>';
@@ -447,7 +656,7 @@ function publicRevealDialog(decision) {
     h(cards[id].name + ' · ' + (destinationNames[destinations?.[index]] ?? '')) + '">' + flipCard(id) +
     '<small>' + h(cards[id].name) + '</small><span>' + h(destinationNames[destinations?.[index]] ?? '') + '</span></button>').join('');
   return '<dialog class="miniEffectDialog miniCardSelection miniPublicReveal" aria-labelledby="miniEffectTitle">' +
-    '<p class="miniSelectionSource">' + h((shownBy ? 'Computer' : 'Du') + (source ? ' · ' + cards[source].name : '')) +
+    '<p class="miniSelectionSource">' + h(seatLabel(shownBy) + (source ? ' · ' + cards[source].name : '')) +
     '</p><h2 id="miniEffectTitle">' + h(headings[label]) + '</h2><div class="miniPublicCards">' + slots + '</div>' +
     '<div class="miniSelectionActions">' + button(0, 'Weiter', 'primary') + '</div></dialog>';
 }
@@ -665,7 +874,7 @@ function benchRow(player, decision) {
 }
 
 function prizeArea(player, decision) {
-  const owner = player.index ? 'Computer' : 'Du';
+  const owner = h(seatLabel(player.index));
   const prizes = player.prizes.map((_, i) => {
     const index = decision?.prompt === 'prize' && player.index === 0
       ? decision.options.findIndex(a => a.index === i) : -1;
@@ -674,12 +883,12 @@ function prizeArea(player, decision) {
     return '<span class="miniPrize" data-prize-index="' + i + '" aria-hidden="true">' + back() + '</span>';
   }).join('');
   return '<section class="miniPrices ' + (player.index ? 'miniOpponentPrices' : 'miniYourPrices') + '"><h2>' + owner +
-    ' · ' + h(deckLabels[player.deckId]) + '</h2>' + activeEffects(player) + '<div class="miniPrizeRow">' + prizes + '</div><small>' +
+    (player.deckId ? ' · ' + h(deckLabels[player.deckId]) : '') + '</h2>' + activeEffects(player) + '<div class="miniPrizeRow">' + prizes + '</div><small>' +
     player.prizes.length + ' Preiskarten</small></section>';
 }
 
 function piles(player) {
-  const label = player.index ? 'Computer' : 'Du';
+  const label = h(seatLabel(player.index));
   const side = player.index ? 'miniOpponent' : 'miniYour';
   const deck = '<div class="miniPile ' + side + 'Deck" aria-label="' + label + ' · Deckstapel"><span class="miniPileFace">' +
     (player.deck.length ? back() : '<span class="miniEmptyPile"></span>') + '<b>' + player.deck.length + '</b></span><small>Deckstapel</small></div>';
@@ -824,7 +1033,7 @@ function hand(player, decision) {
 }
 
 function bind(decision) {
-  root.querySelector('[data-mini-leave]').onclick = () => leave('back');
+  root.querySelector('[data-mini-leave]').onclick = online ? onlineExit : () => leave('back');
   const restart = root.querySelector('[data-mini-restart]');
   if (restart) restart.onclick = () => {
     if (gameSettings.practice) start(gameSettings.decks, gameSettings);
@@ -939,16 +1148,17 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     ((decision.prompt === 'openingBench' || choosingUnits(decision)) && a.kind === 'pass'));
   const event = state.event?.kind === 'coin' ? (state.event.heads ? 'Kopf' : 'Zahl') : '';
   const note = [message, event, attackText(state.attackResult)].filter(Boolean).join(' · ');
-  const finish = state.result ? (state.result.winner === null
+  const finish = !online && state.result ? (state.result.winner === null
     ? '<button type="button" class="primary" data-mini-tiebreak>Entscheidungsspiel starten</button>'
     : '<button type="button" class="primary" data-mini-restart>Neue Partie</button>') : '';
   const opponentCards = Array.from({ length: Math.min(6, foe.hand.length) }, back).join('');
 
-  const title = state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
+  const title = online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
   const level = miniDifficulties.find(entry => entry.id === gameSettings.difficulty);
   root.innerHTML = '<header class="miniHeader"><div><h1>' + title + '</h1>' + (level && !gameSettings.practice ?
     '<small class="miniGameLevel">Computer · ' + h(level.label) + '</small>' : '') +
-    '</div><button type="button" data-mini-leave>Zurück zum kleinen TCG</button></header>' +
+    '</div>' + (online && !online.replay ? timerMarkup() : '') + '<button type="button" data-mini-leave>' +
+    (online?.replay ? 'Schliessen' : online ? (online.snapshot.spectator ? 'Zuschauen beenden' : 'Verlassen') : 'Zurück zum kleinen TCG') + '</button></header>' +
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
@@ -962,12 +1172,100 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     '<div class="miniYourActive" aria-label="Dein aktives Pokémon">' + slot(own, -1, decision) + '</div>' +
     benchRow(own, decision) + piles(foe) + piles(own) +
     '<section class="miniHand" aria-label="Deine Hand"><b class="miniHandCount" aria-label="' + own.hand.length +
-    ' eigene Handkarten">' + own.hand.length + '</b><div class="miniOwnHandCards"><div>' + (hand(own, decision) ||
+    ' eigene Handkarten">' + own.hand.length + '</b><div class="miniOwnHandCards"><div>' + ((online?.snapshot.spectator ? own.hand.map(() => '<span class="miniHandCard">' + back() + '</span>').join('') : hand(own, decision)) ||
     '<small>Keine Karten auf der Hand.</small>') + '</div></div></section></div>' + (showDialog ? effectDialog(decision) : '');
   bind(decision);
+  root.classList.remove('miniResolving');
+  updateOnlineClock();
   for (const id of evolved) root.querySelector('[data-unit="' + id + '"] .miniSlotCard')?.classList.add('miniEvolutionFlash');
-  if (scheduleOpponent && d?.player === 1) {
+  if (!online && scheduleOpponent && d?.player === 1) {
     const choose = (state, decision) => chooseMiniTcgAction(state, decision, gameSettings.difficulty);
     stopOpponent = queueMiniOpponent(root, match, choose, play, backImage());
   }
+}
+
+export function openMiniTcgReplay(log) {
+  if (log.version !== 1 || log.variant !== 'mini' || !Array.isArray(log.names) || log.names.length !== 2 ||
+      !Array.isArray(log.events) || log.events.length > 2500 || !log.end || !Array.isArray(log.seed) || log.seed.length !== 4 ||
+      !Array.isArray(log.deckLists) || log.deckLists.length !== 2 ||
+      !log.deckLists.every(deck => deck.length === 30 && deck.every(id => Object.hasOwn(cards, id)))) {
+    throw Error('Ungültiges Protokoll für Kleines TCG.');
+  }
+  const engine = newMiniLog(log);
+  const snapshots = [];
+  const mark = (text, end = false) => snapshots.push(structuredClone({
+    text, names: log.names, you: 0, spectator: true, turn: engine.decision?.player ?? engine.state.current,
+    game: miniVisibleGame(engine.state, 0, true), phase: end ? 'finished' : 'play',
+    winner: log.end.winner, endReason: log.end.reason,
+  }));
+  mark(log.names[log.first] + ' beginnt.');
+  for (const [index, , automatic] of log.events) {
+    const d = engine.decision;
+    const action = d?.options[index];
+    if (!action) throw Error('Ungültiger Spielzug im Protokoll.');
+    const description = {
+      attack: action.attack?.name, play: cards[action.card]?.name, evolve: cards[action.card]?.name,
+      attach: 'Energie anlegen', prize: 'Preiskarte ziehen', end: 'Zug beenden',
+      retreat: 'Rückzug', promote: 'Neues aktives Pokémon', useStadium: 'Stadion einsetzen', ability: 'Fähigkeit einsetzen',
+    }[action.kind] ?? 'Auswahl bestätigt';
+    engine.dispatch(index);
+    engine.takeMotion();
+    mark(log.names[d.player] + ' · ' + description + (automatic ? ' (automatisch)' : ''));
+  }
+  if (engine.state.turn && log.end.score.some((score, seat) => score !== 3 - engine.state.players[seat].prizes.length)) {
+    throw Error('Endpunktestand stimmt nicht mit dem Protokoll überein.');
+  }
+  mark('Partie beendet.', true);
+  $('modal').close();
+  window.TCGLobby?.stop();
+  gameSettings = {};
+  scene = new AbortController();
+  root = document.createElement('main');
+  root.className = 'miniBoard';
+  document.body.append(root);
+  $('home').hidden = true;
+  let index = 0, timer;
+  online = { snapshot: snapshots[0], replay: true, send: stopMiniTcgOnline,
+    onClose: () => { clearInterval(timer); openMatchArchive(); } };
+  function paint(i) {
+    index = Math.max(0, Math.min(snapshots.length - 1, i));
+    online.snapshot = snapshots[index];
+    match = projectMiniOnline(online.snapshot);
+    message = online.snapshot.text;
+    if (index === snapshots.length - 1) {
+      clearInterval(timer);
+      timer = null;
+    }
+    render();
+    const controls = document.createElement('div');
+    controls.className = 'miniReplayControls';
+    controls.innerHTML = '<label>Schritt ' + index + ' von ' + (snapshots.length - 1) +
+      '<input aria-label="Schritt" type="range" min="0" max="' + (snapshots.length - 1) +
+      '" value="' + index + '"></label><button type="button" data-step="-1">Zurück</button>' +
+      '<button type="button" data-replay-play>' + (timer ? 'Pause' : 'Abspielen') + '</button>' +
+      '<button type="button" data-step="1">Weiter</button><button type="button" data-replay-save>Exportieren</button>';
+    controls.querySelector('input').oninput = event => { clearInterval(timer); timer = null; paint(Number(event.target.value)); };
+    controls.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+      clearInterval(timer);
+      timer = null;
+      paint(index + Number(b.dataset.step));
+    });
+    controls.querySelector('[data-replay-play]').onclick = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      } else timer = setInterval(() => paint(index + 1), 1400);
+      paint(index === snapshots.length - 1 && timer ? 0 : index);
+    };
+    controls.querySelector('[data-replay-save]').onclick = () => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(log)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'pokemon-kleines-tcg-replay.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    root.querySelector('.miniHeader').after(controls);
+  }
+  paint(0);
 }

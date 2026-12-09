@@ -144,13 +144,17 @@ test('Screech applies on the next own turn, and Fade Out returns the full stack 
   assert.equal(p.active, null);
 });
 
-test('costs in Bug Out and Psychic leave some printed attacks out of reach within their supplied decks', () => {
+test('the Bug Club cannot pay off-type costs, while Leucht-Energie can power Skelabra', () => {
   const bugOut = Object.keys(MINI_DECKS.find(d => d.id === 'bug-out').cards).filter(id => MINI_DECK_CARDS[id].kind.includes('Energy'));
-  const psychic = Object.keys(MINI_DECKS.find(d => d.id === 'psychic').cards).filter(id => MINI_DECK_CARDS[id].kind.includes('Energy'));
+  const psychic = MINI_DECKS.find(d => d.id === 'psychic').cards;
+  assert.equal(psychic['HS/119'], 3);
+  assert.equal(psychic['PAL/191'], 2);
+  assert.equal(psychic['POR/88'], 2);
   assert.ok(missingEnergy(unit('DLR/28', 0, bugOut), 'WCC') > 0);
   assert.ok(missingEnergy(unit('DLR/58', 0, bugOut), 'D') > 0);
   assert.ok(missingEnergy(unit('PBL/9', 0, bugOut), 'R') > 0);
-  assert.ok(missingEnergy(unit('TWM/38', 0, psychic), 'R') > 0);
+  assert.equal(missingEnergy(unit('TWM/38', 0, ['PAL/191']), 'R'), 0);
+  assert.equal(missingEnergy(unit('TWM/38', 0, ['PAL/191', 'POR/88']), 'R'), 1);
 });
 
 function controlledTurn(configure, tiebreaker = false, captureMotion = false) {

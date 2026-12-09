@@ -8,7 +8,7 @@ import {
 test('both trial decks contain 30 cards with the same composition', () => {
   const { cards } = globalThis.MESEngine;
   assert.deepEqual(Object.keys(MINI_TCG_TEST_DECKS), ['glumanda','schiggy']);
-  assert.equal(isPlayableFormat('tcg','mini'), false);
+  assert.equal(isPlayableFormat('tcg','mini'), true);
   for (const { cardIds, energyCardId } of Object.values(MINI_TCG_TEST_DECKS)) {
     const pokemon = cardIds.filter(id => cards[id]?.kind === 'pokemon');
     const basic = pokemon.filter(id => cards[id].from === null);

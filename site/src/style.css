@@ -841,3 +841,11 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
   .deckLibraryGrid { gap: 9px 4px; }
   .deckLibraryFamily { gap: 3px; padding: 2px; }
 }
+
+.miniOnlineTimers { display: flex; gap: 10px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.miniOnlineTimers .actionClock { font-size: clamp(1.25rem, 4vw, 2rem); }
+.miniOnlineTimers .matchClock { font-size: .84rem; }
+.miniOnlineCoin { max-width: 480px; margin: 32px auto; text-align: center; padding: 20px; }
+.miniReplayControls { max-width: 1050px; margin: 8px auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.miniReplayControls label { margin-inline-end: 8px; }
+.miniReplayControls input { width: min(36vw, 260px); padding: 0; }

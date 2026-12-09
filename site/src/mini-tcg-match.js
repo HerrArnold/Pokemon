@@ -307,7 +307,7 @@ function rulesFor(state) {
     oldEnough: target => oldEnough(state, p, target),
     candy: (target, id) => canUseCandy(state, p, target, id) && !evolutionLocked(state, p, target),
     pickUnits: (player, prompt, units, optional = false, context) => choose(player, prompt, units.map(unit => unitChoice(unit)), {
-      optional, context, source: r.source, force: Boolean(state.motion && player.index === 0),
+      optional, context, source: r.source, force: Boolean(state.motion && (state.online || player.index === 0)),
     }),
     pickCards(player, prompt, zone, filter, optional = false, context) {
       const pool = player[zone];
@@ -315,7 +315,7 @@ function rulesFor(state) {
       if (prompt === 'recoverEnergy' && !optional && options.length && options.every(a => a.card === options[0].card)) {
         return choose(player, prompt, options.slice(0, 1));
       }
-      const view = state.motion && player.index === 0 ? { kind: 'grid', zone, cards: pool.slice() } : null;
+      const view = state.motion && (state.online || player.index === 0) ? { kind: 'grid', zone, cards: pool.slice() } : null;
       return choose(player, prompt, options, {
         optional, context, source: r.source, view, force: Boolean(view && options.length && zone === 'deck'),
         showEmpty: Boolean(view && optional && pool.length && zone === 'deck'),
@@ -323,7 +323,7 @@ function rulesFor(state) {
     },
     pickLookedAtCards(player, prompt, pool, filter, { optional = false, showEmpty = false } = {}) {
       const options = pool.flatMap((id, index) => filter(id, index) ? [cardChoice(id, index, 'peek')] : []);
-      const view = state.motion && player.index === 0 ? { kind: 'peek', zone: 'deck', cards: pool.slice() } : null;
+      const view = state.motion && (state.online || player.index === 0) ? { kind: 'peek', zone: 'deck', cards: pool.slice() } : null;
       return choose(player, prompt, options, {
         optional, source: r.source, view, force: Boolean(view), showEmpty: Boolean(view && showEmpty),
       });
@@ -567,15 +567,15 @@ function* playMatch(state, openingHands) {
   return state.result;
 }
 
-export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands } = {}) {
+export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists } = {}) {
   const decks = deckIds.map(id => MINI_DECKS.find(deck => deck.id === id));
   if (decks.length !== 2 || decks.some(d => !d) || ![0, 1].includes(first)) throw new Error('Choose two Mini-TCG decks and a starting player');
   const state = {
-    turn: 0, nextId: 1, current: first, random, tiebreaker, result: null, stadium: null,
+    turn: 0, nextId: 1, current: first, random, tiebreaker, online, result: null, stadium: null,
     motion: captureMotion ? [] : null,
     players: decks.map((deck, index) => ({
       index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], prizes: [],
-      deck: Object.entries(deck.cards).flatMap(([id, n]) => Array(n).fill(id)),
+      deck: deckLists ? deckLists[index].slice() : Object.entries(deck.cards).flatMap(([id, n]) => Array(n).fill(id)),
       turns: 0, mulligans: 0, knownBottom: [],
     })),
   };

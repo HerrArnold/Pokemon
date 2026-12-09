@@ -100,6 +100,7 @@ export const MINI_TIPS = {
     tips: [
       'Simsala legt pro Handkarte zwei Schadensmarken. Halte vor seinem Angriff möglichst viele Karten auf der Hand.',
       'Feelinara kann einen gefährlichen Gegner verwirren, wenn du ihn noch nicht besiegen kannst.',
+      'Eine Leucht-Energie reicht für Skelabras Angriff. Lass andere Spezial-Energien von Skelabra fern.',
     ],
   },
 };

@@ -194,7 +194,7 @@ test('normal multiplayer matches still write results through the shared recorder
   const {call}=fixture();
   await call('lobby/create','Fuchs',{mode:'tcg',variant:'standard'},400);
   const opened=(await call('lobby/create','Fuchs',{mode:'catch',variant:'short'})).lobby;
-  await call('lobby/configure','Fuchs',{code:opened.code,mode:'tcg',variant:'mini'},409);
+  await call('lobby/configure','Fuchs',{code:opened.code,mode:'tcg',variant:'standard'},409);
   await call('lobby/request','Otter',{code:opened.code});
   const requested=(await call('lobby/current','Fuchs')).lobby.requests[0];
   await call('lobby/decide','Fuchs',{code:opened.code,id:requested.id,decision:'accept'});
@@ -203,4 +203,77 @@ test('normal multiplayer matches still write results through the shared recorder
   await call('match/forfeit','Otter',{revision:match.revision});
   const results=await call('results/mine','Fuchs');
   assert.deepEqual(results.opponents,[{opponent:'Otter',mode:'catch',games:1,wins:1,losses:0,draws:0}]);
+});
+
+
+test('Mini-TCG lobby starts a real two-player game, protects private state, and records the result', async () => {
+  const {call,db}=fixture();
+  await call('tournaments/create',admin,{...createBody,mode:'tcg',variant:'mini'},400);
+  const {lobby}=await call('lobby/create','Fuchs',{mode:'tcg',variant:'mini'});
+  const room={code:lobby.code};
+  assert.equal(lobby.mode,'tcg');
+  assert.equal((await call('lobby/current','Otter')).open[0].mode,'tcg');
+  await call('lobby/request','Otter',room);
+  const {requests}=(await call('lobby/current','Fuchs')).lobby;
+  await call('lobby/decide','Fuchs',{...room,id:requests[0].id,decision:'accept'});
+  await call('lobby/ready','Otter',{...room,ready:true},409);
+  await call('lobby/deck','Fuchs',{...room,deck:'__proto__'},400);
+  await call('lobby/deck','Fuchs',{...room,deck:'psychic'});
+  await call('lobby/deck','Otter',{...room,deck:'random'});
+  assert.equal((await call('lobby/current','Fuchs')).lobby.ownDeck,'psychic');
+  assert.equal((await call('lobby/current','Otter')).lobby.ownDeck,'random');
+  for(const seat of ['Fuchs','Otter']) await call('lobby/ready',seat,{...room,ready:true});
+  const names=['Fuchs','Otter'];
+  let {match}=await call('match/start','Fuchs',{});
+  assert.equal(match.mode,'tcg');
+  assert.equal(match.phase,'coin');
+  await call('match/coin','Otter',{revision:match.revision,choice:'heads'},409);
+  ({match}=await call('match/coin','Fuchs',{revision:match.revision,choice:'heads'}));
+  assert.equal(match.endAt-match.startAt,900_000);
+  const stored=db.prepare('SELECT state FROM tcg_matches WHERE code=?').get(room.code);
+  const state=JSON.parse(stored.state);
+  assert.equal(state.replay.deckLists[0].filter(x=>x==='HS/119').length,3);
+  assert.equal(state.replay.deckLists[0].filter(x=>x==='PAL/191').length,2);
+  state.startAt=Date.now()-20;
+  state.actionAt=state.startAt+30000;
+  db.prepare('UPDATE tcg_matches SET state=? WHERE code=?').run(JSON.stringify(state),room.code);
+  await call('lobby/watch','Dachs',room);
+  const watching=(await call('match/current','Dachs')).match;
+  assert.equal(watching.spectator,true);
+  assert.equal(watching.decision,null);
+  assert.equal(watching.replay,undefined);
+  assert.ok(watching.game.players.every(p=>p.hand.length===0&&!p.deck&&!p.prizes));
+  await call('match/play','Dachs',{revision:watching.revision,index:0},403);
+  for(let tries=0;tries<40;tries++){
+    const views=await Promise.all(names.map(name=>call('match/current',name).then(j=>j.match)));
+    for(const view of views){
+      assert.equal(view.game.players[1-view.you].hand.length,0);
+      assert.equal(view.game.players[1-view.you].deck,undefined);
+      assert.equal(view.game.players[1-view.you].prizes,undefined);
+      if(view.game.turn===0) assert.equal(view.game.players[1-view.you].active,null);
+    }
+    const next=views.find(v=>v.decision);
+    if(next.decision.prompt==='action'){
+      assert.equal(next.game.turn,1);
+      assert.ok(next.game.players.every(p=>p.active&&p.prizeCount===3&&p.bench.length===3));
+      assert.equal(next.decision.options.some(a=>a.kind==='attack'),false);
+      await call('match/play',names[1-next.you],{revision:next.revision,index:0},409);
+      await call('match/play',names[next.you],{revision:next.revision,index:999},409);
+      const ended=(await call('match/play',names[next.you],{revision:next.revision,index:0})).match;
+      assert.equal(ended.game.turn,2);
+      await call('match/play',names[next.you],{revision:next.revision,index:0},409);
+      await call('match/forfeit','Otter',{revision:ended.revision});
+      const results=await call('results/mine','Fuchs');
+      assert.deepEqual(results.opponents,[{opponent:'Otter',mode:'tcg',games:1,wins:1,losses:0,draws:0}]);
+      assert.equal((await call('results/replay?id='+ended.id,'Fuchs')).replay.mode,'tcg');
+      await call('results/replay?id='+ended.id,'Dachs',undefined,404);
+      assert.equal((await call('match/current','Fuchs')).match.phase,'finished');
+      const archive=(await call('results/recent','Fuchs')).results;
+      assert.equal(archive.length,1);
+      return;
+    }
+    const pass=next.decision.options.findIndex(action=>action.kind==='pass');
+    await call('match/play',names[next.you],{revision:next.revision,index:Math.max(0,pass)});
+  }
+  assert.fail('Opening did not reach the first action');
 });
