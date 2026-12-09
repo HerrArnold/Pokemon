@@ -77,6 +77,25 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  "Janine's Secret Art": effect(r=>r.field(r.p).some(u=>r.cardOf(u).type==='Darkness')&&deckHasCards(r),function* (r){
+    let targets=r.field(r.p).filter(u=>r.cardOf(u).type==='Darkness');
+    for(let i=0;i<2&&targets.length;i++){
+      const pick=yield* r.pickUnits(r.p,'accelerate',targets,i>0);
+      if(!pick)break;
+      const e=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)&&r.cards[id].type==='Darkness',true);
+      if(e){r.attach(pick.target,r.remove(r.p.deck,e.index),'deck');if(pick.target===r.p.active)r.inflict(pick.target,'poison');}
+      targets=targets.filter(u=>u!==pick.target);
+    }
+    r.shuffle(r.p.deck);
+  }),
+  "Black Belt's Training": effect(any,function* (r){r.p.blackBeltTurn=r.state.turn;}),
+  "N's PP Up": attachFromDiscard((r,id)=>r.basicEnergy(id),(r,u)=>r.cardOf(u).species.startsWith("N's ")),
+  "Secret Box": effect(r=>r.p.hand.length>=4&&deckHasCards(r),function* (r){
+    yield* take(r,'hand','discard',any,3,id=>r.p.discard.push(id));
+    const found=[];
+    for(const kind of ['Item','Tool','Supporter','Stadium'])yield* take(r,'deck','searchHand',id=>r.cards[id].kind===kind,1,id=>found.push(id),{optional:true});
+    yield* finishSearch(r,found);
+  }),
   "Glass Trumpet": effect(r=>r.field(r.p).some(u=>r.cardOf(u).tera)&&r.benched(r.p).some(u=>r.cardOf(u).type==='Colorless')&&r.p.discard.some(r.basicEnergy),function* (r){
     let targets=r.benched(r.p).filter(u=>r.cardOf(u).type==='Colorless');
     for(let i=0;i<2&&targets.length&&r.p.discard.some(r.basicEnergy);i++){
@@ -273,6 +292,13 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'JTG/98': effect(r=>r.p.hand.length>0&&deckHasCards(r),function* (r){
+    yield* take(r,'hand','discard',any,1,id=>r.p.discard.push(id));r.draw(r.p,2);
+  }),
+  'SFA/39': effect(r=>r.p.subjugatingChainsTurn!==r.state.turn&&r.benched(r.p).some(u=>r.cardOf(u).type==='Darkness'&&r.cardOf(u).species!=='Pecharunt'),function* (r){
+    const pick=yield* r.pickUnits(r.p,'switch',r.benched(r.p).filter(u=>r.cardOf(u).type==='Darkness'&&r.cardOf(u).species!=='Pecharunt'));
+    r.p.subjugatingChainsTurn=r.state.turn;r.switch(r.p,pick.target);r.inflict(pick.target,'poison');
+  }),
   'MEG/104': effect((r,u)=>r.p.active===u&&r.p.runErrandTurn!==r.state.turn&&deckHasCards(r),function* (r){
     r.p.runErrandTurn=r.state.turn;r.draw(r.p,2);
   }),
@@ -417,6 +443,15 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'ASC/155': [function* (r,a,t,n){r.deal(a,t,n,{ignoreTargetEffects:true});},function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
+  'SFA/39': [function* (r,a,t){r.deal(a,t,60*(r.state.setup.prizeCount-r.q.prizes.length));}],
+  'JTG/98': [function* (r,a,t){
+    const options=r.benched(r.p).filter(u=>r.cardOf(u).species.startsWith("N's ")&&u.stack.at(-1)!=='JTG/98').flatMap(u=>r.cardOf(u).attacks.map((attack,attackIndex)=>({kind:'attackChoice',target:u,attack,attackIndex})));
+    const pick=yield* r.choose(r.p,'copyAttack',options,{force:true});
+    if(!pick)return;
+    const run=attacks[pick.target.stack.at(-1)]?.[pick.attackIndex];
+    if(run)yield* run(r,a,t,pick.attack.damage);else r.deal(a,t,pick.attack.damage);
+  }],
   'MEG/104': [function* (r,a,t,n){let bonus=0;while(r.coin())bonus+=50;r.deal(a,t,n+bonus);}],
   'TEF/25': [function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
   'SSP/56': [function* (r,a,t,n){
