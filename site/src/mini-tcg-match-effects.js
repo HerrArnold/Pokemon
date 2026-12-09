@@ -77,6 +77,49 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  Crispin: effect(deckHasCards, function* (r) {
+    const found = [];
+    const first = yield* r.pickCards(r.p, 'searchHand', 'deck', r.basicEnergy, true);
+    if (first) {
+      found.push(r.remove(r.p.deck, first.index));
+      const second = yield* r.pickCards(r.p, 'searchHand', 'deck', id => r.basicEnergy(id) && r.cards[id].type !== r.cards[found[0]].type, true);
+      if (second) found.push(r.remove(r.p.deck, second.index));
+    }
+    if (found.length === 2) {
+      const pick = yield* r.choose(r.p, 'crispinAttach', found.map((card,index)=>({kind:'card',card,index})), {force:true});
+      const id = found.splice(pick.index,1)[0];
+      const {target} = yield* r.pickUnits(r.p,'accelerate',r.field(r.p));
+      yield* r.reveal(r.p,[id],{destinations:['field']});
+      r.attach(target,id,'deck');
+    } else if (found.length === 1) {
+      const pick = yield* r.choose(r.p,'crispinDestination',[{kind:'confirm',destination:'field'},{kind:'confirm',destination:'hand'}],{force:true});
+      if (pick.destination === 'field') {
+        const {target} = yield* r.pickUnits(r.p,'accelerate',r.field(r.p));
+        const id=found.pop();
+        yield* r.reveal(r.p,[id],{destinations:['field']});
+        r.attach(target,id,'deck');
+      }
+    }
+    yield* finishSearch(r,found);
+  }),
+  "Rosa's Encouragement": effect(r => r.p.prizes.length > r.q.prizes.length && r.p.discard.some(r.basicEnergy) && r.field(r.p).some(u=>r.cardOf(u).stage===2), function* (r) {
+    const {target} = yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>r.cardOf(u).stage===2));
+    for(let i=0;i<2;i++){
+      const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',r.basicEnergy,i>0);
+      if(!pick) break;
+      r.attach(target,r.remove(r.p.discard,pick.index),'discard');
+    }
+  }),
+  "Ciphermaniac's Codebreaking": effect(deckHasCards,function* (r){
+    const found=[];
+    yield* take(r,'deck','searchTop',any,2,id=>found.push(id));
+    r.shuffle(r.p.deck);
+    r.p.deck.unshift(...found);
+  }),
+  Cyrano: effect(deckHasCards,function* (r){
+    yield* searchHand(r,id=>r.pokemon(id)&&r.cards[id].ruleBox&&(r.cards[id].prizeValue??1)>=2,3);
+  }),
+  "Team Rocket's Transceiver": search((r,id)=>r.cards[id].kind==='Supporter'&&r.cards[id].rule.startsWith("Team Rocket")),
   Dawn: effect(deckHasCards, function* (r) {
     const found = [];
     for (const stage of [0, 1, 2]) {
@@ -352,6 +395,10 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'TEF/128': [null,function* (r,attacker,target,n){
+    r.deal(attacker,target,n);
+    if(r.coin())r.affect(attacker,'attackProtection');
+  }],
   'JTG/120': [function* (r) {
     const pick = yield* r.pickUnits(r.p, 'switch', r.benched(r.p));
     if (pick) r.switch(r.p, pick.target);
