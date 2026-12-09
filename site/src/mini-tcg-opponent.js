@@ -280,6 +280,46 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
   return points;
 }
 
+// Only use public opponent information: deck archetype, discard, prizes and hand size.
+function academyCopyReady(state,p){
+  return p.active?.stack.at(-1)==='SCR/58' && state.turn!==1 &&
+    !p.active.asleep && !p.active.paralyzed && !p.active.confused &&
+    !miniAttackLocked(p.active,0,state.turn) &&
+    !missingEnergy(p.active,cardOf(p.active).attacks[0].cost,state);
+}
+function academyCopyValue(id){
+  return pokemon(id)&&!cards[id].ruleBox&&id!=='SCR/58'
+    ? Math.max(0,...cards[id].attacks.map(a=>a.damage),id==='SFA/47'?110:0,id==='DRI/78'?100:0):0;
+}
+function academyResetRisk(p,q){
+  const remaining=Object.entries(deckLists[q.deckId]??{}).reduce((n,[id,count])=>{
+    const rule=cards[id]?.rule;
+    if(rule==='Special Red Card'&&p.prizes.length>3)return n;
+    if(!['Special Red Card','Judge','Unfair Stamp'].includes(rule))return n;
+    if(rule==='Unfair Stamp'&&!p.lastOpponentTurnKnockout)return n;
+    return n+Math.max(0,count-q.discard.filter(x=>x===id).length);
+  },0);
+  return remaining>0 && q.hand.length>=2 && p.hand.length>=2;
+}
+function academyProtectValue(state,p,q,id){
+  if(!id||!academyResetRisk(p,q))return 0;
+  const unique=p.hand.filter(x=>x===id).length===1;
+  if(!unique)return 0;
+  if(pokemon(id)&&cards[id].stage>0&&field(p).some(u=>cards[id].evolvesFrom===cardOf(u).species))return 95;
+  if(energy(id)&&!state.attached)return 70;
+  if(cards[id].aceSpec)return 110;
+  if(cards[id].rule==='Rare Candy'&&p.hand.some(x=>pokemon(x)&&cards[x].stage===2))return 100;
+  if(cards[id].kind==='Supporter'&&state.supporter)return 75;
+  return 0;
+}
+function boardAdvantage(state,p,q){
+  const strength=player=>field(player).reduce((sum,u)=>{
+    const hp=remainingHp(state,u);
+    const ready=Math.max(0,...cardOf(u).attacks.filter(a=>!missingEnergy(u,a.cost,state)).map(a=>a.damage));
+    return sum+Math.max(0,hp)*.16+u.energy.length*12+ready*.45+cardOf(u).stage*12;
+  },0);
+  return strength(p)-strength(q)+(q.prizes.length-p.prizes.length)*45;
+}
 function actionValue(state, p, q, a, strategy) {
   switch (a.kind) {
     case 'end': return 0;
@@ -337,8 +377,15 @@ function actionValue(state, p, q, a, strategy) {
       return 410;
     case 'useStadium':
       if (a.card === 'SFA/54') {
-        const ready = p.active?.stack.at(-1)==='SCR/58' && !missingEnergy(p.active,cardOf(p.active).attacks[0].cost,state) && state.turn!==1 && !p.active.asleep && !p.active.paralyzed;
-        return ready && p.hand.some(id=>pokemon(id)&&!cards[id].ruleBox&&id!=='SCR/58'&&cards[id].attacks.some(a=>a.damage>=60)) ? 240 : -5;
+        const copy=academyCopyReady(state,p)?Math.max(0,...p.hand.map(academyCopyValue)):0;
+        if(copy>=60)return 240;
+        const protect=Math.max(0,...p.hand.map(id=>academyProtectValue(state,p,q,id)));
+        const ahead=boardAdvantage(state,p,q)>25;
+        const stagnating=(state.turn-(state.lastProgressTurn??0))>=6;
+        // Saving a card is useful even without an attack. Never loop indefinitely
+        // solely to preserve hand cards; favour progress when ahead or stalled.
+        if(protect>=70 && !(stagnating&&ahead) && !(stagnating&&state.turn-(state.lastProgressTurn??0)>=12))return 145;
+        return -5;
       }
       if (a.card === 'ASC/203') return p.deck.length > 2 ? 335 : -15;
       return benched(p).some(u => remainingHp(state, u) > 20 && (candidateId(u) === 'BRS/21' || u.energy.length < 2)) ? 322 : -5;
@@ -357,6 +404,7 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if(state.format==='standard' && state.stadium?.id==='SFA/54' && a.attack.damage>0 && boardAdvantage(state,p,q)>25)estimated+=30;
       if (strategy === 'pro' && a.card === 'DLR/3' && a.attackIndex === 0) {
         const prevents = publicThreat(state, q, p.active);
         estimated = damageAmount(state, p.active, q.active, a.attack.damage) + Math.min(85, prevents * .65);
@@ -460,7 +508,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   if (prompt === 'action') return actionValue(state, p, q, option, strategy);
   if(state.format==='standard'){
     if(prompt==='copyAttack')return option.attack?.damage??-1;
-    if(prompt==='topDeck'&&p.deckId==='slowking')return id&&pokemon(id)&&!cards[id].ruleBox&&id!=='SCR/58'?Math.max(...cards[id].attacks.map(a=>a.damage))+30:-5;
+    if(prompt==='topDeck')return id?Math.max(academyCopyReady(state,p)?academyCopyValue(id)+10:0,academyProtectValue(state,p,q,id),1):-5;
     if(prompt==='heal')return u?.damage??-1;
     if(prompt==='pokegear'||prompt==='metalMaker')return id?chooseCard(state,p,q,id,strategy):-1;
   }
