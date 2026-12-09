@@ -189,6 +189,17 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'TWM/95': effect((r, unit) => unit.energy.some(id => r.providesEnergy(unit, id, 'D')) &&
+    r.field(r.p).some(u => u.damage >= 10) && r.field(r.q).length > 0, function* (r) {
+    const from = yield* r.pickUnits(r.p, 'moveCountersFrom', r.field(r.p).filter(u => u.damage >= 10));
+    if (!from) return;
+    const to = yield* r.pickUnits(r.p, 'moveCountersTo', r.field(r.q));
+    if (!to) return;
+    const max = Math.min(3, Math.floor(from.target.damage / 10));
+    const pick = yield* r.choose(r.p, 'moveCounterCount', Array.from({ length: max }, (_, i) => ({ kind: 'counterCount', number: i + 1 })), { force: true });
+    from.target.damage -= pick.number * 10;
+    r.placeCounters(to.target, pick.number * 10);
+  }),
   'POR/62': { ...effect(r => deckHasCards(r) && r.p.lastDitchTurn !== r.state.turn, function* (r) {
     r.p.lastDitchTurn = r.state.turn;
     yield* searchHand(r, id => r.cards[id].kind === 'Supporter');
@@ -255,6 +266,7 @@ export const abilities = {
 };
 
 abilities['ASC/159'] = abilities['TWM/129'];
+abilities['ASC/99'] = abilities['TWM/95'];
 
 const onEvolutionDraw = n => function* (r) {
   if (r.p.deck.length && (yield* r.choose(r.p, 'evolutionDraw', [{ kind: 'draw', number: n }], { optional: true }))) r.draw(r.p, n);
@@ -292,6 +304,18 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'ASC/16': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n);
+    r.affect(r.q, 'itemLock');
+  }],
+  'TWM/95': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n);
+    r.inflict(target, 'confused');
+  }],
+  'ASC/99': [function* (r, attacker, target, n) {
+    r.deal(attacker, target, n);
+    r.inflict(target, 'confused');
+  }],
   'POR/62': [function* (r, attacker, target, n) {
     r.deal(attacker, target, n);
     r.returnUnit(r.p, attacker, 'hand');
