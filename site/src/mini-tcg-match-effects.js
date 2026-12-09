@@ -77,6 +77,16 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  "Glass Trumpet": effect(r=>r.field(r.p).some(u=>r.cardOf(u).tera)&&r.benched(r.p).some(u=>r.cardOf(u).type==='Colorless')&&r.p.discard.some(r.basicEnergy),function* (r){
+    let targets=r.benched(r.p).filter(u=>r.cardOf(u).type==='Colorless');
+    for(let i=0;i<2&&targets.length&&r.p.discard.some(r.basicEnergy);i++){
+      const pick=yield* r.pickUnits(r.p,'accelerate',targets,i>0);
+      if(!pick)break;
+      const energy=yield* r.pickCards(r.p,'recoverEnergy','discard',r.basicEnergy);
+      r.attach(pick.target,r.remove(r.p.discard,energy.index),'discard');
+      targets=targets.filter(u=>u!==pick.target);
+    }
+  }),
   Crispin: effect(deckHasCards, function* (r) {
     const found = [];
     const first = yield* r.pickCards(r.p, 'searchHand', 'deck', r.basicEnergy, true);
@@ -263,6 +273,18 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'MEG/104': effect((r,u)=>r.p.active===u&&r.p.runErrandTurn!==r.state.turn&&deckHasCards(r),function* (r){
+    r.p.runErrandTurn=r.state.turn;r.draw(r.p,2);
+  }),
+  'TEF/25': {...effect((r,u)=>Boolean(r.p.active),function* (r,u){
+    r.switch(r.p,u);
+    while(r.field(r.p).some(v=>v!==u&&v.energy.length)){
+      const from=yield* r.pickUnits(r.p,'energySwitchFrom',r.field(r.p).filter(v=>v!==u&&v.energy.length),true);
+      if(!from)break;
+      const pick=yield* r.choose(r.p,'transferAttached',from.target.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));
+      r.attach(u,r.remove(from.target.energy,pick.index),'field');
+    }
+  }),onPlay:true},
   'TWM/80': effect((r, unit) => r.p.active === unit, function* (r, unit) {
     r.returnUnit(r.p, unit, 'deck');
     r.shuffle(r.p.deck);
@@ -395,6 +417,36 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'MEG/104': [function* (r,a,t,n){let bonus=0;while(r.coin())bonus+=50;r.deal(a,t,n+bonus);}],
+  'TEF/25': [function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
+  'SSP/56': [function* (r,a,t,n){
+    r.deal(a,t,n);
+    const pick=yield* r.choose(r.p,'returnEnergy',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));
+    if(pick)r.p.hand.push(r.remove(a.energy,pick.index));
+  }],
+  'TEF/123': [function* (r){r.discardHand(r.p);r.draw(r.p,6);},function* (r,a,t){
+    let count=0;
+    while(r.field(r.p).some(u=>u.energy.some(r.basicEnergy))){
+      const from=yield* r.pickUnits(r.p,'discardEnergyTarget',r.field(r.p).filter(u=>u.energy.some(r.basicEnergy)),true);
+      if(!from)break;
+      const pick=yield* r.choose(r.p,'discardAttached',from.target.energy.flatMap((card,index)=>r.basicEnergy(card)?[{kind:'card',card,index,zone:'attached'}]:[]));
+      r.discardAttached(from.target,[r.remove(from.target.energy,pick.index)]);count++;
+    }
+    r.deal(a,t,count*70);
+  }],
+  'TWM/64': [function* (r,a,t,n){r.deal(a,t,n);r.affect(t,'retreatLock');},function* (r,a,t,n){
+    r.deal(a,t,n);
+    if(a.energy.length<3||!r.benched(r.q).length)return;
+    const use=yield* r.choose(r.p,'pumpBonus',[{kind:'confirm'}],{optional:true});
+    if(!use)return;
+    for(let i=0;i<3;i++){
+      const pick=yield* r.choose(r.p,'returnEnergy',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));
+      r.p.deck.push(r.remove(a.energy,pick.index));
+    }
+    r.shuffle(r.p.deck);
+    const pick=yield* r.pickUnits(r.p,'snipe',r.benched(r.q));
+    r.deal(a,pick.target,120);
+  }],
   'TEF/128': [null,function* (r,attacker,target,n){
     r.deal(attacker,target,n);
     if(r.coin())r.affect(attacker,'attackProtection');
