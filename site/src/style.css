@@ -969,10 +969,13 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
  .standardTcgField .miniPile small { font-size:.56rem; overflow-wrap:normal; hyphens:auto; }
 }
 
-/* Hand browsing: keep cards readable, scroll only the hand, lock pointer direction in JS. */
-#hand,.mesHand { overflow-x:auto;overflow-y:hidden;justify-content:safe center;touch-action:none;min-width:0;overscroll-behavior-x:contain; }
-#hand .handcard { flex:0 0 auto;max-width:none;width:auto;max-height:90%;margin:0 2px;transform:none; }
-.mesHand .mesHandCard { flex:0 0 auto;width:auto;aspect-ratio:5/7;max-height:94%;transform:none; }
-#hand .handcount,.mesHand .mesCount { position:sticky;left:0;bottom:0;flex:0 0 auto;align-self:flex-end;white-space:nowrap;pointer-events:none; }
-.miniOwnHandCards,.miniOwnHandCards button { touch-action:none;overscroll-behavior-x:contain; }
-#hand .handcard,.mesHand .mesHandCard,.miniOwnHandCards button { user-select:none;-webkit-user-select:none;-webkit-touch-callout:none; }
+/* Adaptive, fully visible hands: no scrolling or overlapping cards. */
+#hand,.mesHand,.miniOwnHandCards {min-width:0;min-height:0;overflow:hidden!important;touch-action:none;}
+#hand,.mesHand,.miniOwnHandCards > div {display:flex;flex-wrap:wrap;justify-content:center;align-content:center;align-items:center;gap:3px;padding:3px 4px 15px;width:100%;min-width:0;}
+.miniHand > .miniOwnHandCards {height:100%;min-height:0;padding:0;overflow:hidden;display:block;}
+.miniOwnHandCards > div {height:100%;padding:3px;}
+#hand .handcard,.mesHand .mesHandCard,.miniOwnHandCards button {flex:0 0 var(--adaptive-card-width,36px);width:var(--adaptive-card-width,36px);height:auto;aspect-ratio:5/7;max-width:none;max-height:none;margin:0;transform:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;animation:none;}
+#hand .handcard,.miniOwnHandCards button img {object-fit:contain;}
+.mesHand .mesHandCard img {display:block;width:100%;height:100%;object-fit:contain;}
+#hand .handcount,.mesHand .mesCount {position:absolute;left:4px;bottom:0;pointer-events:none;white-space:nowrap;font-size:10px;}
+.miniHand {grid-template-rows:auto minmax(0,1fr);min-height:0;}
