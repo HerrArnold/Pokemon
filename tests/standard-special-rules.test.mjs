@@ -446,3 +446,43 @@ test('Rock Fighting Energy prevents Drapion conditions on a Fighting Pokemon',()
  assert.equal(Boolean(target.poison),false);
  assert.equal(Boolean(target.paralyzed),false);
 });
+
+test('Evolution clears poison and paralysis but preserves damage, energy and tool',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ const unit=u('ASC/158',0,{id:940,putOnTurn:0,damage:10,energy:['MEE/5'],tool:'ASC/181'});
+ p.active=unit;p.hand=['ASC/159'];p.deck=Array(12).fill('MEE/5');
+ pick(m,a=>a.kind==='end');
+ unit.poison=true;unit.paralyzed=true;unit.paralyzedTurn=m.state.turn;
+ pick(m,a=>a.kind==='end');
+ const damage=unit.damage;
+ pick(m,a=>a.kind==='evolve'&&a.card==='ASC/159'&&a.target===unit);
+ assert.deepEqual(unit.stack,['ASC/158','ASC/159']);
+ assert.ok(!unit.poison&&!unit.paralyzed);
+ assert.equal(unit.paralyzedTurn,undefined);
+ assert.equal(unit.damage,damage);
+ assert.deepEqual(unit.energy,['MEE/5']);assert.equal(unit.tool,'ASC/181');
+});
+for(const condition of ['paralyzed','asleep']){
+ test('Switch Item clears '+condition+' and poison while manual retreat and attacks are blocked',()=>{
+  const m=openingMatch(),p=m.state.players[0];
+  const original=u('MEG/104',0,{id:941,putOnTurn:0,damage:20,energy:['MEE/5','MEE/5','MEE/5'],tool:'ASC/181'});
+  const replacement=u('ASC/158',0,{id:942,putOnTurn:0});
+  p.active=original;p.bench=p.bench.map(()=>null);p.bench[0]=replacement;
+  p.hand=['MEG/130'];p.deck=Array(12).fill('MEE/5');
+  pick(m,a=>a.kind==='end');
+  original[condition]=true;original.poison=true;
+  if(condition==='paralyzed')original.paralyzedTurn=m.state.turn;
+  m.state.random=()=>0.99;
+  pick(m,a=>a.kind==='end');
+  assert.ok(original[condition]);
+  assert.ok(!m.decision.options.some(a=>a.kind==='retreat'||a.kind==='attack'));
+  const damage=original.damage;
+  pick(m,a=>a.kind==='play'&&a.card==='MEG/130');
+  if(m.decision?.prompt==='switch')pick(m,a=>a.target===replacement);
+  assert.equal(p.active,replacement);assert.equal(p.bench[0],original);
+  assert.ok(!original[condition]&&!original.poison);
+  assert.equal(original.paralyzedTurn,undefined);
+  assert.equal(original.damage,damage);
+  assert.deepEqual(original.energy,['MEE/5','MEE/5','MEE/5']);assert.equal(original.tool,'ASC/181');
+ });
+}
