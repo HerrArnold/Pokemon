@@ -329,6 +329,20 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       (benched(player).length || !active(state, unit))) points -= 45;
     if (player.deckId === 'bug-out' && (bugReserves.has(candidateId(unit)) || candidateId(unit) === 'DLR/28')) points -= 42;
   }
+  if(state.format==='standard'&&player.deckId==='dragapult-hammers'&&strategy!=='easy'){
+    const cid=candidateId(unit);
+    const type=cards[id].type;
+    const isActive=active(state,unit);
+    if(['ASC/158','ASC/159','ASC/160'].includes(cid)){
+      const gap=missingEnergy(unit,'RP',state)-missingEnergy(withEnergy,'RP',state);
+      if(gap>0)points+=85+(cid==='ASC/160'?35:cid==='ASC/159'?20:0)+(isActive?25:0)+(missingEnergy(withEnergy,'RP',state)===0?80:0);
+      else points-=110;
+    }else if(cid==='ASC/99'){
+      const dark=unit.energy.some(e=>providesMiniEnergy(unit,e,'D'));
+      points+=type==='Darkness'&&!dark?145+Math.min(30,field(player).reduce((n,u)=>n+u.damage,0)):-120;
+    }else if(cid==='ASC/16')points-=180;
+    else points-=55;
+  }
   if(state.format==='standard'&&player.deckId==='mega-excadrill'&&strategy!=='easy'&&cards[id].type==='Metal'){
     const cid=candidateId(unit);
     const n=unit.energy.filter(e=>providesMiniEnergy(unit,e,'M')).length;
@@ -623,6 +637,12 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   const id = option.card;
   if (prompt === 'action') return actionValue(state, p, q, option, strategy);
   if(state.format==='standard'){
+    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'){
+      const value=e=>Math.max(0,...field(p).map(v=>attachmentValue(state,p,q,v,e,strategy)));
+      if(prompt==='crispinAttach')return id?value(id):-1;
+      if(prompt==='searchHand'&&id&&basicEnergy(id))return 30+value(id)-(p.hand.filter(x=>x===id).length*35);
+      if(prompt==='crispinDestination')return option.destination==='field'?100:0;
+    }
     if(prompt==='metalHammer'){
       const attacker=p.active,target=q.active;
       if(!attacker||!target)return option.kind==='pass'?1:0;
@@ -711,6 +731,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     const sources = context?.energies ?? [prompt.split(':')[1] ?? p.discard.find(basicEnergy) ?? p.hand.find(energy)].filter(Boolean);
     if (remainingHp(state, u) <= (context?.damage ?? 0)) return -2;
     if (context?.damage && candidateId(u) === 'BRS/21' && u.damage === 0) return 140;
+    if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'){
+      const candidates=sources.length?sources:['MEE/2','MEE/5','MEE/7'];
+      return Math.max(...candidates.map(e=>attachmentValue(state,p,q,u,e,strategy)));
+    }
     if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&!sources.length)
       return attachmentValue(state,p,q,u,'MEE/16',strategy);
     if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&sources.every(id=>cards[id]?.type==='Metal'))
