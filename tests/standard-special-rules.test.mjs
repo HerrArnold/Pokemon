@@ -305,3 +305,36 @@ test('Wondrous Patch cannot target Active or non-Psychic Bench',()=>{
  assert.deepEqual(p.bench[1].energy,['MEE/5']);
  assert.equal(p.active.energy.length,0);
 });
+
+test('Precious Trolley permits Rule Box Basics but excludes evolutions',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.hand.push('SSP/185');p.deck.push('MEG/104','ASC/160');
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='play'&&a.card==='SSP/185');
+ assert.ok(m.decision.options.some(a=>a.card==='MEG/104'));
+ assert.ok(!m.decision.options.some(a=>a.card==='ASC/160'));
+ pick(m,a=>a.card==='MEG/104');
+ assert.ok(p.bench.some(b=>b?.stack[0]==='MEG/104'));
+});
+test('Unfair Stamp requires knockout on previous opponent turn and resets hands to five and two',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ p.hand.push('TWM/165');
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.ok(!m.decision.options.some(a=>a.kind==='play'&&a.card==='TWM/165'));
+ pick(m,a=>a.kind==='end');
+ p.lastOpponentTurnKnockout=m.state.turn;
+ pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='play'&&a.card==='TWM/165');
+ assert.equal(p.hand.length,5);assert.equal(q.hand.length,2);
+});
+test('Secret Box requires three other cards in hand',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ pick(m,a=>a.kind==='end');
+ p.hand=['TWM/163','MEE/5'];
+ pick(m,a=>a.kind==='end');
+ assert.ok(!m.decision.options.some(a=>a.kind==='play'&&a.card==='TWM/163'));
+ pick(m,a=>a.kind==='end');
+ p.hand=['TWM/163','MEE/5','MEE/2','MEE/7'];
+ pick(m,a=>a.kind==='end');
+ assert.ok(m.decision.options.some(a=>a.kind==='play'&&a.card==='TWM/163'));
+});
