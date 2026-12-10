@@ -63,10 +63,15 @@ function nextTurnDragapult(state,q){
   });
 }
 function matchupAdjustment(state,p,q,option,score){
+  // Do not penalize mandatory setup or turn already committed to an attack.
+
   if(!q.active||!p.active)return 0;
   const itemThreat=field(q).some(u=>candidateId(u)==='ASC/16')||remainingPublicCopies(state,q,'ASC/16')>0;
   const phantom=nextTurnDragapult(state,q);
   const wellspring=field(q).some(u=>candidateId(u)==='TWM/64')||remainingPublicCopies(state,q,'TWM/64')>0;
+  const gust=matchupHas(state,q,c=>c?.rule==="Boss's Orders"||c?.rule==='Counter Catcher')||field(q).some(u=>candidateId(u)==='MEG/72')&&remainingPublicCopies(state,q,'MEG/73')>0;
+  const switchOut=matchupHas(state,p,c=>['Switch','Switch Cart','Escape Rope'].includes(c?.rule))||field(p).some(u=>candidateId(u)==='SFA/39');
+  const reset=matchupHas(state,q,c=>['Judge','Special Red Card','Unfair Stamp'].includes(c?.rule));
   let delta=0;
   if(option.kind==='play'&&cards[option.card]?.kind==='Item'&&itemThreat&&score>0){
     const rule=cards[option.card].rule;
@@ -76,9 +81,13 @@ function matchupAdjustment(state,p,q,option,score){
     const card=cards[option.card];
     const support=['POR/62','ASC/142','SSP/76','MEG/104'].includes(option.card);
     if(phantom&&card.hp<=60&&benched(p).length>=2)delta-=65;
-    if(wellspring&&support&&card.retreat>=1&&!card.attacks.some(a=>a.cost.length<=1)&&benched(p).length>=2)delta-=70;
+    if(wellspring&&gust&&support&&card.retreat>=1&&!card.attacks.some(a=>a.cost.length<=1)&&benched(p).length>=2)delta-=switchOut?55:150;
+    if(q.deckId==='slowking'&&remainingPublicCopies(state,q,'SFA/47')>0&&card.hp<=110&&benched(p).length>=2&&support)delta-=85;
   }
   if(option.kind==='stadium'&&option.card==='PFL/85'&&phantom)delta+=100;
+  if(option.kind==='play'&&cards[option.card]?.rule==='Switch'&&wellspring&&gust&&p.hand.filter(x=>cards[x]?.rule==='Switch').length===1&&score>0&&!p.active.asleep&&!p.active.paralyzed&&!hasMiniTurnEffect(p.active,'retreatLock',state.turn))delta-=80;
+  if(option.kind==='play'&&score>0&&reset&&p.prizes.length<=3&&['Ultra Ball','Poké Pad','Buddy-Buddy Poffin','Fighting Gong','Bug Catching Set'].includes(cards[option.card]?.rule))delta+=35;
+  if(option.kind==='stadium'&&option.card==='SSP/177'&&['hydrapple','dragapult-hammers','alakazam-clefairy'].includes(q.deckId)&&field(q).some(u=>cardOf(u).stage===2))delta+=75;
   return delta;
 }
 function publicThreat(state, opponent, target) {
