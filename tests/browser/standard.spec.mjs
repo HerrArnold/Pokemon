@@ -501,3 +501,43 @@ test('Background accessories: exact ten-win threshold, mode separation, admin ac
  await expect(page.locator('.accessBackgroundPreview img')).toHaveCount(12);
  await expect.poll(()=>page.locator('.accessBackgroundPreview img').evaluateAll(imgs=>imgs.every(i=>i.complete&&i.naturalWidth>0))).toBe(true);
 });
+
+test('Personal TCG mats stay local to each browser and return after a stadium',async({browser})=>{
+ const contexts=await Promise.all([browser.newContext(),browser.newContext()]);
+ try{
+ const pages=await Promise.all(contexts.map(c=>c.newPage()));
+ for(const [seat,page] of pages.entries()){
+  await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+  await page.goto('http://127.0.0.1:8765/');
+  await page.evaluate(seat=>{
+   const deck=seat?'fire':'grass',who='Testtier'+seat,id='background-'+deck;
+   window.TCGAccount={name:who,online:true,admin:false,testing:false};
+   window.TCGStore={getItem:k=>k==='tcg-access:v21:'+who?JSON.stringify({background:id,unlocked:[id]}):null,setItem:()=>{}};
+   const account=document.getElementById('account');account.append(new Option(who,who));account.value=who;
+  },seat);
+  await page.evaluate(async seat=>{
+   const {renderMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+   const p=owner=>({index:owner,deckId:'dragapult-hammers',active:{id:owner+1,owner,stack:['ASC/158'],energy:[],damage:0},bench:Array(5).fill(null),hand:[],handCount:0,deckCount:40,prizeCount:6,discard:[]});
+   let revision=0;
+   window.paintPersonalStadium=id=>{
+    const now=Date.now();revision++;
+    renderMiniTcgOnline({id:'same-fixture',you:seat,names:['A','B'],serverNow:now,revision,sequence:revision,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0),p(1)],stadium:id?{id,owner:0}:null},decision:null,motion:[],startAt:now-1000,actionAt:now+30000,endAt:now+1800000},()=>{});
+   };
+   window.paintPersonalStadium(null);
+  },seat);
+ }
+ for(const [seat,page] of pages.entries()){
+  const board=page.locator('.miniBoard');
+  const own=seat?'fire':'grass';
+  await expect(board).toHaveClass(/personalPlaymat/);
+  expect(await board.evaluate(el=>getComputedStyle(el,'::before').backgroundImage)).toContain('background-'+own+'.webp');
+  expect(await board.evaluate(el=>getComputedStyle(el,'::before').opacity)).toBe('0.4');
+  await page.evaluate(()=>window.paintPersonalStadium('SCR/131'));
+  await expect(board).not.toHaveClass(/personalPlaymat/);
+  await expect(page.locator('.miniFullMat svg')).toHaveCSS('opacity','0.4');
+  await page.evaluate(()=>window.paintPersonalStadium(null));
+  await expect(board).toHaveClass(/personalPlaymat/);
+  expect(await board.evaluate(el=>getComputedStyle(el,'::before').backgroundImage)).toContain('background-'+own+'.webp');
+ }
+ }finally{await Promise.all(contexts.map(c=>c.close()));}
+});
