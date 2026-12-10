@@ -6,7 +6,7 @@ function unlocked(a,p){return !a.req||(p.unlocked||[]).includes(a.id)}
 function equip(id,who=$('account').value){const p=accRead(who),a=ACCESS.find(x=>x.id===id);if(a&&unlocked(a,p)){p[a.kind]=id;accWrite(p,who)}}
 function ownSleeve(){return ACCESS.find(x=>x.id===accRead().sleeve&&x.kind==='sleeve')?.image||data.cardBack}
 // Background assets can be registered in ACCESS with kind 'background'.
-function ownBackground(){const p=accRead();return ACCESS.find(x=>x.kind==='background'&&x.id===p.background&&unlocked(x,p))?.image||null}
+function ownBackground(){if(!ACCESS.some(x=>x.kind==='background'))return null;const account=$('account');if(!account)return null;const p=accRead(account.value);return ACCESS.find(x=>x.kind==='background'&&x.id===p.background&&unlocked(x,p))?.image||null}
 function ownCoin(){return ACCESS.find(x=>x.id===accRead().coin&&x.kind==='coin')?.image||'heads.webp'}
 function cpuSleeve(t){return t?'accessories/'+t+'.webp':data.cardBack}
 function cpuCoin(t){return t?'accessories/coin-'+t+'.webp':'heads.webp'}
