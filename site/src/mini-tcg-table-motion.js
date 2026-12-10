@@ -180,6 +180,7 @@ export function animateMiniAction(root, state, decision, action, signal) {
 
 const coinText = {
   start: ['Spielbeginn', '', ''],
+  durableBody: ['Durchhalten', 'Das Pokémon überlebt mit 10 KP.', 'Das Pokémon wird kampfunfähig.'],
   attack: ['Münzwurf für die Attacke', '', ''],
   confusion: ['Münzwurf wegen Verwirrung', 'Die Attacke gelingt.', 'Die Attacke scheitert. Das Pokémon erhält 3 Schadensmarken.'],
   burn: ['Münzwurf wegen Verbrennung', 'Die Verbrennung endet.', 'Das Pokémon bleibt verbrannt.'],
@@ -209,7 +210,7 @@ export async function animateMiniCoin(root, event, signal) {
   dialog.innerHTML = '<div class="coinIntro"><h2 id="miniCoinTitle"></h2><div class="coinStage">' +
     '<div class="coin"><div class="coinFace heads"></div><div class="coinFace tails"></div></div></div>' +
     '<p class="coinResult" role="status"></p></div>';
-  const [title, heads, tails] = coinText[event.reason];
+  const [title, heads, tails] = coinText[event.reason] ?? coinText.attack;
   dialog.querySelector('h2').textContent = title + ' · ' + event.name;
   dialog.addEventListener('cancel', e => e.preventDefault());
   const coin = dialog.querySelector('.coin');
