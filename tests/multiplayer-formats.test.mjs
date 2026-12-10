@@ -89,3 +89,45 @@ test('MES server validates fallback targets, consumed cards and alternating turn
   assert.ok(MES.publicState(s,q).legal.length);
  }
 });
+
+import * as Mini from '../lib/mini-tcg-online.js';
+
+test('Mini TCG tied rounds retain identity, decks and history with fresh clocks and sequences',()=>{
+ const s=Mini.create(['fire','solrock'],100,[1,2,3,4]);
+ const id=s.id,decks=structuredClone(s.replay.deckLists);
+ assert.equal(Mini.coin(s,'heads',200),true);
+ const firstEnd=s.endAt;
+ assert.equal(Mini.advance(s,firstEnd),true);
+ assert.equal(s.phase,'coin');assert.equal(s.winner,null);
+ assert.equal(s.id,id);assert.deepEqual(s.replay.deckLists,decks);
+ assert.equal(s.replay.tiebreaker,true);assert.equal(s.replay.rounds.length,1);
+ assert.equal(s.replay.rounds[0].end.winner,'draw');
+ assert.equal(s.completedDurationMs,900000);
+ const seq=Mini.publicState(s,0).sequence;
+ assert.equal(Mini.play(s,0,0,firstEnd),false);
+ assert.equal(Mini.canConfirm(s,0),false);
+ assert.equal(Mini.publicState(s,1).game,null);
+ assert.equal(Mini.coin(s,'tails',firstEnd+100),true);
+ assert.equal(s.endAt-s.startAt,900000);
+ const restored=JSON.parse(JSON.stringify(s));
+ for(const seat of [0,1]){
+  assert.deepEqual(Mini.publicState(restored,seat),Mini.publicState(s,seat));
+  assert.equal(Mini.publicState(s,seat).tiebreaker,true);
+ }
+ assert.equal(Mini.advance(restored,restored.endAt),true);
+ assert.equal(restored.phase,'coin');assert.equal(restored.replay.rounds.length,2);
+ assert.equal(restored.completedDurationMs,1800000);
+ assert.ok(Mini.publicState(restored,0).sequence>seq);
+ assert.equal(restored.id,id);
+});
+
+test('Mini TCG non-tied timeout ends the entire match rather than creating another round',()=>{
+ const s=Mini.create(['fire','solrock'],100,[1,2,3,4]);
+ Mini.coin(s,'heads',200);Mini.advance(s,s.endAt);
+ Mini.coin(s,'heads',s.coinDeadline-1);
+ s.score=[1,0];
+ assert.equal(Mini.advance(s,s.endAt),true);
+ assert.equal(s.phase,'finished');assert.equal(s.winner,0);
+ assert.equal(s.replay.rounds.length,1);
+ assert.equal(Mini.advance(s,s.endAt+1),false);
+});
