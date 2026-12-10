@@ -551,3 +551,60 @@ test('Lillies Pearl does not reduce prizes for a poison checkup knockout',()=>{
  if(m.decision?.prompt==='promote')pick(m,a=>a.target?.id===954);
  assert.equal(p.prizes.length,before-2);
 });
+
+test('Phantom Dive collects prizes for simultaneous Active and Bench knockouts',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ p.active=u('ASC/160',0,{id:960,energy:['MEE/2','MEE/5'],putOnTurn:0});
+ q.active=u('JTG/56',1,{id:961,putOnTurn:0});
+ q.bench=q.bench.map(()=>null);
+ q.bench[0]=u('MEG/54',1,{id:962,putOnTurn:0});
+ q.bench[1]=u('MEG/104',1,{id:963,putOnTurn:0});
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ const before=p.prizes.length;
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===1);
+ for(let i=0;i<6&&m.decision?.prompt==='spreadCounter';i++)pick(m,a=>a.target?.id=== (i<5?962:963));
+ while(m.decision?.prompt==='prize')pick(m,a=>a.kind==='prize');
+ if(m.decision?.prompt==='promote')pick(m,a=>a.target?.id===963);
+ assert.equal(p.prizes.length,before-3);
+ assert.equal(q.active.id,963);
+ assert.ok(q.discard.includes('JTG/56')&&q.discard.includes('MEG/54'));
+});
+for(const [label,prizes,hasBench] of [['last prize',1,true],['last Pokemon',6,false]]){
+ test('Standard victory by '+label,()=>{
+  const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+  p.active=u('ASC/160',0,{id:964,energy:['MEE/5'],putOnTurn:0});
+  q.active=u('MEG/54',1,{id:965,putOnTurn:0});
+  q.bench=q.bench.map(()=>null);
+  if(hasBench)q.bench[0]=u('MEG/104',1,{id:966,putOnTurn:0});
+  p.prizes=p.prizes.slice(0,prizes);
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+  while(m.decision?.prompt==='prize')pick(m,a=>a.kind==='prize');
+  assert.equal(m.state.result?.winner,0);
+  assert.equal(m.decision,null);
+ });
+}
+for(const unequal of [false,true]){
+ test('Simultaneous poison knockouts with '+(unequal?'unequal':'equal')+' victory conditions',()=>{
+  const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+  p.active=u('MEG/54',0,{id:967,damage:40,poison:true,putOnTurn:0});
+  q.active=u('MEG/54',1,{id:968,damage:40,poison:true,putOnTurn:0});
+  p.bench=p.bench.map(()=>null);q.bench=q.bench.map(()=>null);
+  if(unequal)p.prizes=p.prizes.slice(0,1);
+  pick(m,a=>a.kind==='end');
+  while(m.decision?.prompt==='prize')pick(m,a=>a.kind==='prize');
+  assert.ok(m.state.result);
+  assert.equal(m.state.result.winner,unequal?0:null);
+ });
+}
+test('Drawing the final deck card is legal; next empty-deck turn loses',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.deck=['MEE/5'];p.knownBottom=[];
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.equal(p.deck.length,0);
+ assert.equal(m.state.result,null);
+ assert.equal(m.decision.prompt,'action');
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.deepEqual(m.state.result,{winner:1,reason:'deck'});
+ assert.equal(m.decision,null);
+});
