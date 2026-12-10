@@ -305,3 +305,33 @@ test('MES online fallback uses only legal targets and rejects obsolete revision'
  await page.locator('.mesBackupTarget').click();
  expect(await page.evaluate(()=>window.testPlayed.length)).toBe(1);
 });
+
+test('MES fallback plays basic, evolution, potion, switch and energy with real engine',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(()=>{
+  const engine=MESEngine.create(['grass','lightning'],0),p=engine.state.players[0];
+  const energy=[...p.hand,...p.deck].find(c=>c.kind==='energy');
+  p.hand=['Myrapla','Duflor','Trank','Tausch'].map((name,i)=>({...MESEngine.cards[name],id:100+i}));
+  p.hand.push({...energy,id:104});p.active.damage=30;
+  let revision=1;
+  window.mesBackupEngine=engine;
+  function paint(){
+   const players=engine.state.players.map(p=>({...p,deckCount:p.deck.length,handCount:p.hand.length}));
+   TCGMESOnline.render(document.body,{id:'mes-real-actions',you:0,names:['Test','Computer'],serverNow:Date.now(),revision,phase:'play',paused:false,turn:0,round:2,game:{players,pending:null},legal:engine.legal(),startAt:Date.now()-1000,actionAt:Date.now()+30000,endAt:Date.now()+900000},(kind,body)=>{
+    if(kind!=='play'||body.revision!==revision||!engine.act(body.action))throw Error('Invalid fallback action');
+    revision++;paint();
+   });
+  }
+  paint();
+ });
+ for(const [id,label,count] of [[100,'Bankplatz 1',3],[101,'Bankplatz 1',1],[102,'Aktives Pokémon',1],[103,'Bankplatz 1',1],[104,'Energiezone',1]]){
+  await page.locator('#mesOnlineHand [data-id="'+id+'"]').click();
+  await page.getByRole('button',{name:'Karte spielen',exact:true}).click();
+  await expect(page.locator('.mesBackupTarget')).toHaveCount(count);
+  await page.locator('.mesBackupTarget').filter({hasText:label}).click();
+  await expect(page.locator('#mesOnlineHand [data-id="'+id+'"]')).toHaveCount(0);
+ }
+ const result=await page.evaluate(()=>{const p=window.mesBackupEngine.state.players[0];return {active:p.active.cards.at(-1).name,bench:p.bench[0].cards.at(-1).name,damage:p.bench[0].damage,energy:p.energy.length,discard:p.discard.map(c=>c.name)}});
+ expect(result).toEqual({active:'Duflor',bench:'Bisasam',damage:0,energy:2,discard:['Trank','Tausch']});
+});
