@@ -117,7 +117,25 @@ function attackValue(state, player, unit, attack, index, opponent) {
     case 'SFA/39': base=60*((state.setup?.prizeCount??3)-opponent.prizes.length);break;
     case 'MEG/104': bonus=45;break;
     case 'MEG/77': if(index===0)bonus+=Math.min(3,player.discard.filter(basicEnergy).length)*18;break;
-    case 'PBL/65': if(index===1&&unit.energy.length>=5)base+=130;break;
+    case 'PBL/46':
+      if(index===0&&player.deck.length&&player.deckId==='mega-excadrill'){
+        const room=player.bench.filter(u=>!u).length;
+        const engines=field(player).filter(u=>['TEF/113','TEF/114'].includes(candidateId(u))).length;
+        bonus=Math.min(room,2,Math.max(0,2-engines))*42;
+        if(room&& !field(player).some(u=>candidateId(u)==='BLK/67'))bonus+=18;
+      }
+      break;
+    case 'PBL/65':
+      if(index===1&&unit.energy.length>=5)base+=130;
+      if(index===0)bonus=opponent.deck.length<=2?1000:opponent.deck.length<=5?65:8;
+      break;
+    case 'CRI/61':
+      if(index===1&&unit.energy.filter(e=>providesMiniEnergy(unit,e,'M')).length>=3){
+        const normal=damageAmount(state,unit,target,base);
+        const boosted=damageAmount(state,unit,target,base+150);
+        if(normal<remainingHp(state,target)&&boosted>=remainingHp(state,target))base+=150;
+      }
+      break;
     case 'MEG/56': return player.hand.length * 20;
     case 'MEG/75':
       if (!bench.some(p => cardOf(p).species === 'Lunatone')) return -8;
@@ -466,6 +484,13 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if(state.format==='standard'&&strategy!=='easy'&&a.card==='PBL/65'&&a.attackIndex===0&&q.deck.length<=2)return 10000;
+      if(state.format==='standard'&&strategy!=='easy'&&a.card==='PBL/65'){
+        const raw=a.attack.damage+(a.attackIndex===1&&p.active.energy.length>=5?130:0);
+        if(damageAmount(state,p.active,q.active,raw)>=remainingHp(state,q.active)){
+          return 230+((cardOf(q.active).prizeValue??1)>=p.prizes.length?1000:0)+(a.attackIndex===0?10:0);
+        }
+      }
       if(state.format==='standard' && state.stadium?.id==='SFA/54' && a.attack.damage>0 && boardAdvantage(state,p,q)>25)estimated+=30;
       if (strategy === 'pro' && a.card === 'DLR/3' && a.attackIndex === 0) {
         const prevents = publicThreat(state, q, p.active);
@@ -569,6 +594,14 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   const id = option.card;
   if (prompt === 'action') return actionValue(state, p, q, option, strategy);
   if(state.format==='standard'){
+    if(prompt==='metalHammer'){
+      const attacker=p.active,target=q.active;
+      if(!attacker||!target)return option.kind==='pass'?1:0;
+      const normal=damageAmount(state,attacker,target,150);
+      const boosted=damageAmount(state,attacker,target,300);
+      const useful=normal<remainingHp(state,target)&&boosted>=remainingHp(state,target);
+      return option.kind==='pass'?(useful?0:10):(useful?10:0);
+    }
     if(prompt==='copyAttack')return option.attack?.damage??-1;
     if(prompt==='topDeck')return id?Math.max(academyCopyReady(state,p)?academyCopyValue(id)+10:0,academyProtectValue(state,p,q,id),1):-5;
     if(prompt==='heal')return u?.damage??-1;
