@@ -126,6 +126,19 @@ function standardGustValue(state,p,q,u){
   if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+prizeRouteValue(p,q,target);
   return Math.min(power,hp)*.4+engineDenialValue(state,q,target)*.2;
 }
+function matchupAttackerValue(state,p,q,u){
+  if(!u||!q.active)return 0;
+  const raw=guaranteedAttackDamage(state,p,q,u);
+  const hp=remainingHp(state,q.active);
+  const cid=candidateId(u),prize=cardOf(u).prizeValue??1;
+  let value=raw>=hp?70+Math.max(0,3-prize)*35:0;
+  if(raw>0&&cardOf(u).type===cardOf(q.active).weakness&&cid!=='MEG/56')value+=45;
+  if(cid==='JTG/56'&&q.deckId==='dragapult-hammers'&&raw>=hp)value+=75;
+  if(cid==='MEG/56'&&q.deckId==='mega-lucario'&&raw>=hp)value+=50;
+  if(cid==='TWM/112'&&q.deckId!=='alakazam-clefairy'&&cardOf(q.active).ability&&raw>0)value+=30;
+  if(publicThreat(state,q,u)>=remainingHp(state,u)&&raw<hp)value-=45+25*(prize-1);
+  return value;
+}
 function matchupAdjustment(state,p,q,option,score){
   // Do not penalize mandatory setup or turn already committed to an attack.
 
@@ -137,6 +150,14 @@ function matchupAdjustment(state,p,q,option,score){
   const switchOut=matchupHas(state,p,c=>['Switch','Switch Cart','Escape Rope'].includes(c?.rule))||field(p).some(u=>candidateId(u)==='SFA/39');
   const reset=matchupHas(state,q,c=>['Judge','Special Red Card','Unfair Stamp'].includes(c?.rule));
   let delta=0;
+  if(option.kind==='attach'&&option.target&&score>0){
+    const u=option.target,charged={...u,energy:[...u.energy,option.card]};
+    delta+=Math.max(-60,Math.min(150,matchupAttackerValue(state,p,q,charged)-matchupAttackerValue(state,p,q,u)));
+  }
+  if(option.kind==='retreat'&&option.target&&score>0){
+    const before=matchupAttackerValue(state,p,q,p.active),after=matchupAttackerValue(state,p,q,option.target);
+    delta+=Math.max(-100,Math.min(100,after-before));
+  }
   if(option.kind==='play'&&cards[option.card]?.kind==='Item'&&itemThreat&&score>0){
     const rule=cards[option.card].rule;
     if(['Ultra Ball','Buddy-Buddy Poffin','Poké Pad','Fighting Gong','Bug Catching Set','Night Stretcher','N\'s PP Up'].includes(rule))delta+=phantom?35:95;
@@ -149,6 +170,9 @@ function matchupAdjustment(state,p,q,option,score){
     if(q.deckId==='slowking'&&remainingPublicCopies(state,q,'SFA/47')>0&&card.hp<=110&&benched(p).length>=2&&support)delta-=85;
   }
   if(option.kind==='stadium'&&option.card==='PFL/85'&&phantom)delta+=100;
+  if(option.kind==='stadium'&&option.card==='DRI/180'&&field(q).some(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability)&&!field(p).some(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability))delta+=80;
+  if(option.kind==='play'&&cards[option.card]?.rule==='Special Red Card'&&q.deckId==='alakazam-clefairy'&&q.hand.length>=6&&score>0)delta+=150;
+  if(option.kind==='play'&&cards[option.card]?.rule==='Judge'&&q.deckId==='alakazam-clefairy'&&q.hand.length>=7&&score>0)delta+=100;
   if(option.kind==='play'&&cards[option.card]?.rule==='Switch'&&wellspring&&gust&&p.hand.filter(x=>cards[x]?.rule==='Switch').length===1&&score>0&&!p.active.asleep&&!p.active.paralyzed&&!hasMiniTurnEffect(p.active,'retreatLock',state.turn))delta-=80;
   if(option.kind==='play'&&score>0&&reset&&p.prizes.length<=3&&['Ultra Ball','Poké Pad','Buddy-Buddy Poffin','Fighting Gong','Bug Catching Set'].includes(cards[option.card]?.rule))delta+=35;
   if(option.kind==='stadium'&&option.card==='SSP/177'&&['hydrapple','dragapult-hammers','alakazam-clefairy'].includes(q.deckId)&&field(q).some(u=>cardOf(u).stage===2))delta+=75;
