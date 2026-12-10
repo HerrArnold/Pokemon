@@ -507,6 +507,13 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
 }
 
 // Only use public opponent information: deck archetype, discard, prizes and hand size.
+function slowkingPreparedValue(state,p,q,u){
+  const projected={...p,active:u};
+  if(!academyCopyReady(state,projected))return 0;
+  const known=slowkingTemplateValue(state,projected,q,p.knownTop?.[0]);
+  const available=state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54')?Math.max(0,...p.hand.map(id=>slowkingTemplateValue(state,projected,q,id))):0;
+  return Math.max(0,known,available);
+}
 function academyCopyReady(state,p){
   return p.active?.stack.at(-1)==='SCR/58' && state.turn!==1 &&
     !p.active.asleep && !p.active.paralyzed && !p.active.confused &&
@@ -723,6 +730,14 @@ function actionValue(state, p, q, a, strategy) {
     case 'retreat': {
       const current = bestAttack(state, p, q, p.active);
       const after = bestAttack(state, p, q, a.target, { moved: true });
+      if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&q.active){
+        const prepared=slowkingPreparedValue(state,p,q,a.target);
+        const currentPrepared=slowkingPreparedValue(state,p,q,p.active);
+        const hp=remainingHp(state,q.active);
+        if(prepared>=120&&current<hp&&prepared>currentPrepared+30&&prepared>current+30+a.payment.length*35)return 480-a.payment.length*35;
+        if(currentPrepared>=120&&after<hp)return -20;
+        if(after>=hp&&currentPrepared<60&&current<hp)return 450-a.payment.length*25;
+      }
       if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&q.active){
         const hp=remainingHp(state,q.active);
         const currentPrize=cardOf(p.active).prizeValue??1,targetPrize=cardOf(a.target).prizeValue??1;
@@ -1022,6 +1037,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
     if (!u) return -1;
+    if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&q.active){
+      const prepared=slowkingPreparedValue(state,p,q,u);
+      return unitValue(state,p,q,u,strategy)+Math.max(prepared,bestAttack(state,p,q,u,{moved:true}))*.8+(prepared>=120?130:0);
+    }
     if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&q.active){
       const power=bestAttack(state,p,q,u,{moved:true}),hp=remainingHp(state,q.active);
       const prize=cardOf(u).prizeValue??1;
