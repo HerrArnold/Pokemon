@@ -621,3 +621,23 @@ test('Standard TCG tiebreaker starts with six prizes and ends after first prize 
  assert.equal(p.prizes.length,5);
  assert.deepEqual(m.state.result,{winner:0,reason:'tiebreaker'});
 });
+
+for(const count of [0,1,2,3]){
+ test('Mega Lucario Aura Jab allows '+count+' basic Fighting Energy attachments',()=>{
+  const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+  p.active=u('MEG/77',0,{id:801,energy:['MEE/13'],putOnTurn:0});
+  p.bench[0]=u('MEG/76',0,{id:802,putOnTurn:0});
+  q.active=u('MEG/104',1,{id:803,putOnTurn:0});
+  p.discard.push('MEE/13','MEE/13','MEE/13');
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+  for(let i=0;i<count;i++){
+   assert.equal(m.decision.prompt,'recoverEnergy');
+   pick(m,a=>a.card==='MEE/13');
+   if(m.decision?.prompt==='accelerate')pick(m,a=>a.target?.id===802);
+  }
+  if(count<3){assert.equal(m.decision.prompt,'recoverEnergy');pick(m,a=>a.kind==='pass');}
+  assert.equal(p.bench[0].energy.length,count);
+  assert.equal(p.discard.filter(id=>id==='MEE/13').length,3-count);
+ });
+}
