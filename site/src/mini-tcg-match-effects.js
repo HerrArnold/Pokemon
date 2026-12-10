@@ -369,8 +369,7 @@ export const abilities = {
     if (!to) return;
     const max = Math.min(3, Math.floor(from.target.damage / 10));
     const pick = yield* r.choose(r.p, 'moveCounterCount', Array.from({ length: max }, (_, i) => ({ kind: 'counterCount', number: i + 1 })), { force: true });
-    from.target.damage -= pick.number * 10;
-    r.placeCounters(to.target, pick.number * 10);
+    if (r.placeCounters(to.target, pick.number * 10)) from.target.damage -= pick.number * 10;
   }),
   'POR/62': { ...effect(r => deckHasCards(r) && r.p.lastDitchTurn !== r.state.turn, function* (r) {
     r.p.lastDitchTurn = r.state.turn;
