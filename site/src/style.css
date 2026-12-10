@@ -999,3 +999,6 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .standardTcgField > .miniFullMat:has(svg) {background:none;}
 
 .accessBackgroundGrid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}.accessBackgroundPreview{display:block;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:radial-gradient(ellipse at 50% 42%,#385b4e,#10242e 80%)}.accessBackgroundPreview img{display:block;width:100%;height:100%;object-fit:contain;border-radius:0}.accessBackgroundPreview img[hidden]{display:none}
+
+/* Local playmat only; keep the original dark background visible beneath artwork. */
+.personalPlaymat{position:relative;isolation:isolate}.personalPlaymat::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:var(--personal-playmat-image) center / contain no-repeat;opacity:.4}.personalPlaymat .miniZone{background:transparent;border-color:transparent}.personalPlaymat .miniFullMat{background:none}
