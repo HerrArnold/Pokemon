@@ -368,6 +368,23 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       (benched(player).length || !active(state, unit))) points -= 45;
     if (player.deckId === 'bug-out' && (bugReserves.has(candidateId(unit)) || candidateId(unit) === 'DLR/28')) points -= 42;
   }
+  if(state.format==='standard'&&player.deckId==='basic-box'&&strategy!=='easy'){
+    const cid=candidateId(unit),isActive=active(state,unit);
+    const gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
+    const ready=cost=>missingEnergy(withEnergy,cost,state)===0;
+    const costs={'MEG/104':'CCC','TWM/25':'GGG','JTG/56':'PC','TEF/25':'GGC','SSP/111':'FC','SSP/56':'WWC','TWM/64':'WCC','TEF/123':'LF','SSP/76':'PPC'};
+    const cost=costs[cid];
+    if(cost&&gap(cost)>0){
+      points+=45+(ready(cost)?65:0)+(isActive?20:0);
+      if(cid==='MEG/104')points+=65;
+      if(cid==='TWM/25'&&cards[id].type==='Grass')points-=65;
+      if(cid==='JTG/56'&&field(opponent).some(u=>cardOf(u).type==='Dragon'))points+=85;
+      if(opponent.active&&cardOf(opponent.active).weakness===cardOf(unit).type)points+=70;
+      if(cid==='TEF/123')points+=30;
+    }else if(cid==='TWM/25'&&cards[id].type==='Grass')points+=10;
+    else points-=170;
+    if(cards[id].type==='Grass'&&cid!=='TWM/25'&&player.deck.length>1&&field(player).some(u=>candidateId(u)==='TWM/25')&&player.hand.filter(e=>basicEnergy(e)&&cards[e].type==='Grass').length===1)points-=40;
+  }
   if(state.format==='standard'&&player.deckId==='alakazam-clefairy'&&strategy!=='easy'){
     const cid=candidateId(unit),isActive=active(state,unit);
     const gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
@@ -535,6 +552,11 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'ability': {
       if(state.format==='standard'){
+        if(p.deckId==='basic-box'&&strategy!=='easy'){
+          if(a.card==='MEG/104')return p.deck.length>=3?610:-10;
+          if(a.card==='TWM/25')return p.deck.length>=2?590:-10;
+          if(a.card==='ASC/142')return p.deck.length>=4?605:-10;
+        }
         if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
           if(a.card==='TEF/129'){
             if(a.target===p.active&&!benched(p).length)return -20;
