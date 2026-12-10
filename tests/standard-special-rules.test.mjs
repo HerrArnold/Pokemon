@@ -823,3 +823,31 @@ for(const first of [4,5,6,0,3]){
   assert.equal(t.goal(m.state),first>=5);
  });
 }
+
+test('Excadrill AI bench search builds two energy engines, attacker and Genesect',()=>{
+ const p=player(0,u('ASC/142',0),Array(5).fill(null));
+ p.deckId='mega-excadrill';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  p.bench.fill(null);
+  const options=['ASC/142','DRI/10','BLK/67','PBL/46','TEF/113'].map(card=>({kind:'search',card})).concat({kind:'pass'});
+  const d={player:0,prompt:'searchBench',options};
+  for(const expected of ['TEF/113','PBL/46','TEF/113','BLK/67','PBL/46']){
+   const chosen=options[chooseMiniTcgAction(state,d,strategy)];
+   assert.equal(chosen.card,expected);
+   p.bench[p.bench.indexOf(null)]=u(chosen.card,0);
+  }
+ }
+});
+test('Excadrill AI avoids redundant supports and preserves Metang slots',()=>{
+ const p=player(0,u('PBL/46',0),[u('TEF/114',0),u('BLK/67',0),u('ASC/142',0),u('PBL/46',0),null]);
+ p.deckId='mega-excadrill';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ const options=[{kind:'search',card:'ASC/142'},{kind:'search',card:'BLK/67'},{kind:'search',card:'DRI/10'},{kind:'pass'},{kind:'search',card:'TEF/113'}];
+ const d={player:0,prompt:'searchBench',options};
+ assert.equal(chooseMiniTcgAction(state,d,'pro'),4);
+ d.options=options.slice(0,4);
+ assert.equal(chooseMiniTcgAction(state,d,'pro'),3);
+});
