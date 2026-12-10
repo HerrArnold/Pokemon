@@ -498,7 +498,7 @@ export const attacks = {
     r.discardAttached(a,a.energy.splice(0));
     let targets=r.field(r.q);
     for(let i=0;i<3&&targets.length;i++){
-      const pick=yield* r.pickUnits(r.p,'snipe',targets);
+      const pick=yield* r.pickUnits(r.p,'snipe',targets,false,{copyDamage:110,attacker:a});
       if(!pick)break;
       r.deal(a,pick.target,110);
       targets=targets.filter(u=>u!==pick.target);
@@ -506,7 +506,7 @@ export const attacks = {
   }],
   'PBL/41': [function* (r,a,t,n){
     r.deal(a,t,n);
-    const pick=yield* r.pickUnits(r.p,'spreadCounter',r.benched(r.q));
+    const pick=yield* r.pickUnits(r.p,'spreadCounter',r.benched(r.q),false,{counterDamage:50});
     if(pick)r.placeCounters(pick.target,50);
   }],
   'POR/52': [null,function* (r,a,t,n){
@@ -514,7 +514,7 @@ export const attacks = {
   }],
   'DRI/78': [null,function* (r,a){
     r.discardAttached(a,a.energy.splice(0));
-    const pick=yield* r.pickUnits(r.p,'snipe',r.benched(r.q).filter(u=>r.cardOf(u).ruleBox&&(r.cardOf(u).prizeValue??1)>=2));
+    const pick=yield* r.pickUnits(r.p,'snipe',r.benched(r.q).filter(u=>r.cardOf(u).ruleBox&&(r.cardOf(u).prizeValue??1)>=2),false,{copyDamage:210,attacker:a});
     if(pick)r.deal(a,pick.target,210);
   }],
   'TEF/113': [null, recoil(10)],
