@@ -276,6 +276,26 @@ function dragapultBenchValue(state,p,q,id){
   return -15;
 }
 
+function basicBoxBenchValue(state,p,q,id){
+  const units=field(p),count=x=>units.filter(u=>candidateId(u)===x).length;
+  const room=p.bench.filter(u=>!u).length;
+  const enemy=field(q);
+  const weak=type=>enemy.some(u=>cardOf(u).weakness===type);
+  const reserve=Number(!count('SSP/76'))+Number(!count('TWM/25'));
+  if(id==='SSP/76')return count(id)?-20:195;
+  if(id==='TWM/25')return count(id)===0?190:count(id)===1&&room>1?155:-20;
+  if(id==='MEG/104')return count(id)===0?180:count(id)===1&&room>reserve+1?95:-20;
+  if(id==='POR/62')return count(id)===0&&room>reserve&&(!p.hand.some(x=>cards[x]?.kind==='Supporter'))?165:-20;
+  if(id==='JTG/56')return !count(id)&&room>reserve&&enemy.some(u=>cardOf(u).type==='Dragon')?185:-20;
+  if(id==='SSP/111')return !count(id)&&room>reserve&&weak('Fighting')?170:-20;
+  if(id==='TEF/25')return !count(id)&&room>reserve&&weak('Grass')?160:-20;
+  if(id==='TEF/123')return !count(id)&&room>reserve?125:-20;
+  if(id==='TWM/64')return !count(id)&&room>reserve?110:-20;
+  if(id==='SSP/56')return !count(id)&&room>reserve&&enemy.some(u=>u.tool||u.energy.some(e=>cards[e]?.kind==='Special Energy'))?100:-20;
+  if(id==='ASC/142')return !count(id)&&room>reserve&&p.hand.length<=4?110:-20;
+  return -20;
+}
+
 function alakazamBenchValue(state,p,q,id){
   const units=field(p);
   const lines=units.filter(u=>['Abra','Kadabra','Alakazam'].includes(cardOf(u).species)).length;
@@ -454,6 +474,10 @@ function actionValue(state, p, q, a, strategy) {
   switch (a.kind) {
     case 'end': return 0;
     case 'bench': {
+      if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'){
+        const value=basicBoxBenchValue(state,p,q,a.card);
+        return value>0?240+value:emergencyBench(state,p,q)?330:-10;
+      }
       if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
         const value=alakazamBenchValue(state,p,q,a.card);
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
@@ -794,6 +818,14 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return attackValue(state, q, u, option.attack, option.attackIndex, p) / (missing + 1);
   }
   if (prompt === 'starter') {
+    if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'){
+      if(id==='MEG/104')return 220;
+      if(id==='TWM/25')return 185;
+      if(id==='SSP/76')return 160;
+      if(id==='TEF/123')return 130;
+      if(id==='POR/62')return 100;
+      return 40;
+    }
     if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
       if(id==='JTG/120')return 180;
       if(id==='TWM/80')return 160;
@@ -814,6 +846,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       (strategy === 'pro' && p.deckId === 'bug-out' && bugReserves.has(id) ? 80 : 0);
   }
   if (prompt === 'openingBench' || prompt === 'searchBench') {
+    if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy')return option.kind==='pass'?0:basicBoxBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy')return option.kind==='pass'?0:alakazamBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy')return option.kind==='pass'?0:dragapultBenchValue(state,p,q,id);
     if (state.format==='standard' && p.deckId==='mega-excadrill' && strategy!=='easy') return option.kind==='pass'?0:excadrillBenchValue(state,p,q,id);
