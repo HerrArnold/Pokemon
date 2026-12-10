@@ -303,7 +303,7 @@ function rulesFor(state) {
       const report = attackDamage(state, attacker, target, base, options);
       target.damage += report.total;
       if (state.resolvingAttack && state.handheldFanTriggers && report.total > 0 &&
-          attacker.owner !== target.owner && target.tool === 'TWM/150' &&
+          attacker.owner !== target.owner && active(state, target) && target.tool === 'TWM/150' &&
           state.stadium?.id !== 'TWM/153') {
         state.handheldFanTriggers.push({attacker, target});
       }
