@@ -335,3 +335,20 @@ test('MES fallback plays basic, evolution, potion, switch and energy with real e
  const result=await page.evaluate(()=>{const p=window.mesBackupEngine.state.players[0];return {active:p.active.cards.at(-1).name,bench:p.bench[0].cards.at(-1).name,damage:p.bench[0].damage,energy:p.energy.length,discard:p.discard.map(c=>c.name)}});
  expect(result).toEqual({active:'Duflor',bench:'Bisasam',damage:0,energy:2,discard:['Trank','Tausch']});
 });
+
+test('Local MES tutorial accepts fallback for energy, basic, evolution, potion and switch',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ for(const [lesson,label,count] of [[1,'Energiezone',1],[4,'Bankplatz 1',3],[5,'Aktives Pokémon',1],[6,'Aktives Pokémon',1],[7,'Bankplatz 1',1]]){
+  await page.evaluate(()=>window.openMESTutorial());
+  await page.locator('[data-training="'+lesson+'"]').click();
+  await page.locator('#goTraining').click();
+  await page.locator('#mesHand .mesHandCard').click();
+  await page.getByRole('button',{name:'Karte spielen',exact:true}).click();
+  await expect(page.locator('.mesBackupTarget')).toHaveCount(count);
+  await page.locator('.mesBackupTarget').filter({hasText:label}).click();
+  await expect(page.locator('#mesHand .mesHandCard')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Super gemacht!'})).toBeVisible();
+  await page.locator('#trainingExit').click();
+ }
+});
