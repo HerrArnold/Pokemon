@@ -159,6 +159,7 @@ export const trainers = {
     yield* take(r,'deck','searchTop',any,2,id=>found.push(id));
     r.shuffle(r.p.deck);
     r.p.deck.unshift(...found);
+    r.p.knownTop=found.slice();
   }),
   Cyrano: effect(deckHasCards,function* (r){
     yield* searchHand(r,id=>r.pokemon(id)&&r.cards[id].ruleBox&&(r.cards[id].prizeValue??1)>=2,3);
@@ -301,7 +302,7 @@ export const trainers = {
 export const stadiums = {
   'SFA/54': effect(r => r.p.hand.length > 0, function* (r) {
     const pick = yield* r.pickCards(r.p,'topDeck','hand',any);
-    if(pick) r.p.deck.unshift(r.remove(r.p.hand,pick.index));
+    if(pick) { const id=r.remove(r.p.hand,pick.index); r.p.deck.unshift(id); (r.p.knownTop??=[]).unshift(id); }
   }),
   'BRS/144': attachFromDiscard(
     (r, id) => r.cards[id].type === 'Fire' && r.basicEnergy(id),
