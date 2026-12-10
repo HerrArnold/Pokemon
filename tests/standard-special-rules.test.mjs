@@ -338,3 +338,16 @@ test('Secret Box requires three other cards in hand',()=>{
  pick(m,a=>a.kind==='end');
  assert.ok(m.decision.options.some(a=>a.kind==='play'&&a.card==='TWM/163'));
 });
+
+test('Dig prevents opposing attack damage on the next turn but not attacks ignoring effects',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ m.state.random=()=>0;
+ p.active=u('TEF/128',0,{id:160,energy:['MEE/5','MEE/5'],putOnTurn:0});
+ q.active=u('MEG/104',1,{id:161,putOnTurn:0});
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===1);
+ assert.equal(attackDamage(m.state,q.active,p.active,100).total,0);
+ assert.equal(attackDamage(m.state,q.active,p.active,100,{ignoreTargetEffects:true}).total,100);
+ pick(m,a=>a.kind==='end');
+ assert.equal(attackDamage(m.state,q.active,p.active,100).total,100);
+});
