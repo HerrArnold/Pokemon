@@ -749,7 +749,8 @@ function* playMatch(state, openingHands) {
 
 export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists, format = 'mini' } = {}) {
   if (!['mini', 'standard'].includes(format)) throw new Error('Unknown TCG format');
-  const setup = format === 'standard' ? STANDARD_TCG_SETUP : MINI_TCG_SETUP;
+  const normalSetup = format === 'standard' ? STANDARD_TCG_SETUP : MINI_TCG_SETUP;
+  const setup = tiebreaker ? Object.freeze({ ...normalSetup, prizeCount: 6 }) : normalSetup;
   const benchSize = setup.benchSlots;
   const pool = format === 'standard' ? STANDARD_TCG_DECKS : MINI_DECKS;
   const decks = deckIds.map(id => pool.find(deck => deck.id === id));
