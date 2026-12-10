@@ -548,8 +548,23 @@ function actionValue(state, p, q, a, strategy) {
       if (p.hand.some(x => cards[x].rule === 'Kofu') && p.hand.length === 3 && value <= 27) return 110 + value;
       return 216 + value;
     }
-    case 'tool': return cardOf(a.target).retreat && (active(state, a.target) || !a.target.energy.length) ? 286 + cardOf(a.target).retreat : 170;
+    case 'tool':
+      if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+        const cid=candidateId(a.target);
+        if(cid==='SFA/40'){
+          const ace=Object.keys(deckLists[q.deckId]??{}).filter(id=>cards[id]?.aceSpec);
+          const useful=ace.length===0||ace.some(id=>!q.discard.includes(id));
+          if(useful)return a.card==='TWM/150'?460:p.hand.includes('TWM/150')?100:425;
+        }
+        if(a.card==='JTG/151')return cid==='JTG/56'?400:-20;
+        if(a.card==='TWM/150')return a.target===p.active&&q.active&&q.active.energy.length&&benched(q).length?325:-10;
+      }
+      return cardOf(a.target).retreat && (active(state, a.target) || !a.target.energy.length) ? 286 + cardOf(a.target).retreat : 170;
     case 'stadium':
+      if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&a.card==='PFL/85'){
+        const counterThreat=field(q).some(u=>['ASC/158','ASC/159','ASC/160','ASC/99','TWM/95'].includes(candidateId(u)))||q.deckId==='dragapult-hammers';
+        return counterThreat&&benched(p).length?435:state.stadium&&state.stadium.owner!==p.index?285:-10;
+      }
       if (a.card === 'SSP/177') {
         const enemy = field(q).filter(u => cardOf(u).stage === 2).length;
         return enemy ? 400 : state.stadium ? 210 : -5;
