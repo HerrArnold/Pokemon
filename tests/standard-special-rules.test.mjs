@@ -642,7 +642,7 @@ for(const count of [0,1,2,3]){
  });
 }
 
-import {auraJabMission} from '../site/src/standard-tcg-scenarios.js';
+import {auraJabMission,phantomDiveMission} from '../site/src/standard-tcg-scenarios.js';
 for(const n of [0,1,2,3]){
  test('Prepared Aura Jab tutorial: '+n+' attachments, goal only with three',()=>{
   const tutorial=auraJabMission(()=>{});
@@ -675,5 +675,31 @@ test('Prepared Aura Jab tutorial cannot be completed just by ending the turn',()
  const t=auraJabMission(()=>{});
  const m=createMiniTcgMatch(['mega-lucario','dragapult-hammers'],{format:'standard',tutorialScenario:t.scenario});
  pick(m,a=>a.kind==='end');
+ assert.equal(t.goal(m.state),false);
+});
+
+for(const n of [0,1,2,3,4,5,6]){
+ test('Phantom Dive tutorial: '+n+' counters on first Riolu',()=>{
+  const t=phantomDiveMission(()=>{});
+  const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+  const q=m.state.players[1];
+  assert.equal(t.goal(m.state),false);
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===1);
+  for(let i=0;i<6;i++){
+   assert.equal(m.decision.prompt,'spreadCounter');
+   assert.equal(t.goal(m.state),false);
+   pick(m,a=>a.target===q.bench[i<n?0:1]);
+  }
+  assert.equal(q.active.damage,200);
+  assert.equal(q.bench[0].damage,n*10);
+  assert.equal(q.bench[1].damage,(6-n)*10);
+  assert.equal(t.goal(m.state),n===4);
+  assert.equal(m.state.current,1);
+ });
+}
+test('Phantom Dive tutorial: first attack cannot complete the mission',()=>{
+ const t=phantomDiveMission(()=>{});
+ const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
  assert.equal(t.goal(m.state),false);
 });
