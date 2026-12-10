@@ -13,18 +13,21 @@ test('Standard setup, coin, opening board and deck library',async({page})=>{
    mountMiniTcgSetup(mount,()=>{},'standard');
  });
  await expect(page.locator('select[name=own] option')).toHaveCount(9);
- await page.selectOption('select[name=own]','dragapult-hammers');
+ await expect(page.locator('select[name=own] option[value="dragapult-hammers"]')).toHaveText('Katapuldra-ex / Hammer');
+ await page.selectOption('select[name=own]','random');
+ await page.evaluate(()=>{Math.random=()=>0.01;});
  await page.selectOption('select[name=opponent]','mega-excadrill');
  await mkdir('browser-artifacts',{recursive:true});
  await page.screenshot({path:'browser-artifacts/01-setup.png',fullPage:true});
  await page.getByRole('button',{name:'Partie starten'}).click();
  await expect(page.getByRole('heading',{name:'Kopf oder Zahl?'})).toBeVisible();
+ await expect(page.locator('.miniCoinDeck')).toHaveText('Dein Deck: Katapuldra-ex / Hammer');
  await page.screenshot({path:'browser-artifacts/02-coin.png'});
  await page.evaluate(()=>{let seed=314159;let first=true;Math.random=()=>{if(first){first=false;return 0.25;}seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};});
  await page.getByRole('button',{name:'Kopf',exact:true}).click();
  const startChoice=page.getByRole('button',{name:'Ich beginne',exact:true});
  await expect(startChoice.or(page.locator('.standardTcgField')).first()).toBeVisible({timeout:20000});
- if(await startChoice.isVisible())await startChoice.click();
+ if(await startChoice.isVisible()){await expect(page.locator('.miniCoinDeck')).toHaveText('Dein Deck: Katapuldra-ex / Hammer');await startChoice.click();}
  else console.log('Computer won coin; Stalobor chooses second.');
  await expect(page.locator('.standardTcgField')).toBeVisible({timeout:30000});
  await expect(page.locator('.matchClock')).toBeVisible();
@@ -67,6 +70,14 @@ test('Standard setup, coin, opening board and deck library',async({page})=>{
  });
  await expect(page.locator('#home details')).toHaveCount(8);
  await page.locator('#home details summary').first().click();
+ const firstDeck=page.locator('#home details').first();
+ await expect(firstDeck.locator('summary')).toHaveText('Katapuldra-ex / Hammer');
+ const tile=firstDeck.locator('[data-standard-card="ASC/158"]');
+ await expect(tile.locator('.deckLibraryQuantity')).toHaveText('4');
+ await expect(tile.locator('.deckLibraryCardName')).toBeVisible();
+ await tile.click();
+ await expect(page.locator('.deckLibraryDetail img')).toBeVisible();
+ await page.locator('#modal').evaluate(d=>d.close());
  await page.screenshot({path:'browser-artifacts/05-library.png',fullPage:true});
  expect(errors).toEqual([]);
 });
