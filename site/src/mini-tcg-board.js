@@ -158,9 +158,9 @@ function onlineExit() {
 
 function coinTable() {
   const s = online.snapshot;
-  root.innerHTML = '<header class="miniHeader"><h1>Kleines TCG · Multiplayer</h1>' + timerMarkup() +
+  root.innerHTML = '<header class="miniHeader"><h1>Kleines TCG · ' + (s.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') + '</h1>' + timerMarkup() +
     '<button type="button" data-mini-leave>' + (s.spectator ? 'Zuschauen beenden' : 'Verlassen') + '</button></header>' +
-    '<section class="miniOnlineCoin panel"><h2>Kopf oder Zahl?</h2><p role="status">' + h(s.you === 0 && !s.spectator
+    '<section class="miniOnlineCoin panel">' + (s.tiebreaker ? '<h2>Gleichstand – Entscheidungsspiel</h2><p>Neue Starthand, drei Preiskarten. Wer nach einer vollständig ausgeführten Aktion weniger Preiskarten hat, gewinnt.</p>' : '') + '<h2>Kopf oder Zahl?</h2><p role="status">' + h(s.you === 0 && !s.spectator
       ? 'Wähle eine Seite. Wer richtig tippt, beginnt.' : s.names[0] + ' wählt. Wer richtig tippt, beginnt.') +
     '</p><button class="primary" data-mini-coin="heads">Kopf</button> <button class="primary" data-mini-coin="tails">Zahl</button>' +
     '<p class="miniNote" aria-live="polite"></p></section>';
@@ -214,6 +214,15 @@ export function renderMiniTcgOnline(snapshot, send) {
   }
   pendingRetreat = pendingTarget = null;
   if (!snapshot.game) {
+    if (previous?.game) {
+      scene?.abort();
+      scene = new AbortController();
+      clearDrag();
+      busy = false;
+      match = null;
+      message = '';
+      root.classList.remove('miniResolving', 'miniDealing');
+    }
     coinTable();
     return;
   }
@@ -1263,7 +1272,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     : '<button type="button" class="primary" data-mini-restart>Neue Partie</button>') : '';
   const opponentCards = Array.from({ length: Math.min(6, foe.hand.length) }, back).join('');
 
-  const title = state.format==='standard' ? (state.tiebreaker?'Grosses TCG · Entscheidungsspiel':'Grosses TCG · Testversion') : online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
+  const title = state.format==='standard' ? (state.tiebreaker?'Grosses TCG · Entscheidungsspiel':'Grosses TCG · Testversion') : online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : state.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
   const level = miniDifficulties.find(entry => entry.id === gameSettings.difficulty);
   root.innerHTML = '<header class="miniHeader"><div><h1>' + title + '</h1>' + (level && !gameSettings.practice ?
     '<small class="miniGameLevel">Computer · ' + h(level.label) + '</small>' : '') +
