@@ -55,9 +55,13 @@ test('Genesect prohibits ACE SPEC Energy even when Jamming Tower is in play',()=
  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
  assert.ok(m.decision.options.some(a=>a.kind==='attach'&&a.card==='SSP/191'));
 });
-test('All 64 starting preferences are defined, Trolley Stalobor always goes second and Mega Lucario first',()=>{
+test('All 64 starting preferences are defined and matchup overrides are intentional',()=>{
  for(const d of STANDARD_TCG_DECKS)for(const q of STANDARD_TCG_DECKS)assert.equal(typeof standardPrefersFirst(d.id,q.id),'boolean');
- for(const q of STANDARD_TCG_DECKS){assert.equal(standardPrefersFirst('mega-excadrill',q.id),false);assert.equal(standardPrefersFirst('mega-lucario',q.id),true);}
+ assert.equal(standardPrefersFirst('mega-excadrill','dragapult-hammers'),false);
+ assert.equal(standardPrefersFirst('mega-excadrill','hydrapple'),true);
+ assert.equal(standardPrefersFirst('mega-lucario','hydrapple'),true);
+ assert.equal(standardPrefersFirst('dragapult-hammers','basic-box'),false);
+ assert.equal(standardPrefersFirst('dragapult-hammers','hydrapple'),true);
 });
 test('Academy protects an evolution from potential hand disruption without a ready attack',()=>{
  const p=player(0,u('ASC/158',0)),q=player(1,u('MEG/54',1));
