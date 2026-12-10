@@ -15,3 +15,9 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      - name: Standard gauntlet smoke test (56 games)
+        run: node scripts/standard-tcg-gauntlet.mjs 2 > standard-smoke.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standard-gauntlet-smoke
+          path: standard-smoke.json
