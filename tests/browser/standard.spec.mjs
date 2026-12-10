@@ -386,3 +386,56 @@ test('Mini TCG both seats transition to a fresh tiebreaker coin screen and three
  expect(await page.evaluate(()=>window.tiebreakActions.map(a=>a.kind))).toEqual(['coin']);
  expect(errors).toEqual([]);
 });
+
+test('Local Standard timeout offers a new six-prize tiebreaker with a fresh coin toss',async({page})=>{
+ test.setTimeout(120000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const home=document.getElementById('home');home.replaceChildren();
+  const {mountMiniTcgSetup}=await import('/src/mini-tcg-board.js');
+  mountMiniTcgSetup(home,()=>{},'standard');
+  let seed=314159;Math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
+ });
+ await page.selectOption('select[name=own]','dragapult-hammers');
+ await page.selectOption('select[name=opponent]','mega-excadrill');
+ await page.getByRole('button',{name:'Partie starten'}).click();
+ const toss=async()=>{
+  await expect(page.getByRole('heading',{name:'Kopf oder Zahl?'})).toBeVisible();
+  await page.getByRole('button',{name:'Kopf',exact:true}).click();
+  const first=page.getByRole('button',{name:'Ich beginne',exact:true});
+  await expect(first.or(page.locator('.standardTcgField')).first()).toBeVisible({timeout:20000});
+  if(await first.isVisible())await first.click();
+  await expect(page.locator('.standardTcgField')).toBeVisible({timeout:30000});
+ };
+ await toss();
+ await page.evaluate(()=>{const original=Date.now.bind(Date);Date.now=()=>original()+1801000;});
+ const restart=page.getByRole('button',{name:'Entscheidungsspiel starten',exact:true});
+ await expect(restart).toBeVisible({timeout:30000});
+ await page.evaluate(()=>{const shifted=Date.now;Date.now=()=>shifted()-1801000;});
+ await restart.click();
+ await toss();
+ await expect(page.locator('.miniHeader h1')).toHaveText('Grosses TCG · Entscheidungsspiel');
+ for(let i=0;i<40;i++){
+  if(await page.locator('.miniYourPrices .miniPrize').count()===6&&await page.locator('.miniOpponentPrices .miniPrize').count()===6)break;
+  const dialog=page.locator('.miniEffectDialog[open] [data-mini-choice]').first();
+  if(await dialog.isVisible()){await dialog.click();continue;}
+  const notice=await page.locator('.miniNotice').textContent();
+  if(notice.includes('aktives Basis-Pokémon')){
+   const card=page.locator('[data-mini-hand].miniCanPlay').first();
+   if(await card.isVisible()){
+    const from=await card.boundingBox(),to=await page.locator('[data-seat="0"][data-slot="-1"]').boundingBox();
+    await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});await page.mouse.up();
+   }
+  }else{
+   const confirm=page.getByRole('button',{name:'Aufstellung bestätigen'});
+   if(await confirm.isVisible())await confirm.click();
+   else if(await page.locator('.miniMessageActions [data-mini-choice]').first().isVisible())await page.locator('.miniMessageActions [data-mini-choice]').first().click();
+  }
+  await page.waitForTimeout(750);
+ }
+ await expect(page.locator('.miniYourPrices .miniPrize')).toHaveCount(6);
+ await expect(page.locator('.miniOpponentPrices .miniPrize')).toHaveCount(6);
+ expect(errors).toEqual([]);
+});
