@@ -1071,14 +1071,13 @@ function connectHandCard(control, id, choices, decision, restriction) {
     }
     inspect(id, choices, decision?.prompt, restriction);
   };
-  if (targets.size === 0) return;
   control.classList.add('miniDraggable');
 
   control.onpointerdown = event => {
     if (busy || !event.isPrimary || event.button !== 0) return;
     ignoreClick = false;
     clearDrag();
-    activeDrag = { source: control, targets, x: event.clientX, y: event.clientY, pointer: event.pointerId, target: null };
+    activeDrag = { source: control, targets, x: event.clientX, y: event.clientY, pointer: event.pointerId, target: null, gesture: TCGHandGesture.begin(event.clientX,event.clientY,control.closest('.miniOwnHandCards')) };
     control.setPointerCapture(event.pointerId);
   };
 
@@ -1100,8 +1099,8 @@ function connectHandCard(control, id, choices, decision, restriction) {
   control.onpointermove = event => {
     const drag = activeDrag;
     if (drag?.source !== control || drag.pointer !== event.pointerId) return;
-    const moved = Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
-    if (!drag.ghost && moved >= 7) {
+    const mode = TCGHandGesture.move(drag.gesture,event.clientX,event.clientY);
+    if (!drag.ghost && mode === 'play' && targets.size) {
       drag.ghost = control.querySelector('img').cloneNode();
       drag.ghost.className = 'miniDragGhost';
       drag.ghost.alt = '';
@@ -1116,7 +1115,7 @@ function connectHandCard(control, id, choices, decision, restriction) {
     if (drag?.source !== control || drag.pointer !== event.pointerId) return;
     if (drag.ghost) updateTarget(event);
     const selected = targets.get(drag.target);
-    ignoreClick = Boolean(drag.ghost);
+    ignoreClick = Boolean(drag.ghost || drag.gesture.mode);
     clearDrag();
     if (selected === null) chooseHandTarget(choices);
     else if (selected !== undefined) play(selected);
