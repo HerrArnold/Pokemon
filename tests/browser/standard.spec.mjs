@@ -654,3 +654,44 @@ test('Aura Jab practical tutorial on real board: failed and successful attempts'
  await expect(page.locator('[data-standard-mission="optional"]')).toContainText('Abgeschlossen');
  expect(errors).toEqual([]);
 });
+
+test('Phantom Dive practical tutorial: wrong distribution and successful 4:2 distribution',async({page})=>{
+ test.setTimeout(120000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const home=document.getElementById('home');home.replaceChildren();
+  const mount=document.createElement('section');home.append(mount);
+  const {mountStandardLearning}=await import('/src/standard-tcg-learning.js');
+  const {STANDARD_PRACTICAL_MISSIONS}=await import('/src/standard-tcg-scenarios.js');
+  const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
+  window.savedTutorial=[];
+  mountStandardLearning(mount,{load:()=>window.savedTutorial,save:ids=>{window.savedTutorial=ids;},practicalIds:Object.keys(STANDARD_PRACTICAL_MISSIONS),onPractice:(done,id)=>startStandardTutorial(STANDARD_PRACTICAL_MISSIONS[id](done),()=>{})});
+ });
+ await page.locator('[data-standard-mission="counters"]').click();
+ async function attempt(first){
+  await page.locator('[data-standard-answer="1"]').click();
+  await page.getByRole('button',{name:'Jetzt auf dem Spielfeld üben'}).click();
+  await expect(page.locator('.standardTcgField')).toBeVisible();
+  await expect(page.locator('.miniOnlineTimers')).toHaveCount(0);
+  await expect(page.locator('.miniPracticeHint')).toContainText('Phantomsturzflug');
+  await page.locator('.miniYourActive [data-inspect]').click();
+  await page.locator('#modal').getByRole('button',{name:'Phantomsturzflug',exact:true}).click();
+  for(let i=0;i<6;i++){
+   const target=page.locator('.miniOpponentBench [data-slot="'+(i<first?0:1)+'"] [data-mini-choice]');
+   await expect(target).toBeVisible({timeout:20000});
+   await target.click();
+  }
+ }
+ await attempt(3);
+ await expect(page.locator('.miniLessonFeedback')).toHaveText('Versuche die Mission erneut.',{timeout:30000});
+ expect(await page.evaluate(()=>window.savedTutorial)).toEqual([]);
+ await attempt(4);
+ await expect(page.locator('.miniLessonFeedback')).toHaveText('Mission geschafft!',{timeout:30000});
+ expect(await page.evaluate(()=>window.savedTutorial)).toEqual(['counters']);
+ await page.locator('[data-standard-back]').click();
+ await expect(page.locator('[data-standard-mission="counters"]')).toContainText('Abgeschlossen');
+ await expect(page.locator('[data-standard-mission="optional"]')).not.toContainText('Abgeschlossen');
+ expect(errors).toEqual([]);
+});
