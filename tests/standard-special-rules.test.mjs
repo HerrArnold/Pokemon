@@ -25,8 +25,8 @@ test('Jamming Tower disables Air Balloon and Binding Mochi without detaching eit
  a.tool='PRE/95';a.poison=true;assert.equal(attackDamage(state,a,b,100).total,100);
  state.stadium=null;assert.equal(attackDamage(state,a,b,100).total,140);
 });
-function openingMatch(){
- const m=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',first:0,openingHands:[['ASC/158','ASC/158','MEG/127','ASC/184','MEE/5','MEG/119','ASC/99'],['ASC/158','ASC/158','MEG/127','ASC/184','MEE/5','MEG/119','ASC/99']]});
+function openingMatch(tiebreaker=false){
+ const m=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',first:0,tiebreaker,openingHands:[['ASC/158','ASC/158','MEG/127','ASC/184','MEE/5','MEG/119','ASC/99'],['ASC/158','ASC/158','MEG/127','ASC/184','MEE/5','MEG/119','ASC/99']]});
  for(let i=0;i<50&&m.decision?.prompt!=='action';i++){
    const pass=m.decision.options.findIndex(a=>a.kind==='pass');
    m.dispatch(pass>=0?pass:0);
@@ -607,4 +607,17 @@ test('Drawing the final deck card is legal; next empty-deck turn loses',()=>{
  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
  assert.deepEqual(m.state.result,{winner:1,reason:'deck'});
  assert.equal(m.decision,null);
+});
+
+test('Standard TCG tiebreaker starts with six prizes and ends after first prize lead',()=>{
+ const m=openingMatch(true),p=m.state.players[0],q=m.state.players[1];
+ assert.deepEqual(m.state.players.map(p=>p.prizes.length),[6,6]);
+ p.active=u('ASC/160',0,{id:970,energy:['MEE/5'],putOnTurn:0});
+ q.active=u('MEG/54',1,{id:971,putOnTurn:0});
+ q.bench=q.bench.map(()=>null);q.bench[0]=u('MEG/104',1,{id:972,putOnTurn:0});
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ while(m.decision?.prompt==='prize')pick(m,a=>a.kind==='prize');
+ assert.equal(p.prizes.length,5);
+ assert.deepEqual(m.state.result,{winner:0,reason:'tiebreaker'});
 });
