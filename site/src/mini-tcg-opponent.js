@@ -931,6 +931,12 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(u!==q.active&&p.active&&candidateId(p.active)==='ASC/160'&&!missingEnergy(p.active,'RP',state)&&hp<=60+available)return 250+prize*20-hp;
       return 50-hp*.1+(critical?30:0)+u.energy.length*5;
     }
+    if(prompt==='spreadCounter'&&context?.counterDamage&&strategy!=='easy'&&u){
+      const hp=remainingHp(state,u),n=context.counterDamage;
+      if(hp<=0)return -1000;
+      if(state.stadium?.id==='PFL/85')return 0;
+      return Math.min(hp,n)+(hp<=n?200+100*(cardOf(u).prizeValue??1):0)+u.energy.length*5;
+    }
     if(prompt==='spreadCounter'&&strategy!=='easy'){
       if(!u)return -100;
       const hp=remainingHp(state,u);
@@ -1034,6 +1040,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if (prompt === 'returnBench') return value;
     if (prompt === 'snipe') {
       if (!u) return -10;
+      if(context?.copyDamage&&strategy!=='easy'){
+        const power=damageAmount(state,context.attacker??p.active,u,context.copyDamage);
+        const hp=remainingHp(state,u);
+        return hp<=0?-1000:Math.min(power,hp)+(power>=hp?250+100*(cardOf(u).prizeValue??1):0)+u.energy.length*4;
+      }
       if(p.deckId==='basic-box'&&p.active&&candidateId(p.active)==='TWM/64'){
         const damage=damageAmount(state,p.active,u,120);
         return damage>=remainingHp(state,u)?500+100*(cardOf(u).prizeValue??1):damage+value/3;
