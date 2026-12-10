@@ -101,12 +101,29 @@ function engineDenialValue(state,q,u){
   }
   return 0;
 }
+function guaranteedAttackDamage(state,p,q,u){
+ if(!u||u.asleep||u.paralyzed||u.confused||!q.active)return 0;
+ return Math.max(0,...cardOf(u).attacks.map((a,i)=>{
+   if(missingEnergy(u,a.cost,state)||miniAttackLocked(u,i,state.turn))return 0;
+   if(candidateId(u)==='SCR/58'&&i===0)return 0;
+   return attackValue(state,p,u,a,i,q,true);
+ }));
+}
+function prizeRouteValue(p,q,target){
+ const left=p.prizes.length,prize=cardOf(target).prizeValue??1;
+ if(prize>=left)return 10000;
+ const available=field(q).filter(u=>u!==target).map(u=>cardOf(u).prizeValue??1);
+ const reachable=new Set([0]);
+ for(const n of available)for(const k of [...reachable])reachable.add(k+n);
+ const need=left-prize;
+ return reachable.has(need)?45:available.some(n=>n>=need)?25:0;
+}
 function standardGustValue(state,p,q,u){
   if(!p.active||!q.active)return -30;
   const target=u??q.active;
   const hp=remainingHp(state,target),prizes=cardOf(target).prizeValue??1;
-  const power=bestAttack(state,p,{...q,active:target},p.active);
-  if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(prizes>=p.prizes.length?10000:0);
+  const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
+  if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+prizeRouteValue(p,q,target);
   return Math.min(power,hp)*.4+engineDenialValue(state,q,target)*.2;
 }
 function matchupAdjustment(state,p,q,option,score){
@@ -241,7 +258,7 @@ function planningPower(state, p, q, unit) {
   }));
 }
 
-function attackValue(state, player, unit, attack, index, opponent) {
+function attackValue(state, player, unit, attack, index, opponent, damageOnly=false) {
   const target = opponent.active;
   if (!target) return 0;
   const id = candidateId(unit);
@@ -371,7 +388,9 @@ function attackValue(state, player, unit, attack, index, opponent) {
       if (!index && bench.length < 3 && player.deck.length) bonus = bench.length === 0 ? 57 : 29;
       break;
   }
-  return damageAmount(state, unit, target, base, options) + bonus - penalty;
+  if(damageOnly&&id==='MEG/56')return base;
+  if(id==='TWM/112')options={ignoreWeakness:true,ignoreResistance:true,ignoreTargetEffects:true};
+  return damageAmount(state, unit, target, base, options) + (damageOnly?0:bonus-penalty);
 }
 
 function fromCard(id, owner) {
