@@ -138,6 +138,11 @@ function attackValue(state, player, unit, attack, index, opponent) {
       }
       break;
     case 'MEG/56': base=player.hand.length*20;break;
+    case 'JTG/56': base=20+20*(bench.length+benched(opponent).length);break;
+    case 'JTG/121':
+      if(index===0)base=60*field(opponent).filter(u=>cardOf(u).ruleBox&&cardOf(u).prizeValue>=2).length;
+      else options={ignoreTargetEffects:true};
+      break;
     case 'MEG/75':
       if (!bench.some(p => cardOf(p).species === 'Lunatone')) return -8;
       options = { ignoreWeakness: true, ignoreResistance: true };
@@ -567,6 +572,13 @@ function actionValue(state, p, q, a, strategy) {
     case 'retreat': {
       const current = bestAttack(state, p, q, p.active);
       const after = bestAttack(state, p, q, a.target, { moved: true });
+      if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&q.active){
+        const hp=remainingHp(state,q.active);
+        const ready=!p.active.confused&&!p.active.asleep&&!p.active.paralyzed;
+        if(after>=hp&&(!ready||current<hp))return 470;
+        if(ready&&current>=hp&&after>=hp&&(cardOf(p.active).prizeValue??1)<(cardOf(a.target).prizeValue??1))return -20;
+        if(after>=hp&&current>=hp&&(cardOf(a.target).prizeValue??1)<(cardOf(p.active).prizeValue??1))return 420;
+      }
       const blocked = hasMiniTurnEffect(p.active, 'attackLock', state.turn) || p.active.confused;
       const cost = a.payment.length;
       const upgrade = after - current + (blocked ? 49 : 0) - 22 * cost;
@@ -798,6 +810,12 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
     if (!u) return -1;
+    if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&q.active){
+      const damage=bestAttack(state,p,q,u,{moved:true});
+      const prize=cardOf(u).prizeValue??1;
+      const hp=remainingHp(state,q.active);
+      return unitValue(state,p,q,u,strategy)+Math.min(damage,hp)*.55+(damage>=hp?300-80*(prize-1):0);
+    }
     return unitValue(state, p, q, u, strategy) + bestAttack(state, p, q, u, { moved: true }) * 0.55;
   }
   if (prompt === 'gust' || prompt === 'snipe' || prompt === 'returnBench') {
