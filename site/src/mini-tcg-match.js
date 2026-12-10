@@ -296,7 +296,7 @@ function rulesFor(state) {
         options: [{ kind: 'confirm' }],
       };
     },
-    switch: (player, target) => { if (!blocksAttackEffect(state, player.active, p.index) && !blocksAttackEffect(state, target, p.index)) switchActive(state, player, target); },
+    switch: (player, target) => { if (!blocksAttackEffect(state, player.active, p.index)) switchActive(state, player, target); },
     bench: (player, id) => bench(state, player, id),
     evolve: (target, id, fromHand = false) => evolve(r, target, id, fromHand),
     returnUnit(player, unit, zone) {
