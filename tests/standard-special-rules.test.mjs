@@ -273,3 +273,35 @@ for(const [energy,id,protectedTarget] of [['TEF/161','ASC/158',true],['POR/87','
   assert.ok(q.active.damage>0);
  });
 }
+
+test('Gloria excludes Basic Pokemon with Rule Boxes from search',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.hand.push('BRS/141');p.deck.push('MEG/104','MEG/54');
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='play'&&a.card==='BRS/141');
+ assert.ok(m.decision.options.some(a=>a.card==='MEG/54'));
+ assert.ok(!m.decision.options.some(a=>a.card==='MEG/104'));
+ pick(m,a=>a.card==='MEG/54');
+ assert.ok(p.bench.some(b=>b?.stack[0]==='MEG/54'));
+});
+test('Wondrous Patch cannot target Active or non-Psychic Bench',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.active=u('MEG/54',0,{id:150,putOnTurn:0});
+ p.bench[0]=u('ASC/158',0,{id:151,putOnTurn:0});
+ p.hand.push('PFL/94');p.discard.push('MEE/5','MEE/2');
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.ok(!m.decision.options.some(a=>a.kind==='play'&&a.card==='PFL/94'));
+ p.bench[1]=u('MEG/54',0,{id:152,putOnTurn:0});
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='play'&&a.card==='PFL/94');
+ if(m.decision.prompt==='accelerate'){
+  assert.ok(m.decision.options.every(a=>a.target?.id===152));
+  pick(m,a=>a.target?.id===152);
+ }
+ if(m.decision.prompt==='recoverEnergy'){
+  assert.ok(m.decision.options.every(a=>a.card==='MEE/5'));
+  pick(m,a=>a.card==='MEE/5');
+ }
+ assert.deepEqual(p.bench[1].energy,['MEE/5']);
+ assert.equal(p.active.energy.length,0);
+});
