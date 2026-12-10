@@ -396,3 +396,23 @@ test('Forest of Vitality does not allow Rare Candy on a newly benched Basic',()=
  if(m.decision.prompt==='rareCandy')pick(m,a=>a.card==='SCR/14');
  assert.deepEqual(unit.stack,['TWM/17','SCR/14']);
 });
+
+for(const [label,activeEnergy,benchEnergy,shouldSwitch] of [
+ ['unprotected Active',[],[],true],
+ ['Mist Energy on Active',['TEF/161'],[],false],
+ ['Mist Energy on Bench',[],['TEF/161'],true],
+]){
+ test('Bayleef forced switch: '+label,()=>{
+  const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+  p.active=u('MEG/9',0,{id:920,energy:['MEE/9','MEE/5'],putOnTurn:0});
+  const original=u('MEG/104',1,{id:921,energy:activeEnergy,putOnTurn:0});
+  const replacement=u('MEG/104',1,{id:922,energy:benchEnergy,putOnTurn:0});
+  q.active=original;q.bench=q.bench.map(()=>null);q.bench[0]=replacement;
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+  if(m.decision?.prompt==='forcedSwitch')pick(m,a=>a.target===replacement);
+  assert.equal(original.damage,50);
+  assert.equal(q.active,shouldSwitch?replacement:original);
+  assert.equal(q.bench[0],shouldSwitch?original:replacement);
+ });
+}
