@@ -90,7 +90,55 @@ function matchupAdjustment(state,p,q,option,score){
   if(option.kind==='stadium'&&option.card==='SSP/177'&&['hydrapple','dragapult-hammers','alakazam-clefairy'].includes(q.deckId)&&field(q).some(u=>cardOf(u).stage===2))delta+=75;
   return delta;
 }
+function standardPublicThreat(state,opponent,target){
+  const source=opponent.active;
+  if(!source||source.asleep||source.paralyzed)return 0;
+  const board={...state,turn:state.turn+1,players:state.players.map(p=>p.index===target.owner?{...p,active:target}:p)};
+  const candidates=[source];
+  const id=candidateId(source);
+  const remaining=id=>remainingPublicCopies(state,opponent,id)>0;
+  for(const next of Object.keys(deckLists[opponent.deckId]??{})){
+    const card=cards[next];
+    if(!pokemon(next)||!remaining(next))continue;
+    if(card.evolvesFrom===cardOf(source).species)candidates.push({...source,stack:[...source.stack,next]});
+    else if(card.stage===2&&cardOf(source).stage===0&&matchupHas(state,opponent,c=>c?.rule==='Rare Candy')&&Object.keys(deckLists[opponent.deckId]??{}).some(mid=>pokemon(mid)&&cards[mid].evolvesFrom===cardOf(source).species&&card.evolvesFrom===cards[mid].species))candidates.push({...source,stack:[...source.stack,next]});
+  }
+  const available=Object.keys(deckLists[opponent.deckId]??{}).filter(e=>energy(e)&&remaining(e));
+  let max=0;
+  for(const candidate of candidates){
+    const variants=[candidate,...available.map(e=>({...candidate,energy:[...candidate.energy,e]}))];
+    if(matchupHas(state,opponent,c=>c?.rule==='Crispin'))for(const e of available)for(const f of available)if(cards[e].type!==cards[f].type&&basicEnergy(e)&&basicEnergy(f))variants.push({...candidate,energy:[...candidate.energy,e,f]});
+    if(candidateId(candidate)==='JTG/98'&&remaining('JTG/153')&&opponent.discard.some(e=>basicEnergy(e)&&cards[e].type==='Darkness')&&candidate!==source)variants.push({...candidate,energy:[...candidate.energy,'MEE/15']});
+    for(const u of variants){
+      const cid=candidateId(u);
+      for(const [i,attack] of cardOf(u).attacks.entries()){
+        if(candidate===source&&miniAttackLocked(u,i,board.turn)||missingEnergy(u,attack.cost,board))continue;
+        let raw=attack.damage,opts={};
+        if(cid==='MEG/56'){max=Math.max(max,20*(opponent.hand.length+3));continue;}
+        if(cid==='ASC/160'&&i===1)raw=200;
+        if(cid==='MEG/75'){if(!benched(opponent).some(v=>candidateId(v)==='MEG/74'))continue;opts={ignoreWeakness:true,ignoreResistance:true};}
+        if(cid==='TWM/112')opts={ignoreWeakness:true,ignoreResistance:true,ignoreTargetEffects:true};
+        if(cid==='TWM/25')raw=30+30*(u.energy.flatMap(e=>[...energyUnits(u,e,board)]).length+target.energy.flatMap(e=>[...energyUnits(target,e,board)]).length);
+        if(cid==='SCR/14')raw=30+30*(field(opponent).filter(v=>v!==source).reduce((n,v)=>n+v.energy.flatMap(e=>[...energyUnits(v,e,board)]).filter(x=>x==='G').length,0)+u.energy.flatMap(e=>[...energyUnits(u,e,board)]).filter(x=>x==='G').length);
+        if(cid==='JTG/98'){
+          const templates=benched(opponent).filter(v=>cardOf(v).species.startsWith("N's ")&&candidateId(v)!=='JTG/98');
+          raw=Math.max(0,...templates.flatMap(v=>cardOf(v).attacks.map(a=>a.damage)));
+        }
+        if(cid==='SFA/39')raw=60*((state.setup?.prizeCount??6)-state.players[target.owner].prizes.length);
+        if(cid==='TEF/123'&&i===1)raw=70*(field(opponent).filter(v=>v!==source).reduce((n,v)=>n+v.energy.filter(basicEnergy).length,0)+u.energy.filter(basicEnergy).length);
+        if(cid==='PBL/65'&&i===1&&u.energy.length>=5)raw+=130;
+        if(cid==='MEG/77'&&raw>0){
+          const boosts=Math.min(2,remainingPublicCopies(state,opponent,'MEG/124'));
+          raw+=30*boosts;
+        }
+        max=Math.max(max,damageAmount(board,u,target,raw,opts));
+      }
+    }
+  }
+  return max;
+}
 function publicThreat(state, opponent, target) {
+  if(state.format==='standard')return standardPublicThreat(state,opponent,target);
   const source = opponent.active;
   if (!source || source.asleep || source.paralyzed) return 0;
   const card = cardOf(source);
