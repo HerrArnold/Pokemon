@@ -97,7 +97,7 @@ test('Standard expanded bench and stadium visual fixture',async({page})=>{
    const p=(owner,deckId)=>({index:owner,deckId,active:unit(tera,owner),bench:Array.from({length:8},(_,i)=>i<4?unit('MEG/54',owner):null),hand:owner?[]:['MEE/5','MEG/127','ASC/158'],handCount:3,deckCount:45,prizeCount:6,discard:[],knownBottom:[]});
    // Rendering fixture only: not a multiplayer feature or proof of a legal game history.
    const fixture={id:'visual-standard-fixture',you:0,names:['Testspieler','Computer'],serverNow:Date.now(),revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0,'dragapult-hammers'),p(1,'mega-excadrill')],stadium:{id:'SCR/131',owner:0}},decision:null,motion:[],startAt:Date.now(),actionAt:Date.now()+30000,endAt:Date.now()+1800000};
-   renderMiniTcgOnline(fixture,()=>{});
+   renderMiniTcgOnline({...fixture},()=>{});
    window.changeTestStadium=id=>{fixture.revision++;fixture.sequence++;fixture.game={...fixture.game,stadium:id?{id,owner:0}:null};renderMiniTcgOnline({...fixture},()=>{});};
  });
  await expect(page.locator('.standardTcgField .miniBenchExpanded')).toHaveCount(2);
