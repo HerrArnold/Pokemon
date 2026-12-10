@@ -106,3 +106,29 @@ test('Watchtower suppresses Tornadus entry ability',()=>{
  assert.equal(m.decision.prompt,'action');
  assert.equal(q.active,before);
 });
+
+test('Battle Cage prevents Phantom Dive bench counters but not active attack damage',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ p.active=u('ASC/160',0,{id:110,energy:['MEE/2','MEE/5','MEE/7'],putOnTurn:0});
+ q.active=u('MEG/104',1,{id:111,putOnTurn:0});
+ q.bench[0]=u('ASC/158',1,{id:112,putOnTurn:0});
+ m.state.stadium={id:'PFL/85',owner:1};
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===1);
+ for(let i=0;i<6&&m.decision?.prompt==='spreadCounter';i++)pick(m,a=>a.target?.id===112);
+ assert.equal(q.bench[0].damage,0);
+ assert.ok(q.active.damage>0);
+});
+test('Watchtower prevents Eevee evolution exception on first turn',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.active=u('SSP/143',0,{id:113,putOnTurn:0});
+ p.hand.push('SFA/22');
+ m.state.stadium={id:'DRI/180',owner:1};
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ p.active.putOnTurn=m.state.turn+2;
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.ok(!m.decision.options.some(a=>a.kind==='evolve'&&a.card==='SFA/22'));
+ m.state.stadium=null;p.active.putOnTurn=m.state.turn+2;
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.ok(m.decision.options.some(a=>a.kind==='evolve'&&a.card==='SFA/22'));
+});
