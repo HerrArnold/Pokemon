@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMiniTcgMatch,attackDamage,retreatCost} from '../site/src/mini-tcg-match.js';
+import {createMiniTcgMatch,attackDamage,retreatCost,missingEnergy} from '../site/src/mini-tcg-match.js';
 import {standardPrefersFirst} from '../site/src/standard-tcg-start.js';
 import {STANDARD_TCG_DECKS} from '../site/src/standard-tcg-decks.js';
 import {chooseMiniTcgAction} from '../site/src/mini-tcg-opponent.js';
@@ -220,3 +220,56 @@ test('Handheld Fan moves energy before knockout cleanup',()=>{
  assert.ok(!p.active.energy.includes('MEE/5'));
  assert.ok(q.discard.includes('TWM/150'));
 });
+
+test('Luminous Energy supplies only one energy and loses rainbow typing with another special energy',()=>{
+ const a=u('ASC/158',0,{energy:['PAL/191']});
+ assert.equal(missingEnergy(a,'P'),0);
+ assert.equal(missingEnergy(a,'RP'),1);
+ a.energy.push('MEE/5');assert.equal(missingEnergy(a,'RP'),0);
+ a.energy.push('TEF/161');assert.equal(missingEnergy(a,'RP'),1);
+});
+test('Ignition Energy supplies three colorless only on evolved Pokemon and is discarded at end of turn',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.active.energy=['WHT/86'];
+ assert.equal(missingEnergy(p.active,'CCC'),2);
+ p.active.stack=['ASC/158','ASC/159'];
+ assert.equal(missingEnergy(p.active,'CCC'),0);
+ pick(m,a=>a.kind==='end');
+ assert.ok(p.discard.includes('WHT/86'));
+ assert.ok(!p.active.energy.includes('WHT/86'));
+});
+test('Enriching Energy draws four cards when attached from hand',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.hand.push('SSP/191');
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ const n=p.hand.length;
+ pick(m,a=>a.kind==='attach'&&a.card==='SSP/191');
+ assert.equal(p.hand.length,n+3);
+ assert.ok(p.active.energy.includes('SSP/191'));
+});
+test('Telepathic Psychic Energy searches only Psychic Basics and allows two choices',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.active=u('MEG/54',0,{id:140,putOnTurn:0});
+ p.hand.push('POR/88');p.deck.push('MEG/54','MEG/54','MEG/55');
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='attach'&&a.card==='POR/88'&&a.target?.id===140);
+ for(let i=0;i<2;i++){
+  assert.equal(m.decision.prompt,'searchBench');
+  assert.ok(!m.decision.options.some(a=>a.card==='MEG/55'||a.card==='ASC/158'));
+  pick(m,a=>a.card==='MEG/54');
+ }
+ assert.equal(p.bench.filter(b=>b?.stack[0]==='MEG/54').length,2);
+});
+for(const [energy,id,protectedTarget] of [['TEF/161','ASC/158',true],['POR/87','MEG/76',true],['POR/87','ASC/158',false]]){
+ test(energy+' counter protection on '+id,()=>{
+  const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+  p.active=u('ASC/160',0,{id:141,energy:['MEE/2','MEE/5','MEE/7'],putOnTurn:0});
+  q.active=u('MEG/104',1,{id:142,putOnTurn:0});
+  q.bench[0]=u(id,1,{id:143,energy:[energy],putOnTurn:0});
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===1);
+  for(let i=0;i<6&&m.decision?.prompt==='spreadCounter';i++)pick(m,a=>a.target?.id===143);
+  assert.equal(q.bench[0].damage,protectedTarget?0:60);
+  assert.ok(q.active.damage>0);
+ });
+}
