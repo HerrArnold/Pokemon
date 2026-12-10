@@ -698,10 +698,10 @@ function progressKey(state) {
   return JSON.stringify(state.players.map(p=>[p.prizes.length,
     field(p).map(u=>[u.id,u.stack,u.energy.slice().sort(),u.tool,u.damage]).sort((a,b)=>a[0]-b[0])]));
 }
-function* playMatch(state, openingHands) {
-  yield* opening(state, openingHands);
+function* playMatch(state, openingHands, prepared = false) {
+  if (!prepared) yield* opening(state, openingHands);
   let previousProgress = progressKey(state);
-  state.lastProgressTurn = 0;
+  state.lastProgressTurn = state.turn;
   const markProgress = () => { const key = progressKey(state); if(key !== previousProgress){state.lastProgressTurn=state.turn;previousProgress=key;} };
   while (!state.result) {
     const p = state.players[state.current];
@@ -747,7 +747,7 @@ function* playMatch(state, openingHands) {
   return state.result;
 }
 
-export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists, format = 'mini' } = {}) {
+export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists, format = 'mini', tutorialScenario = null } = {}) {
   if (!['mini', 'standard'].includes(format)) throw new Error('Unknown TCG format');
   const normalSetup = format === 'standard' ? STANDARD_TCG_SETUP : MINI_TCG_SETUP;
   const setup = normalSetup;
@@ -766,7 +766,39 @@ export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, t
       turns: 0, mulligans: 0, knownBottom: [],
     })),
   };
-  const flow = playMatch(state, openingHands);
+  if (tutorialScenario) {
+    if (online || format !== 'standard' || tiebreaker || openingHands) throw new Error('Tutorial scenarios are local Standard matches only');
+    const scenario = tutorialScenario;
+    if (!Number.isInteger(scenario.turn) || scenario.turn < 0 || !Array.isArray(scenario.players) || scenario.players.length !== 2) throw new Error('Invalid tutorial scenario');
+    state.turn = scenario.turn;
+    state.stadium = scenario.stadium ? {...scenario.stadium} : null;
+    if (state.stadium && (cards[state.stadium.id]?.kind !== 'Stadium' || ![0,1].includes(state.stadium.owner))) throw new Error('Invalid tutorial stadium');
+    for (const p of state.players) {
+      const input = scenario.players[p.index];
+      const validate = (ids, predicate = id => Boolean(cards[id])) => {
+        if (!Array.isArray(ids) || ids.some(id => !predicate(id))) throw new Error('Invalid tutorial cards');
+        return ids.slice();
+      };
+      const unit = spec => {
+        if (!spec) return null;
+        const stack = validate(spec.stack, id => cards[id]?.kind === 'pokemon');
+        if (!stack.length || !Number.isInteger(spec.damage ?? 0) || (spec.damage ?? 0)<0) throw new Error('Invalid tutorial Pokémon');
+        const u = newUnit(state,p.index,stack[0]);
+        u.stack=stack;u.energy=validate(spec.energy??[],energy);u.damage=spec.damage??0;
+        if(spec.tool){if(cards[spec.tool]?.kind!=='Tool')throw new Error('Invalid tutorial tool');u.tool=spec.tool;}
+        for(const condition of spec.conditions??[])applyMiniCondition(u,condition,state.turn);
+        u.putOnTurn=0;
+        return u;
+      };
+      p.active=unit(input.active);
+      if(!p.active || !Array.isArray(input.bench??[]) || (input.bench??[]).length>benchSize) throw new Error('Invalid tutorial field');
+      (input.bench??[]).forEach((spec,i)=>{p.bench[i]=unit(spec);});
+      for(const zone of ['hand','discard','deck','prizes'])p[zone]=validate(input[zone]??[]);
+      if(!p.deck.length||!p.prizes.length||p.prizes.length>setup.prizeCount)throw new Error('Invalid tutorial deck or prizes');
+      p.turns=Math.floor(state.turn/2);
+    }
+  }
+  const flow = playMatch(state, openingHands, Boolean(tutorialScenario));
   let step = flow.next();
   return {
     state,
