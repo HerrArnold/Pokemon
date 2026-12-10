@@ -137,7 +137,7 @@ function attackValue(state, player, unit, attack, index, opponent) {
         if(normal<remainingHp(state,target)&&boosted>=remainingHp(state,target))base+=150;
       }
       break;
-    case 'MEG/56': return player.hand.length * 20;
+    case 'MEG/56': base=player.hand.length*20;break;
     case 'MEG/75':
       if (!bench.some(p => cardOf(p).species === 'Lunatone')) return -8;
       options = { ignoreWeakness: true, ignoreResistance: true };
@@ -579,6 +579,16 @@ function trainerValue(state, p, q, a, strategy) {
   if(state.format==='standard'){
     const room=p.bench.filter(u=>!u).length;
     const hand=p.hand.length-1;
+    if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+      const needsEvolution=field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)));
+      const needsAttacker=!field(p).some(u=>['MEG/54','TWM/80','MEG/55','MEG/56'].includes(candidateId(u)));
+      if(rule==='Ultra Ball')return needsEvolution||needsAttacker?320:-15;
+      if(rule==='Dawn')return needsEvolution||needsAttacker?460:hand<=12?330:180;
+      if(rule==='Hilda')return needsEvolution||!p.hand.some(energy)?425:hand<=10?290:-10;
+      if(rule==='Poké Pad')return needsEvolution||needsAttacker?370:room>0&&field(p).filter(u=>['Abra','Kadabra','Alakazam'].includes(cardOf(u).species)).length<2?320:-10;
+      if(rule==='Night Stretcher')return p.discard.some(id=>field(p).some(u=>nextStage(p,u)===id))?420: hand<12&&p.discard.some(id=>pokemon(id)||basicEnergy(id))?245:-10;
+      if(rule==='Judge'||rule==="Professor's Research"||rule==="Lillie's Determination")return hand>=7?-50:285;
+    }
     switch(rule){
       case 'Buddy-Buddy Poffin': case 'Precious Trolley': return room>=2?390:room?260:-5;
       case 'Cyrano': return hand<7?350:150;
@@ -834,6 +844,15 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
   let choice = 0;
   for (const [index, option] of decision.options.entries()) {
     let score = choiceValue(state, p, q, decision.prompt, option, strategy, decision.context);
+    if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&decision.prompt==='action'&&p.active&&q.active&&candidateId(p.active)==='MEG/56'&&!p.active.asleep&&!p.active.paralyzed&&!p.active.confused&&!missingEnergy(p.active,'P',state)&&decision.options.some(a=>a.kind==='attack'&&a.card==='MEG/56')){
+      const hp=remainingHp(state,q.active);
+      const damage=damageAmount(state,p.active,q.active,p.hand.length*20);
+      if(damage>=hp){
+        if(option.kind==='attack'&&option.card==='MEG/56')score=Math.max(score, (cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:480);
+        else if(['bench','attach','tool','stadium'].includes(option.kind)&&damageAmount(state,p.active,q.active,Math.max(0,p.hand.length-1)*20)<hp)score=-30;
+        else if(option.kind==='play'&&['Ultra Ball','Judge',"Professor's Research","Lillie's Determination"].includes(cards[option.card]?.rule))score=-30;
+      }
+    }
     if (strategy === 'easy' && decision.prompt === 'action' && option.kind === 'attack') score += score > 0 ? 85 : 0;
     if (score > best) {
       best = score;
