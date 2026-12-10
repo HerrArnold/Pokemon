@@ -36,7 +36,7 @@ async function renderMiniPage(page, mount, resume){
     if(page==='standardTutorial') {
       const {mountStandardLearning}=await import('./standard-tcg-learning.js');
       const who=TCGAccount.name;
-      if(mount.isConnected&&TCGAccount.admin)mountStandardLearning(mount,{load:()=>read()[who]?.standardTutorial||[],save:ids=>{if(!TCGAccount.admin||TCGAccount.name!==who)return;const profiles=read();const p=profiles[who]??={};p.standardTutorial=ids;TCGStore.setItem('tcg-v21-profiles',JSON.stringify(profiles));}});
+      if(mount.isConnected&&TCGAccount.admin)mountStandardLearning(mount,{load:()=>read()[who]?.standardTutorial||[],save:ids=>{if(!TCGAccount.admin||TCGAccount.name!==who)return;const profiles=read();const p=profiles[who]??={};p.standardTutorial=ids;TCGStore.setItem('tcg-v21-profiles',JSON.stringify(profiles));},onPractice:async done=>{const {auraJabMission}=await import('./standard-tcg-scenarios.js');const {startStandardTutorial}=await import('./mini-tcg-board.js');if(mount.isConnected&&TCGAccount.admin)await startStandardTutorial(auraJabMission(done),()=>{});}});
     } else if(page==='standardDecks') {
       const {mountStandardDeckLibrary}=await import('./standard-tcg-library.js');
       if(mount.isConnected)mountStandardDeckLibrary(mount);
