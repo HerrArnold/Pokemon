@@ -513,6 +513,23 @@ function academyCopyReady(state,p){
     !miniAttackLocked(p.active,0,state.turn) &&
     !missingEnergy(p.active,cardOf(p.active).attacks[0].cost,state);
 }
+function slowkingCopyScore(state,p,q,id,index){
+  if(!id||!p.active||!q.active||!pokemon(id)||cards[id].ruleBox||id==='SCR/58')return -10;
+  const a=p.active,t=q.active;
+  const score=(u,n)=>{const d=damageAmount(state,a,u,n);return Math.min(d,remainingHp(state,u))+(d>=remainingHp(state,u)?110*(cardOf(u).prizeValue??1):0);};
+  const bench=benched(q);
+  const counters=state.stadium?.id==='PFL/85'?0:Math.max(0,...bench.map(u=>Math.min(50,remainingHp(state,u))+(remainingHp(state,u)<=50?100*(cardOf(u).prizeValue??1):0)));
+  if(id==='SFA/47')return field(q).map(u=>score(u,110)).sort((x,y)=>y-x).slice(0,3).reduce((x,y)=>x+y,0)-65;
+  if(id==='DRI/78'&&index===1)return Math.max(0,...bench.filter(u=>cardOf(u).ruleBox&&(cardOf(u).prizeValue??1)>=2).map(u=>score(u,210)))-65;
+  if(id==='PBL/41')return score(t,100)+counters;
+  if(id==='POR/52'&&index===1)return score(t,100)+55-(remainingHp(state,a)<=70?180:45);
+  if(id==='CRI/61'&&index===1)return score(t,a.energy.filter(e=>providesMiniEnergy(a,e,'M')).length>=3?300:150);
+  return score(t,cards[id].attacks[index]?.damage??0);
+}
+function slowkingTemplateValue(state,p,q,id){
+  if(!id||!pokemon(id)||cards[id].ruleBox||id==='SCR/58')return -10;
+  return Math.max(...cards[id].attacks.map((_,i)=>slowkingCopyScore(state,p,q,id,i)));
+}
 function academyCopyValue(id){
   return pokemon(id)&&!cards[id].ruleBox&&id!=='SCR/58'
     ? Math.max(0,...cards[id].attacks.map(a=>a.damage),id==='SFA/47'?110:0,id==='DRI/78'?100:0):0;
@@ -932,10 +949,14 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       const useful=normal<remainingHp(state,target)&&boosted>=remainingHp(state,target);
       return option.kind==='pass'?(useful?0:10):(useful?10:0);
     }
-    if(prompt==='copyAttack')return option.attack?.damage??-1;
+    if(prompt==='copyAttack'){
+      if(p.deckId==='slowking'&&strategy!=='easy')return slowkingCopyScore(state,p,q,id,option.attackIndex??0);
+      return option.attack?.damage??-1;
+    }
+    if(prompt==='searchTop'&&p.deckId==='slowking'&&strategy!=='easy'&&academyCopyReady(state,p))return id?slowkingTemplateValue(state,p,q,id):-10;
     if(prompt==='topDeck'){
       if(p.deckId==='slowking'&&strategy!=='easy'&&academyCopyReady(state,p)&&p.hand.some(x=>academyCopyValue(x)>=60))
-        return id?academyCopyValue(id)+1:-10;
+        return id?slowkingTemplateValue(state,p,q,id):-10;
       return id?Math.max(academyCopyReady(state,p)?academyCopyValue(id)+10:0,academyProtectValue(state,p,q,id),1):-5;
     }
     if(prompt==='heal')return u?.damage??-1;
