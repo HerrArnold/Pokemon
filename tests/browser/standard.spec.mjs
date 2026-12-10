@@ -233,3 +233,29 @@ test('Catch repeatedly plays cards after interrupted drag and refreshed board',a
  expect(await page.evaluate(()=>window.testPlayed)).toEqual([[20,0],[19,0],[18,0]]);
  }finally{await context.close();}
 });
+
+test('Catch adaptive hand fits 2 to 30 cards in portrait and landscape and plays from every row',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(()=>{
+  window.testPlayed=[];
+  document.getElementById('home').hidden=true;document.getElementById('arena').hidden=false;
+  window.catchHandFixture=n=>render({state:{winner:null,turn:0,goal:{points:6},players:[{hand:Array.from({length:n},(_,i)=>({id:i+1,type:'grass'})),caught:[]},{hand:[],caught:[]}],board:data.pokemon.slice(0,4).map(card=>({card,attached:[[],[]]})),discard:[]},canPlay:()=>true,play:(id,slot)=>window.testPlayed.push([id,slot]),logs:[]});
+ });
+ for(const viewport of [{width:412,height:915},{width:915,height:412},{width:1280,height:800}]){
+  await page.setViewportSize(viewport);
+  for(const n of [2,5,10,15,20,30]){
+   await page.evaluate(n=>window.catchHandFixture(n),n);
+   const hand=page.locator('#hand');
+   await expect.poll(()=>hand.evaluate(e=>{const b=e.getBoundingClientRect();return [...e.querySelectorAll('.handcard')].every(c=>{const r=c.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;});})).toBe(true);
+   const rows=await hand.locator('.handcard').evaluateAll(cs=>{const seen=new Set();return cs.flatMap((c,i)=>{const y=Math.round(c.getBoundingClientRect().top);if(seen.has(y))return [];seen.add(y);return [i];});});
+   for(const i of rows){
+    const b=await hand.locator('.handcard').nth(i).boundingBox(),t=await page.locator('#board .slot').first().boundingBox();
+    const before=await page.evaluate(()=>window.testPlayed.length);
+    await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(t.x+t.width/2,t.y+t.height/2,{steps:8});await page.mouse.up();
+    await expect.poll(()=>page.evaluate(()=>window.testPlayed.length)).toBe(before+1);
+    expect(await page.evaluate(()=>window.testPlayed.at(-1))).toEqual([i+1,0]);
+   }
+  }
+ }
+});
