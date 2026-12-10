@@ -46,6 +46,13 @@ export const maxHp = (state, unit) => cardOf(unit).hp - (state.stadium?.id === '
 export const remainingHp = (state, unit) => maxHp(state, unit) - unit.damage;
 export const active = (state, unit) => state.players[unit.owner].active === unit;
 
+export function blocksAttackEffect(state, target, attackerOwner = state.current) {
+  return Boolean(state.resolvingAttack && target?.owner !== attackerOwner && target?.stack &&
+    (hasMiniTurnEffect(target, 'attackProtection', state.turn) ||
+     target.energy?.includes('TEF/161') ||
+     (cardOf(target).type === 'Fighting' && target.energy?.includes('POR/87'))));
+}
+
 export function attackDamage(state, attacker, target, base, { ignoreWeakness = false, ignoreResistance = false, ignoreTargetEffects = false } = {}) {
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
   if (!base) return result;
@@ -289,13 +296,15 @@ function rulesFor(state) {
         options: [{ kind: 'confirm' }],
       };
     },
-    switch: (player, target) => switchActive(state, player, target),
+    switch: (player, target) => { if (!blocksAttackEffect(state, player.active, p.index) && !blocksAttackEffect(state, target, p.index)) switchActive(state, player, target); },
     bench: (player, id) => bench(state, player, id),
     evolve: (target, id, fromHand = false) => evolve(r, target, id, fromHand),
     returnUnit(player, unit, zone) {
+      if (blocksAttackEffect(state, unit, p.index)) return false;
       const departing = removeFromField(player, unit);
       player[zone].push(...departing);
       state.motion?.push({ kind: 'returnUnit', player: player.index, unit: unit.id, cards: departing, zone });
+      return true;
     },
     providesEnergy: (unit, id, symbol) => [...energyUnits(unit, id, state)].some(type => type === symbol || type === '*'),
     energyCount: (unit, symbol) => unit.energy.reduce((sum, id) => sum + [...energyUnits(unit, id, state)].filter(type => symbol === '*' || type === symbol || type === '*').length, 0),
@@ -315,12 +324,12 @@ function rulesFor(state) {
     },
     inflict(target, condition) {
       if (!active(state, target)) return;
-      if (state.resolvingAttack && target.owner !== p.index && (hasMiniTurnEffect(target, 'attackProtection', state.turn) || target.energy.includes('TEF/161') || (cardOf(target).type === 'Fighting' && target.energy.includes('POR/87')))) return;
+      if (blocksAttackEffect(state, target, p.index)) return;
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
     },
     affect(subject, kind, { turn = state.turn + 1, amount, stack, attackIndex } = {}) {
-      if (state.resolvingAttack && subject.owner === q.index && (hasMiniTurnEffect(subject, 'attackProtection', state.turn) || subject.energy?.includes('TEF/161') || (subject.energy?.includes('POR/87') && cardOf(subject).type === 'Fighting'))) return;
+      if (blocksAttackEffect(state, subject, p.index)) return;
       applyMiniTurnEffect(subject, kind, turn, { source: r.source, amount, stack, attackIndex });
       if (kind === 'attackLock' && state.motion) {
         const card = cardOf(subject);
@@ -334,7 +343,7 @@ function rulesFor(state) {
       if (picked) r.affect(target, 'attackLock', { attackIndex: picked.attackIndex });
     },
     placeCounters(target, points) {
-      if (target.owner !== p.index && ((state.resolvingAttack && (target.energy.includes('TEF/161') || (cardOf(target).type === 'Fighting' && target.energy.includes('POR/87')))) ||
+      if (target.owner !== p.index && (blocksAttackEffect(state, target, p.index) ||
           (state.stadium?.id === 'PFL/85' && !active(state, target)))) return false;
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
