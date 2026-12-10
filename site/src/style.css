@@ -953,3 +953,18 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
   .standardTcgField .miniBenchStandard,.standardTcgField .miniBenchExpanded { min-width:0; gap:3px; }
   .standardTcgField .miniEmpty { font-size:.62rem; }
 }
+
+/* Expanded Standard bench: preserve the entire table on short landscape screens. */
+@media (orientation:landscape) {
+ .standardTcgField:has(.miniBenchExpanded) {
+   --mini-card: clamp(36px,min(7vw,6.2dvh),92px);
+   --mini-hand-card: clamp(36px,min(6vw,6.4dvh),82px);
+   grid-template-rows:auto auto auto clamp(12px,2vh,26px) auto auto auto;
+   row-gap:2px;
+ }
+ .standardTcgField:has(.miniBenchExpanded) .miniBenchExpanded { gap:4px 8px; }
+}
+@media(max-width:640px) and (orientation:portrait) {
+ .standardTcgField .miniPrices h2 { font-size:.62rem; word-break:normal; overflow-wrap:normal; hyphens:auto; }
+ .standardTcgField .miniPile small { font-size:.56rem; overflow-wrap:normal; hyphens:auto; }
+}
