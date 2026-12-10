@@ -1229,3 +1229,49 @@ test('Basic Box AI uses Area Zero only with a beneficial Tera board and takes We
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
  }
 });
+
+test('Slowking AI establishes two evolution lines and funds Inspiration Search',()=>{
+ const main=u('MEG/104',0),slow=u('SCR/58',0,{energy:['MEE/13']});
+ const p=player(0,main,[slow,null,null,null,null]);p.deckId='slowking';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q),options=['SFA/47','SSP/76','SCR/57'].map(card=>({kind:'card',card}));
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),2);
+  const actions=[{kind:'attach',card:'MEE/13',target:main},{kind:'attach',card:'MEE/13',target:slow}];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:actions},strategy),1);
+ }
+});
+test('Slowking AI selects Kyurem for multiple knockouts and preserves prepared top card',()=>{
+ const main=u('SCR/58',0,{energy:['MEE/13','MEE/13']}),draw=u('MEG/104',0);
+ const p=player(0,main,[draw]);p.deckId='slowking';p.hand=['CRI/61','SFA/47'];p.deck=Array(12).fill('MEE/13');
+ const q=player(1,u('MEG/54',1),[u('MEG/54',1),u('SCR/57',1)]);
+ const state=board(p,q,'SFA/54');
+ for(const strategy of ['tempo','pro']){
+  const options=p.hand.map(card=>({kind:'card',card}));
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'topDeck',options},strategy),1);
+  p.knownTop=['SFA/47'];
+  const actions=[{kind:'ability',card:'MEG/104',target:draw},{kind:'attack',card:'SCR/58',attackIndex:0,attack:{cost:'PC',damage:0}}];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:actions},strategy),1);
+ }
+});
+test('Slowking AI selects attainable multi-prize snipe and counter knockouts',()=>{
+ const main=u('SCR/58',0),p=player(0,main);p.deckId='slowking';
+ const large=u('MEG/104',1),small=u('MEG/54',1),ex=u('SSP/76',1,{damage:50});
+ const q=player(1,u('MEG/56',1),[large,small,ex]);
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  const options=[large,ex].map(target=>({kind:'target',target}));
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'snipe',options,context:{copyDamage:210,attacker:main}},strategy),1);
+  small.damage=20;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',options:[large,small].map(target=>({kind:'target',target})),context:{counterDamage:50}},strategy),1);
+ }
+});
+test('Slowking AI retreats to a funded copy attacker when Night Academy can prepare a multi-knockout',()=>{
+ const main=u('MEG/104',0),slow=u('SCR/58',0,{energy:['MEE/13','MEE/13']});
+ const p=player(0,main,[slow]);p.deckId='slowking';p.hand=['SFA/47'];
+ const q=player(1,u('MEG/54',1),[u('SCR/57',1),u('MEG/54',1)]);
+ const state=board(p,q,'SFA/54');state.usedStadium=new Set();
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:[{kind:'end'},{kind:'retreat',target:slow,payment:[]}]},strategy),1);
+ }
+});
