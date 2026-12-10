@@ -351,6 +351,21 @@ function bestAttack(state, player, opponent, unit, { includeUnready = false, mov
   }));
 }
 
+function boxTransferValue(state,p,q,from,index,to){
+  const id=from.energy[index];
+  if(!id||!basicEnergy(id)||from===to)return -1000;
+  const stripped={...from,energy:from.energy.filter((_,i)=>i!==index)};
+  const charged={...to,energy:[...to.energy,id]};
+  const before=bestAttack(state,p,q,to),after=bestAttack(state,p,q,charged);
+  const loss=Math.max(0,bestAttack(state,p,q,from)-bestAttack(state,p,q,stripped));
+  const hp=q.active?remainingHp(state,q.active):Infinity;
+  const gap=Math.max(0,...cardOf(to).attacks.map(a=>missingEnergy(to,a.cost,state)-missingEnergy(charged,a.cost,state)));
+  return (after-before)*.8+gap*35-loss*(from===p.active?1.5:.8)+(after>=hp&&before<hp?180:0)+(to===p.active&&gap?30:0)-(gap===0?80:0);
+}
+function boxBestTransfer(state,p,q,from,index){
+  return Math.max(-1000,...field(p).filter(to=>to!==from).map(to=>boxTransferValue(state,p,q,from,index,to)));
+}
+
 function attachmentValue(state, player, opponent, unit, id, strategy) {
   const unready = bestAttack(state, player, opponent, unit);
   const withEnergy = { ...unit, energy: [...unit.energy, id] };
@@ -691,6 +706,10 @@ function trainerValue(state, p, q, a, strategy) {
       if(rule==='Night Stretcher')return p.discard.some(id=>field(p).some(u=>nextStage(p,u)===id))?420: hand<12&&p.discard.some(id=>pokemon(id)||basicEnergy(id))?245:-10;
       if(rule==='Judge'||rule==="Professor's Research"||rule==="Lillie's Determination")return hand>=7?-50:285;
     }
+    if(p.deckId==='basic-box'&&strategy!=='easy'&&rule==='Energy Switch'){
+      const score=Math.max(-1000,...field(p).flatMap(from=>from.energy.map((_,i)=>boxBestTransfer(state,p,q,from,i))));
+      return score>40?300+Math.min(230,score):-20;
+    }
     switch(rule){
       case 'Buddy-Buddy Poffin': case 'Precious Trolley': return room>=2?390:room?260:-5;
       case 'Cyrano': return hand<7?350:150;
@@ -900,6 +919,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     const canKo = bestAttack(state, p, { ...q, active: u }, p.active) >= remainingHp(state, u);
     const currentKo = bestAttack(state, p, q, p.active) >= remainingHp(state, q.active);
     return canKo ? 180 + value : (currentKo ? -10 : 45 - value * 0.2);
+  }
+  if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'){
+    if(prompt==='energySwitchFrom')return u?Math.max(-1000,...u.energy.map((_,i)=>boxBestTransfer(state,p,q,u,i))):0;
+    if(prompt==='transferAttached'&&context?.energySwitch)return boxBestTransfer(state,p,q,context.from,option.index);
+    if(prompt==='energySwitchTo'&&context?.energySwitch&&u)return boxTransferValue(state,p,q,context.from,context.index,u);
   }
   if (prompt === 'cyclone') return option.kind === 'pass' ? 1 : q.active.energy.length >= 2 && benched(q).every(v => v.energy.length === 0) ? 2 : 0;
   if ((prompt === 'recoverEnergy' || prompt === 'transferAttached') && context?.target && option.kind !== 'pass') {
