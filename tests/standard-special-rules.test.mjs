@@ -947,3 +947,34 @@ test('Metal Hammer AI discards energy only when bonus damage secures knockout',(
   q.active.damage=0;assert.equal(chooseMiniTcgAction(state,d,strategy),0);
  }
 });
+
+test('Dragapult AI opens with Budew and prioritizes three Dreepy lines',()=>{
+ const p=player(0,u('ASC/16',0),Array(5).fill(null));p.deckId='dragapult-hammers';
+ const q=player(1,u('PBL/65',1));q.deckId='mega-excadrill';
+ const state=board(p,q);
+ const options=['ASC/142','ASC/99','TEF/128','ASC/158','ASC/16'].map(card=>({kind:'card',card}));
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'starter',options},strategy),4);
+  p.bench.fill(null);
+  const choices=[...options,{kind:'pass'}];
+  for(const expected of ['ASC/158','ASC/158','ASC/158','ASC/99','TEF/128']){
+   const chosen=choices[chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options:choices},strategy)];
+   assert.equal(chosen.card,expected);
+   p.bench[p.bench.indexOf(null)]=u(chosen.card,0);
+  }
+ }
+});
+test('Dragapult AI develops Drakloak without energy and retains last unready draw engine',()=>{
+ const a=u('ASC/16',0),b=u('ASC/158',0),d=u('ASC/159',0,{stack:['ASC/158','ASC/159']});
+ const p=player(0,a,[b,d]);p.deckId='dragapult-hammers';
+ const q=player(1,u('PBL/65',1));q.deckId='mega-excadrill';
+ const state=board(p,q);
+ const options=[{kind:'end'},{kind:'evolve',card:'ASC/160',target:d},{kind:'evolve',card:'ASC/159',target:b}];
+ for(const strategy of ['tempo','pro']){
+  d.energy=[];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),2);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:options.slice(0,2)},strategy),0);
+  d.energy=['MEE/2','MEE/5'];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:options.slice(0,2)},strategy),1);
+ }
+});
