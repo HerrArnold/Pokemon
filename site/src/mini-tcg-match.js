@@ -49,6 +49,7 @@ export const active = (state, unit) => state.players[unit.owner].active === unit
 export function attackDamage(state, attacker, target, base, { ignoreWeakness = false, ignoreResistance = false, ignoreTargetEffects = false } = {}) {
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
   if (!base) return result;
+  if (!ignoreTargetEffects && attacker.owner !== target.owner && hasMiniTurnEffect(target, 'attackProtection', state.turn)) { result.total = 0; return result; }
   if (!active(state, target)) {
     if (cardOf(target).tera || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && [state.players[target.owner]?.active,...(state.players[target.owner]?.bench??[])].some(u => u?.stack.at(-1) === 'DRI/10'))) result.total = 0;
     return result;
@@ -314,12 +315,12 @@ function rulesFor(state) {
     },
     inflict(target, condition) {
       if (!active(state, target)) return;
-      if (state.resolvingAttack && target.owner !== p.index && (target.energy.includes('TEF/161') || (cardOf(target).type === 'Fighting' && target.energy.includes('POR/87')))) return;
+      if (state.resolvingAttack && target.owner !== p.index && (hasMiniTurnEffect(target, 'attackProtection', state.turn) || target.energy.includes('TEF/161') || (cardOf(target).type === 'Fighting' && target.energy.includes('POR/87')))) return;
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
     },
     affect(subject, kind, { turn = state.turn + 1, amount, stack, attackIndex } = {}) {
-      if (state.resolvingAttack && subject.owner === q.index && (subject.energy?.includes('TEF/161') || (subject.energy?.includes('POR/87') && cardOf(subject).type === 'Fighting'))) return;
+      if (state.resolvingAttack && subject.owner === q.index && (hasMiniTurnEffect(subject, 'attackProtection', state.turn) || subject.energy?.includes('TEF/161') || (subject.energy?.includes('POR/87') && cardOf(subject).type === 'Fighting'))) return;
       applyMiniTurnEffect(subject, kind, turn, { source: r.source, amount, stack, attackIndex });
       if (kind === 'attackLock' && state.motion) {
         const card = cardOf(subject);
