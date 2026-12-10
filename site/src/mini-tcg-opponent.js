@@ -216,6 +216,28 @@ function unitValue(state, player, opponent, unit, strategy) {
     (opponent.active && cardOf(opponent.active).type === card.weakness ? 10 : 0);
 }
 
+// Reserve bench slots for the energy engine and an attacker before optional support.
+// Only public board information is used; search candidates come from legal options.
+function excadrillBenchValue(state,p,q,id) {
+  const units=field(p);
+  const engine=units.filter(u=>['TEF/113','TEF/114'].includes(candidateId(u))).length;
+  const attackers=units.filter(u=>['PBL/46','PBL/65','CRI/61'].includes(candidateId(u))).length;
+  const genesect=units.some(u=>candidateId(u)==='BLK/67');
+  const room=p.bench.filter(u=>!u).length;
+  const reserve=Math.max(0,2-engine)+Number(!attackers);
+  if(id==='TEF/113')return engine===0?180:engine===1?145:engine===2&&room>1?46:-20;
+  if(id==='PBL/46')return attackers===0?170:attackers===1&&room>Math.max(0,2-engine)?95:-15;
+  if(id==='BLK/67')return genesect?-30:room>reserve?130:25;
+  if(id==='DRI/10'){
+    const dragapult=field(q).some(u=>['ASC/158','ASC/159','ASC/160'].includes(candidateId(u)));
+    // Shaymin prevents attack damage, not Dragapult's placed damage counters.
+    const benchDamage=!dragapult&&field(q).some(u=>['ASC/142'].includes(candidateId(u)));
+    return !units.some(u=>candidateId(u)===id)&&room>reserve&&benchDamage?105:-25;
+  }
+  if(id==='ASC/142')return !units.some(u=>candidateId(u)===id)&&room>reserve&&p.hand.length<=3?72:-20;
+  return -10;
+}
+
 function chooseCard(state, player, opponent, id, strategy) {
   const c = cards[id];
   const fieldCards = field(player);
@@ -324,6 +346,10 @@ function actionValue(state, p, q, a, strategy) {
   switch (a.kind) {
     case 'end': return 0;
     case 'bench': {
+      if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy') {
+        const value=excadrillBenchValue(state,p,q,a.card);
+        return value>0?240+value:emergencyBench(state,p,q)?330:-10;
+      }
       if (strategy === 'pro' && p.deckId === 'bug-out') {
         if (bugReserves.has(a.card)) {
           return emergencyBench(state, p, q) && !p.hand.some(id => basic(id) && !bugReserves.has(id)) ? 365 : -25;
@@ -523,6 +549,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       (strategy === 'pro' && p.deckId === 'bug-out' && bugReserves.has(id) ? 80 : 0);
   }
   if (prompt === 'openingBench' || prompt === 'searchBench') {
+    if (state.format==='standard' && p.deckId==='mega-excadrill' && strategy!=='easy') return option.kind==='pass'?0:excadrillBenchValue(state,p,q,id);
     if (strategy === 'pro' && p.deckId === 'bug-out') {
       if (option.kind === 'pass') return 14;
       if (bugReserves.has(id)) return emergencyBench(state, p, q) ? 32 : -35;
