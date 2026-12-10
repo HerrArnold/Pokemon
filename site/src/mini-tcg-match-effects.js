@@ -258,7 +258,7 @@ export const trainers = {
     yield* take(r, 'hand', 'discard', any, 2, id => r.p.discard.push(id));
     yield* searchHand(r, r.pokemon);
   }),
-  Gloria: effect(r => r.space(r.p) && deckHasCards(r), function* (r) { yield* searchBench(r, r.basic, 3); }),
+  Gloria: effect(r => r.space(r.p) && deckHasCards(r), function* (r) { yield* searchBench(r, id => r.basic(id) && !r.cards[id].ruleBox, 3); }),
   "Brock's Scouting": effect(deckHasCards, function* (r) {
     const first = yield* r.pickCards(r.p, 'searchHand', 'deck', r.pokemon, true);
     const found = [];
