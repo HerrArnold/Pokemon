@@ -610,3 +610,44 @@ test('Standard tutorial: ten missions, wrong answers, persistent progress and re
  expect(await page.evaluate(()=>window.savedTutorial.length)).toBe(10);
  expect(errors).toEqual([]);
 });
+
+test('Aura Jab practical tutorial on real board: failed and successful attempts',async({page})=>{
+ test.setTimeout(120000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const home=document.getElementById('home');home.replaceChildren();
+  const mount=document.createElement('section');home.append(mount);
+  const {mountStandardLearning}=await import('/src/standard-tcg-learning.js');
+  const {auraJabMission}=await import('/src/standard-tcg-scenarios.js');
+  const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
+  window.savedTutorial=[];
+  mountStandardLearning(mount,{load:()=>window.savedTutorial,save:ids=>{window.savedTutorial=ids;},onPractice:done=>startStandardTutorial(auraJabMission(done),()=>{})});
+ });
+ async function begin(){
+  await page.locator('[data-standard-answer="0"]').click();
+  await page.getByRole('button',{name:'Jetzt auf dem Spielfeld üben'}).click();
+  await expect(page.locator('.standardTcgField')).toBeVisible();
+  await expect(page.locator('.miniOnlineTimers')).toHaveCount(0);
+  await expect(page.locator('.miniPracticeHint')).toContainText('Aura-Hieb');
+ }
+ await page.locator('[data-standard-mission="optional"]').click();
+ await begin();
+ await page.getByRole('button',{name:'Zug beenden',exact:true}).click();
+ await expect(page.locator('.miniLessonFeedback')).toHaveText('Versuche die Mission erneut.');
+ expect(await page.evaluate(()=>window.savedTutorial)).toEqual([]);
+ await begin();
+ await page.locator('.miniYourActive [data-inspect]').click();
+ await page.locator('#modal').getByRole('button',{name:'Aura-Hieb',exact:true}).click();
+ for(let i=0;i<3;i++){
+  const choice=page.locator('.miniEffectDialog[open] .miniPoolEligible').first();
+  await expect(choice).toBeVisible({timeout:20000});
+  await choice.click();
+ }
+ await expect(page.locator('.miniLessonFeedback')).toHaveText('Mission geschafft!',{timeout:30000});
+ expect(await page.evaluate(()=>window.savedTutorial)).toEqual(['optional']);
+ await page.locator('[data-standard-back]').click();
+ await expect(page.locator('[data-standard-mission="optional"]')).toContainText('Abgeschlossen');
+ expect(errors).toEqual([]);
+});
