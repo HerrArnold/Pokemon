@@ -142,3 +142,46 @@ test('overflowing playable hand: mouse and real touch scroll without playing',as
  await expect(page.locator('#modal')).not.toBeVisible();
  }finally{await context.close();}
 });
+
+for(const mode of ['catch','mes']){
+ test(mode+' overflowing hand supports touch and mouse without playing',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:412,height:915},hasTouch:true,isMobile:true});
+ const page=await context.newPage();
+ try{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(mode=>{
+  window.testPlayed=[];
+  if(mode==='catch'){
+   const hand=Array.from({length:20},(_,i)=>({id:i+1,type:'grass'}));
+   document.getElementById('home').hidden=true;document.getElementById('arena').hidden=false;
+   render({state:{winner:null,turn:0,goal:{points:6},players:[{hand,caught:[]},{hand:[],caught:[]}],board:data.pokemon.slice(0,4).map(card=>({card,attached:[[],[]]})),discard:[]},canPlay:()=>true,play:(...a)=>window.testPlayed.push(a),logs:[]});
+  }else{
+   const engine=MESEngine.create(['grass','lightning'],0);
+   engine.state.players[0].hand=Array.from({length:20},(_,i)=>({...MESEngine.cards.Myrapla,id:100+i}));
+   const players=engine.state.players.map(p=>({...p,deckCount:p.deck.length,handCount:p.hand.length}));
+   TCGMESOnline.render(document.body,{id:'mes-hand-fixture',you:0,names:['Test','Computer'],serverNow:Date.now(),revision:1,phase:'play',paused:false,turn:0,round:2,game:{players,pending:null},legal:engine.legal(),startAt:Date.now()-1000,actionAt:Date.now()+30000,endAt:Date.now()+900000},(...a)=>window.testPlayed.push(a));
+  }
+ },mode);
+ const strip=page.locator(mode==='catch'?'#hand':'#mesOnlineHand');
+ const cards=strip.locator(mode==='catch'?'.handcard':'.mesHandCard');
+ await expect(cards).toHaveCount(20);
+ expect(await strip.evaluate(e=>e.scrollWidth>e.clientWidth)).toBe(true);
+ const b=await cards.nth(1).boundingBox();
+ const x=b.x+b.width/2,y=b.y+b.height/2;
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-65,y,{steps:10});await page.mouse.up();
+ expect(await strip.evaluate(e=>e.scrollLeft)).toBeGreaterThan(15);
+ expect(await page.evaluate(()=>window.testPlayed.length)).toBe(0);
+ await expect(page.locator('#modal')).not.toBeVisible();
+ const session=await context.newCDPSession(page);
+ const box=await strip.boundingBox(),tx=box.x+box.width*.65,ty=box.y+box.height*.45;
+ const before=await strip.evaluate(e=>e.scrollLeft);
+ await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tx,y:ty}]});
+ for(let i=1;i<=8;i++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:tx-8*i,y:ty}]});
+ await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ expect(await strip.evaluate(e=>e.scrollLeft)).toBeGreaterThan(before+15);
+ expect(await page.evaluate(()=>window.testPlayed.length)).toBe(0);
+ await expect(page.locator('#modal')).not.toBeVisible();
+ }finally{await context.close();}
+ });
+}
