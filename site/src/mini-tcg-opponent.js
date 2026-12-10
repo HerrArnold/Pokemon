@@ -117,6 +117,18 @@ function attackValue(state, player, unit, attack, index, opponent) {
     case 'JTG/98': base=Math.max(0,...bench.filter(u=>cardOf(u).species.startsWith("N's ")).flatMap(u=>cardOf(u).attacks.map(a=>a.damage)));break;
     case 'SFA/39': base=60*((state.setup?.prizeCount??3)-opponent.prizes.length);break;
     case 'MEG/104': bonus=45;break;
+    case 'TEF/123':
+      if(index===0)bonus=player.hand.length<4&&player.deck.length>6?85:0;
+      else {
+        const n=field(player).reduce((sum,u)=>sum+u.energy.filter(basicEnergy).length,0);
+        const hp=remainingHp(state,target);
+        base=70*Math.min(n,Math.ceil(hp/70));
+        penalty=Math.min(n,Math.ceil(hp/70))*8;
+      }
+      break;
+    case 'TWM/64':
+      if(index===1&&unit.energy.length>=3&&benched(opponent).some(u=>damageAmount(state,unit,u,120)>=remainingHp(state,u)))bonus=65;
+      break;
     case 'MEG/77': if(index===0)bonus+=Math.min(3,player.discard.filter(basicEnergy).length)*18;break;
     case 'PBL/46':
       if(index===0&&player.deck.length&&player.deckId==='mega-excadrill'){
@@ -648,6 +660,14 @@ function actionValue(state, p, q, a, strategy) {
     case 'retreat': {
       const current = bestAttack(state, p, q, p.active);
       const after = bestAttack(state, p, q, a.target, { moved: true });
+      if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&q.active){
+        const hp=remainingHp(state,q.active);
+        const currentPrize=cardOf(p.active).prizeValue??1,targetPrize=cardOf(a.target).prizeValue??1;
+        const blocked=p.active.confused||p.active.asleep||p.active.paralyzed;
+        if(after>=hp&&(current<hp||blocked))return 475-a.payment.length*20;
+        if(after>=hp&&current>=hp&&targetPrize<currentPrize)return 440-a.payment.length*20;
+        if(current>=hp&&after>=hp&&targetPrize>currentPrize&&!blocked)return -20;
+      }
       if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&q.active){
         const hp=remainingHp(state,q.active);
         const ready=!p.active.confused&&!p.active.asleep&&!p.active.paralyzed;
@@ -899,6 +919,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
     if (!u) return -1;
+    if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&q.active){
+      const power=bestAttack(state,p,q,u,{moved:true}),hp=remainingHp(state,q.active);
+      const prize=cardOf(u).prizeValue??1;
+      return unitValue(state,p,q,u,strategy)+Math.min(power,hp)*.65+(power>=hp?330-65*(prize-1):0);
+    }
     if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&q.active){
       const damage=bestAttack(state,p,q,u,{moved:true});
       const prize=cardOf(u).prizeValue??1;
