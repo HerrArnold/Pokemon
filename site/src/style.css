@@ -968,3 +968,11 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
  .standardTcgField .miniPrices h2 { font-size:.62rem; word-break:normal; overflow-wrap:normal; hyphens:auto; }
  .standardTcgField .miniPile small { font-size:.56rem; overflow-wrap:normal; hyphens:auto; }
 }
+
+/* Hand browsing: keep cards readable, scroll only the hand, lock pointer direction in JS. */
+#hand,.mesHand { overflow-x:auto;overflow-y:hidden;justify-content:safe center;touch-action:none;min-width:0;overscroll-behavior-x:contain; }
+#hand .handcard { flex:0 0 auto;max-width:none;width:auto;max-height:90%;margin:0 2px;transform:none; }
+.mesHand .mesHandCard { flex:0 0 auto;width:auto;aspect-ratio:5/7;max-height:94%;transform:none; }
+#hand .handcount,.mesHand .mesCount { position:sticky;left:0;bottom:0;flex:0 0 auto;align-self:flex-end;white-space:nowrap;pointer-events:none; }
+.miniOwnHandCards,.miniOwnHandCards button { touch-action:none;overscroll-behavior-x:contain; }
+#hand .handcard,.mesHand .mesHandCard,.miniOwnHandCards button { user-select:none;-webkit-user-select:none;-webkit-touch-callout:none; }
