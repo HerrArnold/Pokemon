@@ -127,7 +127,7 @@ function attackValue(state, player, unit, attack, index, opponent) {
       break;
     case 'PBL/65':
       if(index===1&&unit.energy.length>=5)base+=130;
-      if(index===0)bonus=opponent.deck.length<=2?1000:opponent.deck.length<=5?65:8;
+      if(index===0)bonus=opponent.deck.length<=5?65:8;
       break;
     case 'CRI/61':
       if(index===1&&unit.energy.filter(e=>providesMiniEnergy(unit,e,'M')).length>=3){
@@ -321,7 +321,7 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
     const safe=!opponent.active||publicThreat(state,opponent,unit)<remainingHp(state,unit);
     if(cid==='PBL/65'){
       if(n<3)points+=100+(isActive?45:0);
-      else if(n<5)points+=65+(isActive?25:0);
+      else if(n<5)points+=65+(isActive?25:0)+(n===4&&isActive?180:0);
       else points-=85;
       if(isActive&&opponent.active&&newlyReady>=remainingHp(state,opponent.active)&&unready<remainingHp(state,opponent.active))points+=120;
       if(!safe&&newlyReady<=unready)points-=100;
