@@ -78,9 +78,9 @@ for(const targetBench of [true,false]){
   m.state.stadium={id:'PFL/85',owner:1};
   pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
   pick(m,a=>a.kind==='ability'&&a.card==='TWM/95');
-  pick(m,a=>a.target===source);
+  if(m.decision.prompt==='moveCountersFrom')pick(m,a=>a.target?.id===source.id);
   const target=targetBench?q.bench[0]:q.active;
-  pick(m,a=>a.target===target);
+  pick(m,a=>a.target?.id===target.id);
   pick(m,a=>a.number===3);
   assert.equal(source.damage,targetBench?30:0);
   assert.equal(target.damage,targetBench?0:30);
