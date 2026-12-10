@@ -642,7 +642,7 @@ for(const count of [0,1,2,3]){
  });
 }
 
-import {auraJabMission,phantomDiveMission,megaPrizeMission,ignitionMission,conditionMission} from '../site/src/standard-tcg-scenarios.js';
+import {auraJabMission,phantomDiveMission,megaPrizeMission,ignitionMission,conditionMission,stadiumMission,trainerExamMission} from '../site/src/standard-tcg-scenarios.js';
 for(const n of [0,1,2,3]){
  test('Prepared Aura Jab tutorial: '+n+' attachments, goal only with three',()=>{
   const tutorial=auraJabMission(()=>{});
@@ -775,3 +775,51 @@ test('Condition tutorial: ending turn without Switch fails',()=>{
  pick(m,a=>a.kind==='end');
  assert.equal(t.goal(m.state),false);
 });
+
+test('Stadium tutorial disables Air Balloon without discarding it',()=>{
+ const t=stadiumMission(()=>{});
+ const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+ const q=m.state.players[1];
+ assert.equal(retreatCost(q.active,m.state),1);
+ pick(m,a=>a.kind==='stadium'&&a.card==='TWM/153');
+ assert.equal(retreatCost(q.active,m.state),3);
+ assert.equal(q.active.tool,'ASC/181');
+ assert.equal(t.goal(m.state),false);
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ assert.equal(t.goal(m.state),true);
+});
+test('Stadium tutorial attack alone is insufficient',()=>{
+ const t=stadiumMission(()=>{});
+ const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ assert.equal(t.goal(m.state),false);
+});
+for(const first of [4,5,6,0,3]){
+ test('Trainer exam: '+first+' counters on injured Riolu',()=>{
+  const t=trainerExamMission(()=>{});
+  const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+  const [p,q]=m.state.players;
+  assert.ok(p.active.paralyzed&&p.active.poison);
+  assert.equal(m.decision.options.some(a=>a.kind==='attack'||a.kind==='retreat'),false);
+  pick(m,a=>a.kind==='play'&&a.card==='MEG/130');
+  if(m.decision.prompt!=='action')pick(m,a=>a.target===p.bench[0]);
+  assert.equal(p.active.stack.at(-1),'ASC/160');
+  assert.ok(!p.bench[0].paralyzed&&!p.bench[0].poison);
+  assert.equal(m.decision.options.some(a=>a.kind==='attack'&&a.attackIndex===1),false);
+  pick(m,a=>a.kind==='attach'&&a.card==='HS/119'&&a.target===p.active);
+  const injured=q.bench[0],healthy=q.bench[1];
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===1);
+  for(let i=0;i<6;i++){
+   assert.equal(m.decision.prompt,'spreadCounter');
+   pick(m,a=>a.target===(i<first?injured:healthy));
+  }
+  let prizes=0;
+  while(m.decision?.prompt==='prize'){
+   assert.equal(t.goal(m.state),false);
+   pick(m,a=>a.kind==='prize');prizes++;
+  }
+  if(m.decision?.prompt==='promote')pick(m,a=>a.kind==='target');
+  assert.equal(prizes,first>=5?4:3);
+  assert.equal(t.goal(m.state),first>=5);
+ });
+}
