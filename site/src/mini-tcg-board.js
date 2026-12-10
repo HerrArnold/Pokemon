@@ -87,6 +87,10 @@ export function mountMiniTcgSetup(container, onExit, format = 'mini') {
   };
 }
 
+export function startStandardTutorial(tutorial,onExit) {
+  return start(['mega-lucario','dragapult-hammers'],{difficulty:'easy',format:'standard',tutorial,onExit});
+}
+
 export function startMiniTcgPractice(onExit) {
   start(['fire', 'grass'], { difficulty: 'easy', practice: true, onExit });
 }
@@ -361,9 +365,9 @@ function updateStandardClock(){
   }
 }
 
-async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini' } = {}) {
+async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini', tutorial = null } = {}) {
   stopStandardClock();
-  gameSettings = { decks, difficulty, practice, onExit, format, background: typeof ownBackground === 'function' ? ownBackground() : null };
+  gameSettings = { decks, difficulty, practice, onExit, format, tutorial, background: typeof ownBackground === 'function' ? ownBackground() : null };
   clearDrag();
   stopOpponent?.();
   stopOpponent = null;
@@ -378,11 +382,11 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
   document.body.append(root);
   $('home').hidden = true;
   const openingHands = practice && !tiebreaker ? [['BRS/24', 'BRS/21', 'HS/116', 'BRS/130'], ['BRS/6', 'BRS/120', 'HS/115', 'BRS/130']] : undefined;
-  const first = (format==='standard'||tiebreaker) ? await standardOpeningCoin(signalSource.signal,format) : practice || Math.random()<0.5 ? 0 : 1;
+  const first = tutorial ? 0 : (format==='standard'||tiebreaker) ? await standardOpeningCoin(signalSource.signal,format) : practice || Math.random()<0.5 ? 0 : 1;
   if(first===null||signalSource.signal.aborted)return;
-  match = createMiniTcgMatch(decks, { first, tiebreaker, captureMotion: true, openingHands, format });
+  match = createMiniTcgMatch(decks, { first, tiebreaker, captureMotion: true, openingHands, format, tutorialScenario: tutorial?.scenario });
   message = '';
-  if(format==='standard'){standardEndAt=Date.now()+1800000;standardActionAt=Date.now()+30000;standardClock=setInterval(updateStandardClock,250);}
+  if(format==='standard'&&!tutorial){standardEndAt=Date.now()+1800000;standardActionAt=Date.now()+30000;standardClock=setInterval(updateStandardClock,250);}
   render({ scheduleOpponent: false, showDialog: false });
   const draw = animateMiniTransfers(root, match.takeMotion(), backImage(), signalSource.signal);
   if (draw) {
@@ -677,6 +681,14 @@ async function play(index, announcement) {
     root.classList.add('miniResolving');
     await transfers;
     if (signal.aborted) return;
+  }
+  if (gameSettings.tutorial && (match.state.result || match.state.current !== 0)) {
+    const tutorial = gameSettings.tutorial;
+    const success = tutorial.goal(match.state);
+    busy = false;
+    leave('tutorial');
+    tutorial.onFinish(success);
+    return;
   }
   const next = match.decision;
   if (next?.prompt === 'publicReveal' || (next?.view?.kind === 'peek' && decision.source !== next.source)) {
@@ -1249,6 +1261,7 @@ function attackText(report) {
 }
 
 function practiceHint(decision) {
+  if(gameSettings.tutorial)return '<p class="miniPracticeHint">'+h(gameSettings.tutorial.hint)+'</p>';
   if (!gameSettings.practice || !decision || decision.player !== 0 || decision.prompt !== 'action') return '';
   let hint = 'Lege eine passende Energie an oder spiele eine markierte Karte. Wenn du fertig bist, beende den Zug.';
   if (match.state.turn === 1) hint = 'Du darfst schon Energie anlegen und Basis-Pokémon auf die Bank legen. Klicke danach auf «Zug beenden».';
@@ -1278,7 +1291,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   const level = miniDifficulties.find(entry => entry.id === gameSettings.difficulty);
   root.innerHTML = '<header class="miniHeader"><div><h1>' + title + '</h1>' + (level && !gameSettings.practice ?
     '<small class="miniGameLevel">Computer · ' + h(level.label) + '</small>' : '') +
-    '</div>' + ((online && !online.replay || state.format==='standard') ? timerMarkup() : '') + '<button type="button" data-mini-leave>' +
+    '</div>' + ((online && !online.replay || state.format==='standard'&&!gameSettings.tutorial) ? timerMarkup() : '') + '<button type="button" data-mini-leave>' +
     (online?.replay ? 'Schliessen' : online ? (online.snapshot.spectator ? 'Zuschauen beenden' : 'Verlassen') : (state.format==='standard'?'Zurück zum grossen TCG':'Zurück zum kleinen TCG')) + '</button></header>' +
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
@@ -1304,7 +1317,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   updateOnlineClock();
   updateStandardClock();
   for (const id of evolved) root.querySelector('[data-unit="' + id + '"] .miniSlotCard')?.classList.add('miniEvolutionFlash');
-  if (!online && scheduleOpponent && d?.player === 1) {
+  if (!online && !gameSettings.tutorial && scheduleOpponent && d?.player === 1) {
     const choose = (state, decision) => chooseMiniTcgAction(state, decision, gameSettings.difficulty);
     stopOpponent = queueMiniOpponent(root, match, choose, play, backImage());
   }
