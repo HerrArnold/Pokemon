@@ -278,7 +278,8 @@ export function renderMiniTcgOnline(snapshot, send) {
 
 // Local Standard start: the winner of the coin toss chooses the first player.
 async function standardOpeningCoin(signal, format = 'standard') {
-  root.innerHTML='<header class="miniHeader"><h1>'+ (format === 'standard' ? 'Grosses TCG' : 'Kleines TCG') +'</h1><button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Kopf oder Zahl?</h2><p>Wer richtig tippt, entscheidet, wer beginnt.</p><button class="primary" data-side="heads">Kopf</button> <button class="primary" data-side="tails">Zahl</button></section>';
+  const ownDeck = '<p class="miniCoinDeck"><strong>Dein Deck:</strong> ' + h(deckLabels[gameSettings.decks[0]]) + '</p>';
+  root.innerHTML='<header class="miniHeader"><h1>'+ (format === 'standard' ? 'Grosses TCG' : 'Kleines TCG') +'</h1><button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Kopf oder Zahl?</h2>'+ownDeck+'<p>Wer richtig tippt, entscheidet, wer beginnt.</p><button class="primary" data-side="heads">Kopf</button> <button class="primary" data-side="tails">Zahl</button></section>';
   root.querySelector('[data-mini-leave]').onclick=()=>leave('back');
   const choose=(selector,automatic)=>new Promise(resolve=>{
     const controls=[...root.querySelectorAll(selector)];
@@ -321,7 +322,7 @@ async function standardOpeningCoin(signal, format = 'standard') {
     await new Promise(resolve=>setTimeout(resolve,1200));
     return signal.aborted?null:first;
   }
-  root.querySelector('.miniOnlineCoin').innerHTML='<h2>Du hast den Münzwurf gewonnen!</h2><p>Möchtest du anfangen oder als Zweiter spielen?</p><button class="primary" data-first="0">Ich beginne</button> <button class="primary" data-first="1">Computer beginnt</button>';
+  root.querySelector('.miniOnlineCoin').innerHTML='<h2>Du hast den Münzwurf gewonnen!</h2>'+ownDeck+'<p>Möchtest du anfangen oder als Zweiter spielen?</p><button class="primary" data-first="0">Ich beginne</button> <button class="primary" data-first="1">Computer beginnt</button>';
   const first=await choose('[data-first]',()=>format!=='standard'||standardPrefersFirst(gameSettings.decks[0],gameSettings.decks[1])?'0':'1');
   return first===null?null:Number(first);
 }
