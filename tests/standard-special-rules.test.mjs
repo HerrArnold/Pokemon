@@ -416,3 +416,33 @@ for(const [label,activeEnergy,benchEnergy,shouldSwitch] of [
   assert.equal(q.bench[0],shouldSwitch?original:replacement);
  });
 }
+
+for(const [label,energy,protectedTarget] of [
+ ['no protection',[],false],
+ ['Mist Energy',['TEF/161'],true],
+ ['Rock Fighting Energy on non-Fighting Pokemon',['POR/87'],false],
+]){
+ test('Drapion poison and paralysis: '+label,()=>{
+  const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+  const attacker=u('POR/52',0,{id:930,energy:['MEE/7','MEE/7','MEE/7'],putOnTurn:0});
+  const target=u('MEG/104',1,{id:931,energy,putOnTurn:0});
+  p.active=attacker;q.active=target;
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===1);
+  assert.equal(Boolean(target.poison),!protectedTarget);
+  assert.equal(Boolean(target.paralyzed),!protectedTarget);
+  assert.equal(target.damage,protectedTarget?100:110);
+  assert.equal(attacker.damage,70);
+ });
+}
+test('Rock Fighting Energy prevents Drapion conditions on a Fighting Pokemon',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ p.active=u('POR/52',0,{id:932,energy:['MEE/7','MEE/7','MEE/7'],putOnTurn:0});
+ const target=u('MEG/77',1,{id:933,energy:['POR/87'],putOnTurn:0});
+ q.active=target;
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===1);
+ assert.ok(target.damage>0);
+ assert.equal(Boolean(target.poison),false);
+ assert.equal(Boolean(target.paralyzed),false);
+});
