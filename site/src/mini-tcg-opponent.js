@@ -410,6 +410,23 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       (benched(player).length || !active(state, unit))) points -= 45;
     if (player.deckId === 'bug-out' && (bugReserves.has(candidateId(unit)) || candidateId(unit) === 'DLR/28')) points -= 42;
   }
+  if(state.format==='standard'&&player.deckId==='slowking'&&strategy!=='easy'){
+    const cid=candidateId(unit),isActive=active(state,unit);
+    const gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
+    if(['SCR/57','SCR/58'].includes(cid)){
+      if(gap('PC')>0)points+=115+(cid==='SCR/58'?45:0)+(isActive?20:0)+(missingEnergy(withEnergy,'PC',state)===0?80:0);
+      else points-=200;
+      if(id==='POR/88'&&gap('PC')>0)points+=35;
+    }else if(cid==='MEG/104'){
+      if(gap('CCC')>0)points+=isActive?55:15;
+      else points-=180;
+      if(id==='POR/88')points-=100;
+    }else if(cid==='TWM/95'){
+      points+=cards[id].type==='Darkness'&&!unit.energy.some(e=>providesMiniEnergy(unit,e,'D'))?145:-180;
+    }else if(cid==='JTG/56'&&field(opponent).some(u=>cardOf(u).type==='Dragon')){
+      points+=gap('PC')>0?90:-180;
+    }else points-=180;
+  }
   if(state.format==='standard'&&player.deckId==='basic-box'&&strategy!=='easy'){
     const cid=candidateId(unit),isActive=active(state,unit);
     const gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
@@ -599,6 +616,10 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'ability': {
       if(state.format==='standard'){
+        if(p.deckId==='slowking'&&strategy!=='easy'){
+          if(a.card==='MEG/104')return p.deck.length>=3?1500:-10;
+          if(a.card==='ASC/142')return p.deck.length>=4?1480:-10;
+        }
         if(p.deckId==='basic-box'&&strategy!=='easy'){
           if(a.card==='MEG/104')return p.deck.length>=3?1500:-10;
           if(a.card==='TWM/25')return p.deck.length>=2?1450:-10;
@@ -671,7 +692,7 @@ function actionValue(state, p, q, a, strategy) {
     case 'useStadium':
       if (a.card === 'SFA/54') {
         const copy=academyCopyReady(state,p)?Math.max(0,...p.hand.map(academyCopyValue)):0;
-        if(copy>=60)return 240;
+        if(copy>=60)return p.deckId==='slowking'?1250:240;
         const protect=Math.max(0,...p.hand.map(id=>academyProtectValue(state,p,q,id)));
         const ahead=boardAdvantage(state,p,q)>25;
         const stagnating=(state.turn-(state.lastProgressTurn??0))>=6;
@@ -912,7 +933,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       return option.kind==='pass'?(useful?0:10):(useful?10:0);
     }
     if(prompt==='copyAttack')return option.attack?.damage??-1;
-    if(prompt==='topDeck')return id?Math.max(academyCopyReady(state,p)?academyCopyValue(id)+10:0,academyProtectValue(state,p,q,id),1):-5;
+    if(prompt==='topDeck'){
+      if(p.deckId==='slowking'&&strategy!=='easy'&&academyCopyReady(state,p)&&p.hand.some(x=>academyCopyValue(x)>=60))
+        return id?academyCopyValue(id)+1:-10;
+      return id?Math.max(academyCopyReady(state,p)?academyCopyValue(id)+10:0,academyProtectValue(state,p,q,id),1):-5;
+    }
     if(prompt==='heal')return u?.damage??-1;
     if(prompt==='metalMaker'&&p.deckId==='mega-excadrill'&&strategy!=='easy')return id?100:-10;
     if(prompt==='pokegear'||prompt==='metalMaker')return id?chooseCard(state,p,q,id,strategy):-1;
