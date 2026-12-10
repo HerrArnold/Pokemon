@@ -20,7 +20,8 @@ export function mountStandardDeckLibrary(mount){
  const g=STANDARD_GUIDES[d.id];
  return '<details style="margin:1em 0"><summary><strong>'+esc(d.name)+'</strong>'+'</summary><div class="miniDeckPreview">'+picture(g.lead)+'</div><h3>Spielaufbau</h3><p>'+esc(g.opening)+'</p><h3>Spielplan</h3><p>'+esc(g.plan)+'</p><h3>Darauf achten</h3><p>'+esc(g.risk)+'</p><h3>Gegnerische Decks</h3>'+Object.entries(g.matchups).map(([id,tip])=>'<p><b>'+esc(names[id])+':</b> '+esc(tip)+'</p>').join('')+['Pokémon','Trainerkarten','Energien'].map(type=>{
  const entries=Object.entries(d.cards).filter(([id])=>category(id)===type);
- return '<h3>'+type+' ('+entries.reduce((n,[,v])=>n+v,0)+')</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:12px">'+entries.map(([id,n])=>'<a href="'+esc(cards[id].source)+'" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;color:inherit">'+picture(id).replace('<img ','<img style="width:100%;height:auto;max-width:160px" ')+'<small>'+n+' × '+esc(cards[id].name)+'</small></a>').join('')+'</div>';
+ return '<h3>'+type+' ('+entries.reduce((n,[,v])=>n+v,0)+')</h3><div class="deckLibraryGrid">'+entries.map(([id,n])=>'<button type="button" class="deckLibraryCard" data-standard-card="'+esc(id)+'" aria-label="'+esc(cards[id].name+' · '+n+' Karten')+'">'+picture(id)+'<span class="deckLibraryQuantity" aria-hidden="true">'+n+'</span><span class="deckLibraryCardName">'+esc(cards[id].name)+'</span></button>').join('')+'</div>';
  }).join('')+'</details>';
  }).join('')+'</div>';
+ mount.onclick=event=>{const id=event.target.closest('[data-standard-card]')?.dataset.standardCard;if(id&&cards[id])info('<div class="deckLibraryDetail"><h2>'+esc(cards[id].name)+'</h2>'+picture(id)+'</div>','deckLibraryDialog');};
 }
