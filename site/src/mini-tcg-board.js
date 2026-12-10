@@ -1018,7 +1018,7 @@ function stadiumTexture(id, full = false) {
   if (!stadiumTextureIds.has(id) || !cards[id]?.image) return '';
   const src = h(cards[id].image);
   // Normalised card coordinates: conservative interior crop, excluding title and rule text.
-  return '<svg aria-hidden="true" focusable="false" viewBox="9 23 82 30" preserveAspectRatio="xMidYMid ' + (full ? 'meet' : 'slice') + '" style="position:absolute;inset:0;width:100%;height:100%;overflow:hidden;opacity:' + (full ? '.8' : '.35') + ';pointer-events:none"><image href="' + src + '" x="0" y="0" width="100" height="100" preserveAspectRatio="none"/></svg>';
+  return '<svg aria-hidden="true" focusable="false" viewBox="9 23 82 30" preserveAspectRatio="xMidYMid ' + (full ? 'meet' : 'slice') + '" style="position:absolute;inset:0;width:100%;height:100%;overflow:hidden;opacity:' + (full ? '.40' : '.35') + ';pointer-events:none"><image href="' + src + '" x="0" y="0" width="100" height="100" preserveAspectRatio="none"/></svg>';
 }
 function stadiumArea(state, decision) {
   if (!state.stadium) {
