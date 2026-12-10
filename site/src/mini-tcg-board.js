@@ -471,7 +471,8 @@ function inspectStadium(id, choices) {
   const area = miniStadiumEffectArea(id);
   const controls = area && choices.length ? cardHit(area, 'Stadioneffekt einsetzen',
     'data-mini-choice="' + choices[0][1] + '"', 'stadium') : '';
-  const dialog = showCardDetails('<div class="miniPreviewImage miniStadiumInspect">' + image(id, 'miniInspectCard') + controls + '</div>', '');
+  const fallback = area ? '' : choices.map(([a,i])=>button(i,'Stadioneffekt einsetzen')).join('');
+  const dialog = showCardDetails('<div class="miniPreviewImage miniStadiumInspect">' + image(id, 'miniInspectCard') + controls + '</div>', fallback);
   dialog.querySelector('.miniCardHit')?.focus();
 }
 
@@ -502,7 +503,7 @@ function blockedAttacks(unit) {
 
 function unitControls(unit, choices, retreats, blocked) {
   const areas = miniCardActionAreas(unit.stack.at(-1));
-  if (!areas) return '';
+  if (!areas || areas.provisional) return '';
   const controls = choices.map(([action, index]) => {
     if(action.copyCard || areas.provisional) return '';
     const area = action.kind === 'attack' ? areas.attacks[action.attackIndex] : areas.ability;
@@ -519,7 +520,7 @@ function unitControls(unit, choices, retreats, blocked) {
 
 function bindUnitControls(container, unit, retreats) {
   bindChoices(container, true);
-  container.querySelector('[data-mini-card-retreat]')?.addEventListener('click', () => {
+  container.querySelectorAll('[data-mini-card-retreat]').forEach(control => control.onclick = () => {
     $('modal').close();
     pendingRetreat = { active: unit, choices: retreats };
     render();
@@ -535,8 +536,10 @@ function inspectUnit(unit, choices, retreats) {
   const blocked = blockedAttacks(unit);
   const overlay = unitControls(unit, choices, retreats, blocked);
   const layout = miniCardActionAreas(unit.stack.at(-1));
-  const extra = layout && !layout.provisional ? choices.filter(([a])=>a.copyCard).map(([a,i])=>button(i,actionName(a)+' · '+cards[a.copyCard].name)).join('') : '';
-  const fallback = layout && !layout.provisional ? extra : choices.map(([a, i]) => button(i, actionName(a))).join('') +
+  const measured = layout && !layout.provisional;
+  const fallbackChoices = choices.filter(([a])=>!measured || a.copyCard || !(a.kind==='attack' ? layout.attacks[a.attackIndex] : layout.ability));
+  const extra = fallbackChoices.map(([a,i])=>button(i,actionName(a)+(a.copyCard?' · '+cards[a.copyCard].name:''))).join('');
+  const fallback = measured ? extra : extra +
     blocked.map(({ label }) => '<button type="button" disabled>' + h(label) + '</button>').join('') +
     (retreats.length ? '<button type="button" data-mini-card-retreat>Rückzug</button>' : '');
   if (ordered.length === 1) {
@@ -785,7 +788,8 @@ function cardSelection(decision) {
 function attackLockDialog(decision) {
   const { options } = decision;
   const target = options[0].target;
-  const areas = miniCardActionAreas(target.stack.at(-1))?.attacks;
+  const layout = miniCardActionAreas(target.stack.at(-1));
+  const areas = layout?.provisional ? null : layout?.attacks;
   const choices = options.map(({ attack, attackIndex }, index) => {
     const area = areas?.[attackIndex];
     return area ? cardHit(area, attack.name, 'data-mini-choice="' + index + '"', 'attack') : '';
