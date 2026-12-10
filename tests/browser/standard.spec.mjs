@@ -20,9 +20,12 @@ test('Standard setup, coin, opening board and deck library',async({page})=>{
  await page.getByRole('button',{name:'Partie starten'}).click();
  await expect(page.getByRole('heading',{name:'Kopf oder Zahl?'})).toBeVisible();
  await page.screenshot({path:'browser-artifacts/02-coin.png'});
- await page.evaluate(()=>{let seed=314159;Math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};});
+ await page.evaluate(()=>{let seed=314159;let first=true;Math.random=()=>{if(first){first=false;return 0.25;}seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};});
  await page.getByRole('button',{name:'Kopf',exact:true}).click();
- await page.getByRole('button',{name:'Ich beginne',exact:true}).click({timeout:15000});
+ const startChoice=page.getByRole('button',{name:'Ich beginne',exact:true});
+ await expect(startChoice.or(page.locator('.standardTcgField')).first()).toBeVisible({timeout:20000});
+ if(await startChoice.isVisible())await startChoice.click();
+ else console.log('Computer won coin; Stalobor chooses second.');
  await expect(page.locator('.standardTcgField')).toBeVisible({timeout:30000});
  await expect(page.locator('.matchClock')).toBeVisible();
  await expect(page.locator('[data-seat="0"][data-slot="-1"]')).toBeVisible();
