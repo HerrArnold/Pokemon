@@ -10,3 +10,17 @@ export function auraJabMission(onFinish){
   onFinish
  };
 }
+
+export function phantomDiveMission(onFinish){
+ return {
+  decks:['dragapult-hammers','mega-lucario'],
+  hint:'Mission: Setze Phantomsturzflug ein. Lege vier Schadensmarken auf das erste Riolu und zwei auf das zweite Riolu.',
+  scenario:{turn:2,players:[
+   {active:{stack:['ASC/158','ASC/159','ASC/160'],energy:['HS/116','HS/119']},bench:[],hand:[],discard:[],deck:['HS/116','HS/119'],prizes:Array(6).fill('HS/116')},
+   {active:{stack:['MEG/76','MEG/77']},bench:[{stack:['MEG/76']},{stack:['MEG/76']}],hand:[],discard:[],deck:[fighting,fighting],prizes:Array(6).fill(fighting)}
+  ]},
+  goal:state=>state.players[1].active?.damage===200 && state.players[1].bench[0]?.damage===40 && state.players[1].bench[1]?.damage===20,
+  onFinish
+ };
+}
+export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission};
