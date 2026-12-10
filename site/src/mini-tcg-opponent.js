@@ -112,7 +112,9 @@ function attackValue(state, player, unit, attack, index, opponent) {
     case 'ASC/160': if(index===1)bonus+=Math.min(60,benched(opponent).length*30);break;
     case 'SSP/111': base=20*field(player).filter(u=>cardOf(u).stage===0).length;break;
     case 'SCR/58': if(index===0){base=0;bonus=player.hand.some(x=>pokemon(x)&&cards[x].stage>=1&&!cards[x].ruleBox)?100:35;}break;
-    case 'TWM/25': base=30+30*(unit.energy.length+(target.energy?.length??0));break;
+    case 'TWM/25': base=30+30*(unit.energy.flatMap(e=>[...energyUnits(unit,e,state)]).length+(target.energy??[]).flatMap(e=>[...energyUnits(target,e,state)]).length);break;
+    case 'MEG/12': if(index===0&&player.deckId==='hydrapple')bonus=state.turn<=4?105:player.hand.length<4?65:15;break;
+    case 'TWM/18': base=20*bench.length;break;
     case 'SCR/14': base=30+30*field(player).reduce((n,u)=>n+u.energy.flatMap(x=>[...energyUnits(u,x,state)]).filter(x=>x==='G').length,0);break;
     case 'JTG/98': {
       const templates=bench.filter(u=>cardOf(u).species.startsWith("N's ")&&candidateId(u)!=='JTG/98');
@@ -432,7 +434,7 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
   const unready = bestAttack(state, player, opponent, unit);
   const withEnergy = { ...unit, energy: [...unit.energy, id] };
   const newlyReady = bestAttack(state, player, opponent, withEnergy);
-  const upgrade = Math.max(...cardOf(unit).attacks.map(a => missingEnergy(unit, a.cost) - missingEnergy(withEnergy, a.cost)));
+  const upgrade = Math.max(...cardOf(unit).attacks.map(a => missingEnergy(unit, a.cost,state) - missingEnergy(withEnergy, a.cost,state)));
   const target = nextStage(player, unit);
   let points = Math.max(0, newlyReady - unready) * 0.62 + upgrade * 20 + (active(state, unit) ? 14 : 0);
   if (strategy === 'setup' && target && !active(state, unit)) points += 18;
@@ -818,6 +820,14 @@ function actionValue(state, p, q, a, strategy) {
     case 'retreat': {
       const current = bestAttack(state, p, q, p.active);
       const after = bestAttack(state, p, q, a.target, { moved: true });
+      if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&q.active){
+        const hp=remainingHp(state,q.active),payment=a.payment.length;
+        const lost=payment*(field(p).some(u=>candidateId(u)==='MEG/10')?60:30);
+        const adjusted=after-(candidateId(a.target)==='SCR/14'?lost:0);
+        if(adjusted>=hp&&current<hp)return 495-payment*30;
+        if(current>=hp&&adjusted<hp)return -30;
+        if(adjusted>current+90&&candidateId(a.target)==='SCR/14')return 400-payment*30;
+      }
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&q.active){
         const prepared=slowkingPreparedValue(state,p,q,a.target);
         const currentPrepared=slowkingPreparedValue(state,p,q,p.active);
@@ -882,6 +892,14 @@ function trainerValue(state, p, q, a, strategy) {
   if(state.format==='standard'){
     const room=p.bench.filter(u=>!u).length;
     const hand=p.hand.length-1;
+    if(p.deckId==='hydrapple'&&strategy!=='easy'){
+      const needsEvolution=field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)));
+      const needsBasic=!field(p).some(u=>['TWM/17','TWM/18','SCR/14'].includes(candidateId(u)))||!field(p).some(u=>['ASC/8','MEG/9','MEG/10'].includes(candidateId(u)));
+      if(rule==='Bug Catching Set')return needsEvolution||needsBasic||!p.hand.some(basicEnergy)?650:420;
+      if(rule==='Ultra Ball')return needsEvolution||needsBasic?480:-20;
+      if(rule==='Night Stretcher')return p.discard.some(id=>field(p).some(u=>nextStage(p,u)===id))?620:!p.hand.some(basicEnergy)&&p.discard.some(basicEnergy)?540: -15;
+      if(rule==="Lillie's Determination"||rule==='Judge')return hand<=3?460:hand<=5&&!p.hand.some(id=>pokemon(id)&&field(p).some(u=>nextStage(p,u)===id))?270:-20;
+    }
     if(p.deckId==='ns-zoroark'&&strategy!=='easy'){
       const lines=field(p).filter(u=>['JTG/97','JTG/98'].includes(candidateId(u)));
       const need=lines.length<2||lines.some(u=>candidateId(u)==='JTG/97')&&!p.hand.includes('JTG/98');
@@ -1220,6 +1238,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   if (prompt === 'cyclone') return option.kind === 'pass' ? 1 : q.active.energy.length >= 2 && benched(q).every(v => v.energy.length === 0) ? 2 : 0;
   if ((prompt === 'recoverEnergy' || prompt === 'transferAttached') && context?.target && option.kind !== 'pass') {
     return 30 + attachmentValue(state, p, q, context.target, id, strategy);
+  }
+  if(prompt==='discard'&&state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&id){
+    if(['SCR/14','MEG/10','MEG/9','TWM/18','MEG/117'].includes(id)&&p.hand.filter(x=>x===id).length===1)return -100;
+    if(basicEnergy(id)&&p.hand.filter(x=>x===id).length<=2)return -90;
   }
   if(prompt==='discard'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&id){
     if(basicEnergy(id)&&cards[id].type==='Darkness'){
