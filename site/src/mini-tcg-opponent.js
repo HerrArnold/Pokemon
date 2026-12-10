@@ -62,6 +62,53 @@ function nextTurnDragapult(state,q){
     return gap<=1||(gap===2&&matchupHas(state,q,c=>c?.rule==='Crispin'));
   });
 }
+function engineDenialValue(state,q,u){
+  const id=candidateId(u),others=field(q).filter(v=>v!==u);
+  const count=ids=>others.filter(v=>ids.includes(candidateId(v))).length;
+  switch(q.deckId){
+    case 'mega-excadrill':
+      if(id==='TEF/114')return count(['TEF/114'])?95:180;
+      if(id==='TEF/113')return count(['TEF/114','TEF/113'])?40:115;
+      break;
+    case 'dragapult-hammers':
+      if(id==='ASC/159')return count(['ASC/159'])?80:145;
+      if(id==='ASC/158')return count(['ASC/158','ASC/159','ASC/160'])?40:110;
+      break;
+    case 'hydrapple':
+      if(id==='MEG/10')return count(['MEG/10'])?95:220;
+      if(['ASC/8','MEG/9'].includes(id))return count(['MEG/10','ASC/8','MEG/9'])?35:135;
+      if(id==='SCR/14')return count(['SCR/14'])?65:140;
+      break;
+    case 'ns-zoroark':
+      if(id==='ASC/155')return count(['ASC/155'])?35:170;
+      if(id==='JTG/98')return count(['JTG/98'])?65:150;
+      break;
+    case 'alakazam-clefairy':
+      if(id==='TEF/129')return count(['TEF/129'])?70:130;
+      if(id==='MEG/55')return count(['MEG/55','MEG/56'])?45:120;
+      break;
+    case 'basic-box':
+      if(id==='SSP/76')return count(['SSP/76'])?20:125;
+      if(id==='TWM/25')return count(['TWM/25'])?45:120;
+      break;
+    case 'slowking':
+      if(id==='SCR/58')return count(['SCR/58'])?65:145;
+      break;
+    case 'mega-lucario':
+      if(id==='MEG/74'||id==='MEG/75')return count([id])?30:135;
+      if(id==='MEG/76')return count(['MEG/76','MEG/77'])?40:115;
+      break;
+  }
+  return 0;
+}
+function standardGustValue(state,p,q,u){
+  if(!p.active||!q.active)return -30;
+  const target=u??q.active;
+  const hp=remainingHp(state,target),prizes=cardOf(target).prizeValue??1;
+  const power=bestAttack(state,p,{...q,active:target},p.active);
+  if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(prizes>=p.prizes.length?10000:0);
+  return Math.min(power,hp)*.4+engineDenialValue(state,q,target)*.2;
+}
 function matchupAdjustment(state,p,q,option,score){
   // Do not penalize mandatory setup or turn already committed to an attack.
 
@@ -1029,6 +1076,12 @@ function actionValue(state, p, q, a, strategy) {
 function trainerValue(state, p, q, a, strategy) {
   const rule = cards[a.card].rule;
   if(state.format==='standard'){
+    if(strategy!=='easy'&&['Boss\'s Orders','Counter Catcher'].includes(rule)&&p.active&&q.active){
+      const current=standardGustValue(state,p,q,q.active);
+      const best=Math.max(-Infinity,...benched(q).map(u=>standardGustValue(state,p,q,u)));
+      if(best>=350&&best>current+20)return Math.min(950,420+best-current);
+      if(current>=350)return -20;
+    }
     const room=p.bench.filter(u=>!u).length;
     const hand=p.hand.length-1;
     if(p.deckId==='mega-lucario'&&strategy!=='easy'){
@@ -1213,7 +1266,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(hp<=0)return -1000;
       const available=Math.min(30,Math.max(0,...field(p).map(v=>v.damage)));
       const critical=['ASC/159','TEF/114','MEG/55','JTG/98','MEG/10','TEF/129'].includes(candidateId(u));
-      if(hp<=available)return 500+prize*100+(critical?30:0)-hp;
+      if(hp<=available)return 500+prize*100+(critical?30:0)+engineDenialValue(state,q,u)-hp;
       const attack=p.active?bestAttack(state,p,q,p.active):0;
       if(u===q.active&&attack<hp&&attack+available>=hp)return 350+prize*20;
       if(u!==q.active&&p.active&&candidateId(p.active)==='ASC/160'&&!missingEnergy(p.active,'RP',state)&&hp<=60+available)return 250+prize*20-hp;
@@ -1231,7 +1284,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(hp<=0)return -1000;
       const prize=cardOf(u).prizeValue??1;
       const critical=['ASC/159','TEF/114','MEG/55','JTG/98','MEG/10','TEF/129'].includes(candidateId(u));
-      if(hp<=10)return 1000+prize*100+(critical?50:0);
+      if(hp<=10)return 1000+prize*100+(critical?50:0)+engineDenialValue(state,q,u);
       if(hp<=60)return 300-hp*3+prize*15+(critical?25:0);
       return 30-hp*.1+(critical?30:0)+u.energy.length*5;
     }
@@ -1362,6 +1415,9 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       }
       const power = damageAmount(state, p.active, u, 30 * p.active.energy.filter(e => providesMiniEnergy(p.active, e, 'D')).length);
       return power >= remainingHp(state, u) ? 300 + value : power + (u === q.active ? 10 : 0) + value / 3;
+    }
+    if(state.format==='standard'&&strategy!=='easy'&&prompt==='gust'&&p.active&&q.active){
+      return standardGustValue(state,p,q,u);
     }
     if(p.deckId==='mega-lucario'&&strategy!=='easy'&&prompt==='gust'&&p.active&&q.active){
       const current=bestAttack(state,p,q,p.active);
