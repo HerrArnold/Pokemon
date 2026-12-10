@@ -379,7 +379,9 @@ test('Handheld Fan on Bench does not move energy after bench attack damage',()=>
 
 test('Forest of Vitality does not allow Rare Candy on a newly benched Basic',()=>{
  const m=openingMatch(),p=m.state.players[0];
- p.hand.push('TWM/17','SCR/14','MEG/125');
+ // Isolate the evolution line from randomly drawn Dragapult deck cards.
+ p.deck=Array(12).fill('MEE/5');
+ p.hand=['TWM/17','SCR/14','MEG/125'];
  m.state.stadium={id:'MEG/117',owner:0};
  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
  pick(m,a=>a.kind==='bench'&&a.card==='TWM/17');
@@ -387,4 +389,10 @@ test('Forest of Vitality does not allow Rare Candy on a newly benched Basic',()=
  assert.ok(unit);
  assert.ok(!m.decision.options.some(a=>a.kind==='play'&&a.card==='MEG/125'));
  assert.deepEqual(unit.stack,['TWM/17']);
+ // Positive control: on the next own turn the same target becomes eligible.
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='play'&&a.card==='MEG/125');
+ if(m.decision.prompt==='rareCandyTarget')pick(m,a=>a.target===unit);
+ if(m.decision.prompt==='rareCandy')pick(m,a=>a.card==='SCR/14');
+ assert.deepEqual(unit.stack,['TWM/17','SCR/14']);
 });
