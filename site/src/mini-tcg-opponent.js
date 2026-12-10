@@ -271,6 +271,20 @@ function dragapultBenchValue(state,p,q,id){
   return -15;
 }
 
+function alakazamBenchValue(state,p,q,id){
+  const units=field(p);
+  const lines=units.filter(u=>['Abra','Kadabra','Alakazam'].includes(cardOf(u).species)).length;
+  const draw=units.filter(u=>cardOf(u).species==='Dunsparce'||cardOf(u).species==='Dudunsparce').length;
+  const room=p.bench.filter(u=>!u).length;
+  const reserve=Math.max(0,2-lines)+Math.max(0,1-draw);
+  if(['MEG/54','TWM/80'].includes(id))return lines<2?180-lines*15:lines===2&&room>1?90:-20;
+  if(id==='JTG/120')return draw===0?155:draw===1&&room>Math.max(0,2-lines)?110:-20;
+  if(id==='JTG/56')return !units.some(u=>candidateId(u)===id)&&room>reserve&&field(q).some(u=>cardOf(u).type==='Dragon')?175:-20;
+  if(id==='SFA/40')return !units.some(u=>candidateId(u)===id)&&room>reserve&&state.turn>0?45:-20;
+  if(id==='ASC/142')return !units.some(u=>candidateId(u)===id)&&room>reserve&&p.hand.length<=4?70:-20;
+  return -20;
+}
+
 function chooseCard(state, player, opponent, id, strategy) {
   const c = cards[id];
   const fieldCards = field(player);
@@ -414,6 +428,10 @@ function actionValue(state, p, q, a, strategy) {
   switch (a.kind) {
     case 'end': return 0;
     case 'bench': {
+      if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+        const value=alakazamBenchValue(state,p,q,a.card);
+        return value>0?240+value:emergencyBench(state,p,q)?330:-10;
+      }
       if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'){
         const value=dragapultBenchValue(state,p,q,a.card);
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
@@ -435,6 +453,11 @@ function actionValue(state, p, q, a, strategy) {
       return useful ? 245 : chooseCard(state, p, q, a.card, strategy) > 36 ? 175 : -2;
     }
     case 'evolve': {
+      if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+        if(a.card==='MEG/55')return 585;
+        if(a.card==='MEG/56')return 575;
+        if(a.card==='TEF/129')return 550;
+      }
       if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'){
         if(a.card==='ASC/159')return 585;
         if(a.card==='ASC/160'){
@@ -705,6 +728,13 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return attackValue(state, q, u, option.attack, option.attackIndex, p) / (missing + 1);
   }
   if (prompt === 'starter') {
+    if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+      if(id==='JTG/120')return 180;
+      if(id==='TWM/80')return 160;
+      if(id==='MEG/54')return 145;
+      if(id==='JTG/56')return 60;
+      return 20;
+    }
     if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'){
       if(id==='ASC/16')return 200;
       if(id==='TEF/128')return 150;
@@ -718,6 +748,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       (strategy === 'pro' && p.deckId === 'bug-out' && bugReserves.has(id) ? 80 : 0);
   }
   if (prompt === 'openingBench' || prompt === 'searchBench') {
+    if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy')return option.kind==='pass'?0:alakazamBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy')return option.kind==='pass'?0:dragapultBenchValue(state,p,q,id);
     if (state.format==='standard' && p.deckId==='mega-excadrill' && strategy!=='easy') return option.kind==='pass'?0:excadrillBenchValue(state,p,q,id);
     if (strategy === 'pro' && p.deckId === 'bug-out') {
