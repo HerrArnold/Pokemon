@@ -54,6 +54,8 @@ test('Standard setup, coin, opening board and deck library',async({page})=>{
  await expect(page.locator('.miniOpponentPrices .miniPrize')).toHaveCount(6);
  await expect(page.locator('[data-seat="0"][data-slot="-1"] .miniCardFace')).toBeVisible();
  await expect(page.locator('[data-seat="1"][data-slot="-1"] .miniCardFace')).toBeVisible();
+ await page.evaluate(async()=>{await Promise.race([Promise.all([...document.querySelectorAll('.standardTcgField img')].map(img=>img.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,12000))]);});
+ console.log('Opening unavailable images:',JSON.stringify(await page.locator('.standardTcgField img').evaluateAll(imgs=>imgs.filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src))));
  await page.screenshot({path:'browser-artifacts/03-board.png',fullPage:true});
  await page.setViewportSize({width:412,height:915});
  await page.screenshot({path:'browser-artifacts/04-mobile.png',fullPage:true});
@@ -83,7 +85,7 @@ test('Standard expanded bench and stadium visual fixture',async({page})=>{
    const unit=(id,owner)=>({id:next++,owner,stack:[id],energy:[],tool:null,damage:0,putOnTurn:0,evolvedTurn:0});
    const p=(owner,deckId)=>({index:owner,deckId,active:unit(tera,owner),bench:Array.from({length:8},(_,i)=>i<4?unit('MEG/54',owner):null),hand:owner?[]:['MEE/5','MEG/127','ASC/158'],handCount:3,deckCount:45,prizeCount:6,discard:[],knownBottom:[]});
    // Rendering fixture only: not a multiplayer feature or proof of a legal game history.
-   renderMiniTcgOnline({id:'visual-standard-fixture',you:0,names:['Testspieler','Computer'],serverNow:Date.now(),revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0,'dragapult-hammers'),p(1,'mega-excadrill')],stadium:{id:'SCR/131',owner:0}},decision:null,motion:[],startAt:Date.now(),endAt:Date.now()+1800000},()=>{});
+   renderMiniTcgOnline({id:'visual-standard-fixture',you:0,names:['Testspieler','Computer'],serverNow:Date.now(),revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0,'dragapult-hammers'),p(1,'mega-excadrill')],stadium:{id:'SCR/131',owner:0}},decision:null,motion:[],startAt:Date.now(),actionAt:Date.now()+30000,endAt:Date.now()+1800000},()=>{});
  });
  await expect(page.locator('.standardTcgField .miniBenchExpanded')).toHaveCount(2);
  await expect(page.locator('.miniYourBench [data-slot]')).toHaveCount(8);
@@ -91,6 +93,13 @@ test('Standard expanded bench and stadium visual fixture',async({page})=>{
  await expect(page.locator('.miniZoneShared svg image')).toHaveCount(1);
  await expect(page.locator('[data-mini-stadium]')).toBeVisible();
  await mkdir('browser-artifacts',{recursive:true});
+ await expect(page.locator('.actionClock')).toHaveText(/^\d+:\d{2}$/);
+ await page.evaluate(async()=>{
+   await Promise.race([Promise.all([...document.querySelectorAll('.standardTcgField img')].map(img=>img.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,12000))]);
+ });
+ await page.waitForTimeout(1000);
+ const missing=await page.locator('.standardTcgField img').evaluateAll(imgs=>imgs.filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src));
+ console.log('Expanded fixture unavailable images:',JSON.stringify(missing));
  await page.screenshot({path:'browser-artifacts/06-expanded-stadium.png',fullPage:true});
  await page.setViewportSize({width:412,height:915});
  await page.screenshot({path:'browser-artifacts/07-expanded-mobile.png',fullPage:true});
