@@ -15,10 +15,10 @@ const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 const picture = id=>'<img loading="lazy" decoding="async" src="'+esc(cards[id].image)+'" alt="'+esc(cards[id].name)+'">';
 function category(id){const k=cards[id].kind;return k==='pokemon'?'Pokémon':k.endsWith('Energy')?'Energien':'Trainerkarten';}
 export function mountStandardDeckLibrary(mount){
- const names=Object.fromEntries(STANDARD_TCG_DECKS.map(d=>[d.id,STANDARD_GUIDES[d.id].title]));
+ const names=Object.fromEntries(STANDARD_TCG_DECKS.map(d=>[d.id,d.name]));
  mount.innerHTML='<p>Acht Turnierdecklisten · 60 Karten pro Deck. Die Tipps sind vorläufige strategische Empfehlungen, keine gemessenen Matchup-Quoten.</p><div class="miniDecks">'+STANDARD_TCG_DECKS.map(d=>{
  const g=STANDARD_GUIDES[d.id];
- return '<details style="margin:1em 0"><summary><strong>'+esc(g.title)+'</strong> · '+esc(d.player)+'</summary><div class="miniDeckPreview">'+picture(g.lead)+'</div><h3>Spielaufbau</h3><p>'+esc(g.opening)+'</p><h3>Spielplan</h3><p>'+esc(g.plan)+'</p><h3>Darauf achten</h3><p>'+esc(g.risk)+'</p><h3>Gegnerische Decks</h3>'+Object.entries(g.matchups).map(([id,tip])=>'<p><b>'+esc(names[id])+':</b> '+esc(tip)+'</p>').join('')+['Pokémon','Trainerkarten','Energien'].map(type=>{
+ return '<details style="margin:1em 0"><summary><strong>'+esc(d.name)+'</strong>'+'</summary><div class="miniDeckPreview">'+picture(g.lead)+'</div><h3>Spielaufbau</h3><p>'+esc(g.opening)+'</p><h3>Spielplan</h3><p>'+esc(g.plan)+'</p><h3>Darauf achten</h3><p>'+esc(g.risk)+'</p><h3>Gegnerische Decks</h3>'+Object.entries(g.matchups).map(([id,tip])=>'<p><b>'+esc(names[id])+':</b> '+esc(tip)+'</p>').join('')+['Pokémon','Trainerkarten','Energien'].map(type=>{
  const entries=Object.entries(d.cards).filter(([id])=>category(id)===type);
  return '<h3>'+type+' ('+entries.reduce((n,[,v])=>n+v,0)+')</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:12px">'+entries.map(([id,n])=>'<a href="'+esc(cards[id].source)+'" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;color:inherit">'+picture(id).replace('<img ','<img style="width:100%;height:auto;max-width:160px" ')+'<small>'+n+' × '+esc(cards[id].name)+'</small></a>').join('')+'</div>';
  }).join('')+'</details>';
