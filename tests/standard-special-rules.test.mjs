@@ -517,3 +517,37 @@ test('Resistance and defensive reduction cannot produce negative attack damage',
  assert.equal(attackDamage(state,a,d,100,{ignoreResistance:true}).total,70);
  assert.equal(attackDamage(state,a,d,100,{ignoreTargetEffects:true}).total,70);
 });
+
+for(const [id,damage,tool,stadium,count] of [
+ ['MEG/54',0,null,null,1],
+ ['ASC/160',260,null,null,2],
+ ['MEG/104',240,null,null,3],
+ ['JTG/56',130,'JTG/151',null,1],
+ ['JTG/56',130,'JTG/151','TWM/153',2],
+]){
+ test('Prize count for '+id+' with stadium '+stadium,()=>{
+  const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+  p.active=u('ASC/160',0,{id:950,energy:['MEE/5'],putOnTurn:0});
+  q.active=u(id,1,{id:951,damage,tool,putOnTurn:0});
+  q.bench=q.bench.map(()=>null);q.bench[0]=u('MEG/104',1,{id:952,putOnTurn:0});
+  m.state.stadium=stadium?{id:stadium,owner:0}:null;
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  const before=p.prizes.length;
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+  while(m.decision?.prompt==='prize')pick(m,a=>a.kind==='prize');
+  if(m.decision?.prompt==='promote')pick(m,a=>a.target?.id===952);
+  assert.equal(p.prizes.length,before-count);
+  assert.equal(q.active.id,952);
+  assert.ok(q.discard.includes(id));
+ });
+}
+test('Lillies Pearl does not reduce prizes for a poison checkup knockout',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ q.active=u('JTG/56',1,{id:953,damage:180,poison:true,tool:'JTG/151',putOnTurn:0});
+ q.bench=q.bench.map(()=>null);q.bench[0]=u('MEG/104',1,{id:954,putOnTurn:0});
+ const before=p.prizes.length;
+ pick(m,a=>a.kind==='end');
+ while(m.decision?.prompt==='prize')pick(m,a=>a.kind==='prize');
+ if(m.decision?.prompt==='promote')pick(m,a=>a.target?.id===954);
+ assert.equal(p.prizes.length,before-2);
+});
