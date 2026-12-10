@@ -352,3 +352,37 @@ test('Local MES tutorial accepts fallback for energy, basic, evolution, potion a
   await page.locator('#trainingExit').click();
  }
 });
+
+test('Mini TCG both seats transition to a fresh tiebreaker coin screen and three prizes',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const {renderMiniTcgOnline,stopMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+  window.tiebreakActions=[];
+  window.tiebreakFixture=(seat,stage)=>{
+   const now=Date.now();
+   const p=owner=>({index:owner,deckId:'fire',active:{id:owner+1,owner,stack:['BRS/24'],energy:[],damage:0},bench:Array(3).fill(null),hand:owner===seat?['HS/116']:[],handCount:1,deckCount:22,prizeCount:3,discard:[]});
+   const coin=stage===1;
+   renderMiniTcgOnline({id:'tiebreak-fixture-'+seat,you:seat,names:['A','B'],serverNow:now,revision:stage+1,sequence:stage+1,phase:coin?'coin':'play',paused:false,turn:0,tiebreaker:stage>0,coinDeadline:now+30000,coin:coin?null:{choice:'heads',result:'heads'},game:coin?null:{turn:2,current:0,tiebreaker:stage>0,players:[p(0),p(1)],stadium:null},decision:null,motion:[],startAt:now-1000,actionAt:now+30000,endAt:now+900000},(kind,body)=>window.tiebreakActions.push({kind,body}));
+  };
+  window.stopTiebreakFixture=stopMiniTcgOnline;
+ });
+ for(const seat of [0,1]){
+  await page.evaluate(seat=>window.tiebreakFixture(seat,0),seat);
+  await expect(page.locator('.miniYourPrices .miniPrize')).toHaveCount(3);
+  await page.evaluate(seat=>window.tiebreakFixture(seat,1),seat);
+  await expect(page.getByRole('heading',{name:'Gleichstand – Entscheidungsspiel'})).toBeVisible();
+  await expect(page.locator('.miniDragGhost')).toHaveCount(0);
+  const coin=page.getByRole('button',{name:'Kopf',exact:true});
+  if(seat===0){await expect(coin).toBeEnabled();await coin.click();}
+  else await expect(coin).toBeDisabled();
+  await page.evaluate(seat=>window.tiebreakFixture(seat,2),seat);
+  await expect(page.locator('.miniHeader h1')).toHaveText('Kleines TCG · Entscheidungsspiel');
+  await expect(page.locator('.miniYourPrices .miniPrize')).toHaveCount(3);
+  await expect(page.locator('.miniOpponentPrices .miniPrize')).toHaveCount(3);
+  await page.evaluate(()=>window.stopTiebreakFixture());
+ }
+ expect(await page.evaluate(()=>window.tiebreakActions.map(a=>a.kind))).toEqual(['coin']);
+ expect(errors).toEqual([]);
+});
