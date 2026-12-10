@@ -1046,3 +1046,31 @@ test('Crushing Hammer AI selects energy that disables Phantom Dive or Adrena Bra
   }
  }
 });
+
+test('Alakazam AI builds two Abra lines and a Dunsparce draw engine',()=>{
+ const p=player(0,u('JTG/120',0),Array(5).fill(null));p.deckId='alakazam-clefairy';
+ const q=player(1,u('PBL/65',1));q.deckId='mega-excadrill';
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  p.bench.fill(null);
+  const options=['JTG/56','MEG/54','JTG/120','TWM/80'].map(card=>({kind:'card',card}));
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'starter',options},strategy),2);
+  const d={player:0,prompt:'searchBench',options:[...options,{kind:'pass'}]};
+  for(const expected of ['MEG/54','MEG/54','JTG/120']){
+   const chosen=d.options[chooseMiniTcgAction(state,d,strategy)];
+   assert.equal(chosen.card,expected);
+   p.bench[p.bench.indexOf(null)]=u(chosen.card,0);
+  }
+ }
+});
+test('Alakazam AI develops draw engines even without energy',()=>{
+ const a=u('JTG/120',0),b=u('MEG/54',0),d=u('MEG/55',0,{stack:['MEG/54','MEG/55']});
+ const p=player(0,a,[b,d]);p.deckId='alakazam-clefairy';
+ const q=player(1,u('PBL/65',1));q.deckId='mega-excadrill';
+ const state=board(p,q);
+ const options=[{kind:'end'},{kind:'evolve',card:'MEG/56',target:d},{kind:'evolve',card:'MEG/55',target:b},{kind:'evolve',card:'TEF/129',target:a}];
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),2);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:options.slice(0,2)},strategy),1);
+ }
+});
