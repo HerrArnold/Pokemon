@@ -338,9 +338,9 @@ export const abilities = {
   'TEF/25': {...effect((r,u)=>Boolean(r.p.active),function* (r,u){
     r.switch(r.p,u);
     while(r.field(r.p).some(v=>v!==u&&v.energy.length)){
-      const from=yield* r.pickUnits(r.p,'energySwitchFrom',r.field(r.p).filter(v=>v!==u&&v.energy.length),true);
+      const from=yield* r.choose(r.p,'energySwitchFrom',r.field(r.p).filter(v=>v!==u&&v.energy.length).map(target=>({kind:'target',target})),{optional:true,context:{ironLeaves:true,target:u}});
       if(!from)break;
-      const pick=yield* r.choose(r.p,'transferAttached',from.target.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));
+      const pick=yield* r.choose(r.p,'transferAttached',from.target.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})),{context:{ironLeaves:true,target:u,from:from.target}});
       r.attach(u,r.remove(from.target.energy,pick.index),'field');
     }
   }),onPlay:true},
@@ -576,9 +576,9 @@ export const attacks = {
   'TEF/123': [function* (r){r.discardHand(r.p);r.draw(r.p,6);},function* (r,a,t){
     let count=0;
     while(r.field(r.p).some(u=>u.energy.some(r.basicEnergy))){
-      const from=yield* r.pickUnits(r.p,'discardEnergyTarget',r.field(r.p).filter(u=>u.energy.some(r.basicEnergy)),true);
+      const from=yield* r.choose(r.p,'discardEnergyTarget',r.field(r.p).filter(u=>u.energy.some(r.basicEnergy)).map(target=>({kind:'target',target})),{optional:true,context:{bolt:true,count,attacker:a,target:t}});
       if(!from)break;
-      const pick=yield* r.choose(r.p,'discardAttached',from.target.energy.flatMap((card,index)=>r.basicEnergy(card)?[{kind:'card',card,index,zone:'attached'}]:[]));
+      const pick=yield* r.choose(r.p,'discardAttached',from.target.energy.flatMap((card,index)=>r.basicEnergy(card)?[{kind:'card',card,index,zone:'attached'}]:[]),{context:{bolt:true,from:from.target,attacker:a,target:t,count}});
       r.discardAttached(from.target,[r.remove(from.target.energy,pick.index)]);count++;
     }
     r.deal(a,t,count*70);
