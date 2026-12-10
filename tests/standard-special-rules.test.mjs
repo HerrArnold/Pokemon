@@ -376,3 +376,15 @@ test('Handheld Fan on Bench does not move energy after bench attack damage',()=>
  assert.equal(q.bench[0].damage,110);
  assert.equal(p.bench[0].energy.length,0);
 });
+
+test('Forest of Vitality does not allow Rare Candy on a newly benched Basic',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.hand.push('TWM/17','SCR/14','MEG/125');
+ m.state.stadium={id:'MEG/117',owner:0};
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='bench'&&a.card==='TWM/17');
+ const unit=p.bench.find(u=>u?.stack.at(-1)==='TWM/17');
+ assert.ok(unit);
+ assert.ok(!m.decision.options.some(a=>a.kind==='play'&&a.card==='MEG/125'));
+ assert.deepEqual(unit.stack,['TWM/17']);
+});
