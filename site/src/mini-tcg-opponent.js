@@ -1154,6 +1154,12 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
         else if(option.kind==='play'&&['Ultra Ball','Judge',"Professor's Research","Lillie's Determination"].includes(cards[option.card]?.rule))score=-30;
       }
     }
+    if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&decision.prompt==='action'&&academyCopyReady(state,p)&&p.knownTop?.length){
+      const value=slowkingTemplateValue(state,p,q,p.knownTop[0]);
+      if(value>=60&&decision.options.some(a=>a.kind==='attack'&&a.attackIndex===0)){
+        if(option.kind==='attack'&&option.attackIndex===0)score=Math.max(score,2000+value);
+      }
+    }
     if (strategy === 'easy' && decision.prompt === 'action' && option.kind === 'attack') score += score > 0 ? 85 : 0;
     if (score > best) {
       best = score;
