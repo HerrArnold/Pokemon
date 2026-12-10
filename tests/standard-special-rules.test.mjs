@@ -877,3 +877,26 @@ test('Excadrill AI preserves Metang unless an immediate KO justifies evolution',
   q.active.damage=0;
  }
 });
+
+test('Excadrill AI accelerates toward five Metal energy before charging reserve',()=>{
+ const main=u('PBL/65',0,{energy:Array(3).fill('MEE/16')});
+ const metang=u('TEF/114',0),reserve=u('PBL/65',0),support=u('BLK/67',0);
+ const p=player(0,main,[metang,reserve,support]);p.deckId='mega-excadrill';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ const options=[metang,main,reserve,support].map(target=>({kind:'target',target}));
+ for(const strategy of ['tempo','pro']){
+  main.energy=Array(4).fill('MEE/16');
+  const d={player:0,prompt:'accelerate',options,context:{energies:['MEE/16']}};
+  assert.equal(chooseMiniTcgAction(state,d,strategy),1);
+  main.energy.push('MEE/16');
+  assert.equal(chooseMiniTcgAction(state,d,strategy),2);
+ }
+});
+test('Excadrill AI chooses available Metal Maker energy instead of passing',()=>{
+ const p=player(0,u('PBL/65',0),[u('TEF/114',0)]);p.deckId='mega-excadrill';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ const d={player:0,prompt:'metalMaker',options:[{kind:'pass'},{kind:'card',card:'MEE/16'}]};
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,d,strategy),1);
+});
