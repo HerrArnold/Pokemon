@@ -259,3 +259,49 @@ test('Catch adaptive hand fits 2 to 30 cards in portrait and landscape and plays
   }
  }
 });
+
+test('Catch fallback selects target, cancels and rejects stale hand selection',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(()=>{
+  window.testPlayed=[];
+  document.getElementById('home').hidden=true;document.getElementById('arena').hidden=false;
+  const state={winner:null,turn:0,goal:{points:6},players:[{hand:[{id:1,type:'grass'}],caught:[]},{hand:[],caught:[]}],board:data.pokemon.slice(0,4).map(card=>({card,attached:[[],[]]})),discard:[]};
+  window.paintBackupCatch=()=>render({state,canPlay:()=>state.turn===0,play:(...a)=>window.testPlayed.push(a),logs:[]});
+  window.paintBackupCatch();
+ });
+ const card=page.locator('#hand .handcard'),button=page.getByRole('button',{name:'Karte spielen',exact:true});
+ await card.click();await button.click();
+ await expect(page.locator('.catchPickTarget')).toHaveCount(4);
+ await page.locator('#catchCancelTarget').click();
+ await expect(page.locator('.catchPickTarget')).toHaveCount(0);
+ await card.click();await button.click();await page.locator('#board .slot').nth(2).click();
+ expect(await page.evaluate(()=>window.testPlayed)).toEqual([[1,2]]);
+ await card.click();await button.click();await page.evaluate(()=>window.paintBackupCatch());
+ await expect(page.locator('.catchPickTarget')).toHaveCount(0);
+ expect(await page.evaluate(()=>window.testPlayed.length)).toBe(1);
+});
+
+test('MES online fallback uses only legal targets and rejects obsolete revision',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(()=>{
+  window.testPlayed=[];
+  const engine=MESEngine.create(['grass','lightning'],0);
+  engine.state.players[0].hand=[{...MESEngine.cards.Myrapla,id:100}];
+  const players=engine.state.players.map(p=>({...p,deckCount:p.deck.length,handCount:p.hand.length}));
+  window.paintBackupMES=revision=>TCGMESOnline.render(document.body,{id:'mes-backup',you:0,names:['Test','Computer'],serverNow:Date.now(),revision,phase:'play',paused:false,turn:0,round:2,game:{players,pending:null},legal:[{kind:'play',id:100,i:1}],startAt:Date.now()-1000,actionAt:Date.now()+30000,endAt:Date.now()+900000},(...a)=>window.testPlayed.push(a));
+  window.paintBackupMES(1);
+ });
+ const card=page.locator('#mesOnlineHand .mesHandCard'),button=page.getByRole('button',{name:'Karte spielen',exact:true});
+ await card.click();await button.click();
+ await expect(page.locator('.mesBackupTarget')).toHaveCount(1);
+ await expect(page.locator('.mesBackupTarget')).toContainText('Bankplatz 2');
+ await page.getByRole('button',{name:'Abbrechen',exact:true}).click();
+ expect(await page.evaluate(()=>window.testPlayed.length)).toBe(0);
+ await card.click();await button.click();await page.locator('.mesBackupTarget').click();
+ expect(await page.evaluate(()=>window.testPlayed[0])).toEqual(['play',{revision:1,action:{kind:'play',id:100,i:1}}]);
+ await card.click();await button.click();await page.evaluate(()=>window.paintBackupMES(2));
+ await page.locator('.mesBackupTarget').click();
+ expect(await page.evaluate(()=>window.testPlayed.length)).toBe(1);
+});
