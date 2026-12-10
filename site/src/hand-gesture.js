@@ -1,15 +1,35 @@
 /* Shared by Catch, MES and both TCG formats, mouse and touch. */
 (function(root){
- function begin(x,y,scroller){return {x,y,scroller,left:scroller?.scrollLeft||0,mode:null};}
+ function begin(x,y){return {x,y,mode:null};}
  function move(g,x,y){
-   const dx=x-g.x,dy=y-g.y;
-   if(!g.mode&&Math.hypot(dx,dy)>=8){
-     if(Math.abs(dx)>=Math.abs(dy))g.mode='scroll';
-     else if(dy<0)g.mode='play';
-     else g.mode='cancel';
-   }
-   if(g.mode==='scroll'&&g.scroller)g.scroller.scrollLeft=g.left-dx;
+   if(!g.mode&&Math.hypot(x-g.x,y-g.y)>=8)g.mode='play';
    return g.mode;
  }
- root.TCGHandGesture={begin,move};
+ function layout(el){
+   if(!el.clientWidth||!el.clientHeight)return;
+   const mini=el.classList.contains('miniOwnHandCards');
+   const list=mini?el.firstElementChild:el;
+   if(!list)return;
+   const n=list.querySelectorAll(mini?'[data-mini-hand]':'.handcard,.mesHandCard').length;
+   if(!n)return;
+   const w=el.clientWidth-12,h=el.clientHeight-(mini?8:18),gap=3;
+   let best=0,cols=1;
+   for(let c=1;c<=n;c++){
+     const rows=Math.ceil(n/c);
+     const size=Math.min(100,(w-(c-1)*gap)/c,(h-(rows-1)*gap)/rows*5/7);
+     if(size>best){best=size;cols=c;}
+   }
+   list.style.setProperty('--adaptive-card-width',Math.max(1,Math.floor(best))+'px');
+   list.style.setProperty('--adaptive-columns',cols);
+ }
+ const selector='#hand,.mesHand,.miniOwnHandCards';
+ const observer=new ResizeObserver(entries=>entries.forEach(e=>layout(e.target)));
+ function scan(){
+   document.querySelectorAll(selector).forEach(el=>{observer.observe(el);layout(el);});
+ }
+ let queued=false;
+ function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;scan();});}}
+ function init(){new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+ root.TCGHandGesture={begin,move,layout};
 })(globalThis);
