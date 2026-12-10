@@ -576,3 +576,37 @@ for(const mode of ['catch','mes','mini','standard']){
   expect(imageLoaded).toBe(true);
  });
 }
+
+test('Standard tutorial: ten missions, wrong answers, persistent progress and replay',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const home=document.getElementById('home');home.replaceChildren();
+  const mount=document.createElement('section');home.append(mount);
+  const {mountStandardLearning}=await import('/src/standard-tcg-learning.js');
+  let progress=[];
+  window.mountTutorialTest=()=>mountStandardLearning(mount,{load:()=>progress,save:ids=>{progress=ids;window.savedTutorial=ids}});
+  window.mountTutorialTest();
+ });
+ await expect(page.locator('[data-standard-mission]')).toHaveCount(10);
+ const missions=[['setup',1],['starter',1],['rulebox',2],['energy',0],['ace',0],['conditions',0],['counters',1],['optional',0],['interaction',0],['exam',1]];
+ for(const [id,correct] of missions){
+  await page.locator('[data-standard-mission="'+id+'"]').click();
+  await page.locator('[data-standard-answer="'+(correct===0?1:0)+'"]').click();
+  await expect(page.locator('.miniLessonFeedback')).toHaveText('Versuche es nochmals.');
+  await expect(page.locator('[data-standard-answer="'+correct+'"]')).toBeEnabled();
+  await page.locator('[data-standard-answer="'+correct+'"]').click();
+  await expect(page.locator('[data-standard-answer="'+correct+'"]')).toBeDisabled();
+  await page.locator('[data-standard-back]').click();
+  await expect(page.locator('[data-standard-mission="'+id+'"]')).toContainText('Abgeschlossen');
+ }
+ expect(await page.evaluate(()=>window.savedTutorial)).toEqual(missions.map(x=>x[0]));
+ await page.evaluate(()=>window.mountTutorialTest());
+ await expect(page.getByText('10 / 10 abgeschlossen',{exact:true})).toBeVisible();
+ await page.locator('[data-standard-mission="setup"]').click();
+ await expect(page.locator('[data-standard-answer="1"]')).toBeEnabled();
+ await page.locator('[data-standard-answer="1"]').click();
+ expect(await page.evaluate(()=>window.savedTutorial.length)).toBe(10);
+ expect(errors).toEqual([]);
+});
