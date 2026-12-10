@@ -7,6 +7,8 @@ function equip(id,who=$('account').value){const p=accRead(who),a=ACCESS.find(x=>
 function ownSleeve(){return ACCESS.find(x=>x.id===accRead().sleeve&&x.kind==='sleeve')?.image||data.cardBack}
 // Background assets can be registered in ACCESS with kind 'background'.
 function ownBackground(){if(!ACCESS.some(x=>x.kind==='background'))return null;const account=$('account');if(!account)return null;const p=accRead(account.value);return ACCESS.find(x=>x.kind==='background'&&x.id===p.background&&unlocked(x,p))?.image||null}
+// Personal mats are local presentation only; never send them in multiplayer actions.
+function applyOwnBackground(root,asset=ownBackground()){if(!root)return;root.classList.toggle('personalPlaymat',!!asset);if(asset)root.style.setProperty('--personal-playmat-image','url('+JSON.stringify(path(asset))+')');else root.style.removeProperty('--personal-playmat-image');}
 function ownCoin(){return ACCESS.find(x=>x.id===accRead().coin&&x.kind==='coin')?.image||'heads.webp'}
 function cpuSleeve(t){return t?'accessories/'+t+'.webp':data.cardBack}
 function cpuCoin(t){return t?'accessories/coin-'+t+'.webp':'heads.webp'}
