@@ -43,14 +43,14 @@ function estimatedDeckHits(player, size, matches, fromBottom = false) {
 }
 
 // Matchup forecasts use only decklist and public zones, never hidden opponent cards.
-function remainingPublicCopies(state,p,id){
+export function remainingPublicCopies(state,p,id){
   const visible=p.discard.filter(x=>x===id).length+field(p).reduce((n,u)=>n+u.stack.filter(x=>x===id).length+u.energy.filter(x=>x===id).length+Number(u.tool===id),0)+Number(state.stadium?.owner===p.index&&state.stadium.id===id);
   return Math.max(0,(deckLists[p.deckId]?.[id]??0)-visible);
 }
 function matchupHas(state,p,predicate){
   return Object.keys(deckLists[p.deckId]??{}).some(id=>predicate(cards[id],id)&&remainingPublicCopies(state,p,id)>0);
 }
-function nextTurnDragapult(state,q){
+export function nextTurnDragapult(state,q){
   if(q.deckId!=='dragapult-hammers')return false;
   const canCandy=matchupHas(state,q,c=>c?.rule==='Rare Candy');
   const canEvolve=remainingPublicCopies(state,q,'ASC/160')>0;
@@ -139,7 +139,7 @@ function matchupAttackerValue(state,p,q,u){
   if(publicThreat(state,q,u)>=remainingHp(state,u)&&raw<hp)value-=45+25*(prize-1);
   return value;
 }
-function matchupAdjustment(state,p,q,option,score){
+export function matchupAdjustment(state,p,q,option,score){
   // Do not penalize mandatory setup or turn already committed to an attack.
 
   if(!q.active||!p.active)return 0;
@@ -178,7 +178,7 @@ function matchupAdjustment(state,p,q,option,score){
   if(option.kind==='stadium'&&option.card==='SSP/177'&&['hydrapple','dragapult-hammers','alakazam-clefairy'].includes(q.deckId)&&field(q).some(u=>cardOf(u).stage===2))delta+=75;
   return delta;
 }
-function standardPublicThreat(state,opponent,target){
+export function standardPublicThreat(state,opponent,target){
   const source=opponent.active;
   if(!source||source.asleep||source.paralyzed)return 0;
   const board={...state,turn:state.turn+1,players:state.players.map(p=>p.index===target.owner?{...p,active:target}:p)};
