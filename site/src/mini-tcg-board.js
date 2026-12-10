@@ -1316,7 +1316,8 @@ export function openMiniTcgReplay(log) {
   }
   const snapshots = [];
   if (log.rounds !== undefined && (!Array.isArray(log.rounds) || log.rounds.length > 100)) throw Error('Ungültige Teilpartien.');
-  const rounds = [...(log.rounds ?? []), log];
+  const rounds = [...(log.rounds ?? []), ...(log.unstarted ? [] : [log])];
+  if (!rounds.length) throw Error('Keine gestartete Teilpartie im Protokoll.');
   for (const [roundIndex, round] of rounds.entries()) {
   if (round.version !== 1 || round.variant !== 'mini' || !Array.isArray(round.events) || round.events.length > 2500 || !Array.isArray(round.seed) || round.seed.length !== 4 || !round.end || !Array.isArray(round.end.score) || round.end.score.length !== 2 || !Array.isArray(round.deckLists) || round.deckLists.length !== 2 || !round.deckLists.every(deck => Array.isArray(deck) && deck.length === 30 && deck.every(id => Object.hasOwn(cards,id))) || ![0,1].includes(round.first)) throw Error('Ungültiges Protokoll einer Teilpartie.');
   const engine = newMiniLog(round);
@@ -1345,6 +1346,7 @@ export function openMiniTcgReplay(log) {
   }
   mark(roundIndex < rounds.length - 1 ? 'Gleichstand – nächstes Entscheidungsspiel' : 'Partie beendet.', true);
   }
+  if (log.unstarted) snapshots.push({ ...snapshots.at(-1), text: 'Entscheidungsspiel nicht gestartet · Partie beendet.', phase: 'finished', winner: log.end.winner, endReason: log.end.reason });
   $('modal').close();
   window.TCGLobby?.stop();
   gameSettings = {};
