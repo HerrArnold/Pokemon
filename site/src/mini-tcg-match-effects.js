@@ -230,8 +230,8 @@ export const trainers = {
   }),
   "Energy Switch": effect(r => r.field(r.p).length > 1 && r.field(r.p).some(u => u.energy.some(r.basicEnergy)), function* (r) {
     const { target: from } = yield* r.pickUnits(r.p, 'energySwitchFrom', r.field(r.p).filter(u => u.energy.some(r.basicEnergy)));
-    const chosen = yield* r.choose(r.p, 'transferAttached', from.energy.flatMap((card, index) => r.basicEnergy(card) ? [{ kind: 'card', card, index, zone: 'attached' }] : []), { force: true });
-    const { target: to } = yield* r.pickUnits(r.p, 'energySwitchTo', r.field(r.p).filter(u => u !== from));
+    const chosen = yield* r.choose(r.p, 'transferAttached', from.energy.flatMap((card, index) => r.basicEnergy(card) ? [{ kind: 'card', card, index, zone: 'attached' }] : []), { force: true, context:{energySwitch:true,from} });
+    const { target: to } = yield* r.choose(r.p,'energySwitchTo',r.field(r.p).filter(u=>u!==from).map(target=>({kind:'target',target})),{context:{energySwitch:true,from,index:chosen.index}});
     r.attach(to, r.remove(from.energy, chosen.index), 'field');
   }),
   Copycat: effect(canRefresh, function* (r) {
