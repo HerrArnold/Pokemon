@@ -343,6 +343,27 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       (benched(player).length || !active(state, unit))) points -= 45;
     if (player.deckId === 'bug-out' && (bugReserves.has(candidateId(unit)) || candidateId(unit) === 'DLR/28')) points -= 42;
   }
+  if(state.format==='standard'&&player.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+    const cid=candidateId(unit),isActive=active(state,unit);
+    const gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
+    if(['MEG/54','TWM/80','MEG/55','MEG/56'].includes(cid)){
+      if(gap('P')>0)points+=100+(cid==='MEG/56'?70:cid==='MEG/55'?35:0)+(isActive?30:0);
+      else points-=250;
+      if(id==='POR/88'&&gap('P')>0)points+=25;
+    }else if(cid==='JTG/56'){
+      const dragons=field(opponent).some(u=>cardOf(u).type==='Dragon');
+      if(gap('PC')>0)points+=dragons?145:30;
+      else points-=250;
+      if(dragons&&opponent.active&&cardOf(opponent.active).type==='Dragon'&&missingEnergy(withEnergy,'PC',state)===0)points+=80;
+    }else if(cid==='JTG/121'){
+      if(gap('C')>0)points+=45;
+      else if(gap('CCC')===0)points-=250;
+    }else{
+      const immediateKO=isActive&&opponent.active&&newlyReady>=remainingHp(state,opponent.active)&&unready<remainingHp(state,opponent.active);
+      if(!immediateKO)points-=220;
+    }
+    if(id==='SSP/191'&&player.deck.length>=4)points+=35;
+  }
   if(state.format==='standard'&&player.deckId==='dragapult-hammers'&&strategy!=='easy'){
     const cid=candidateId(unit);
     const type=cards[id].type;
