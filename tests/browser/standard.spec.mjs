@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 test('Standard setup, coin, opening board and deck library',async({page})=>{
+ test.setTimeout(120000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/api/**',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto('http://127.0.0.1:8765/');
@@ -19,12 +20,37 @@ test('Standard setup, coin, opening board and deck library',async({page})=>{
  await page.getByRole('button',{name:'Partie starten'}).click();
  await expect(page.getByRole('heading',{name:'Kopf oder Zahl?'})).toBeVisible();
  await page.screenshot({path:'browser-artifacts/02-coin.png'});
- await page.evaluate(()=>{Math.random=()=>0.314159;});
+ await page.evaluate(()=>{let seed=314159;Math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};});
  await page.getByRole('button',{name:'Kopf',exact:true}).click();
  await page.getByRole('button',{name:'Ich beginne',exact:true}).click({timeout:15000});
  await expect(page.locator('.standardTcgField')).toBeVisible({timeout:30000});
  await expect(page.locator('.matchClock')).toBeVisible();
  await expect(page.locator('[data-seat="0"][data-slot="-1"]')).toBeVisible();
+ // Finish the actual opening through the same drag/drop controls as a player.
+ for(let i=0;i<30;i++){
+   if(await page.locator('.miniNotice').textContent()==='Du bist am Zug.')break;
+   const dialog=page.locator('.miniEffectDialog[open] [data-mini-choice]').first();
+   if(await dialog.isVisible()){await dialog.click();continue;}
+   const notice=await page.locator('.miniNotice').textContent();
+   if(notice.includes('aktives Basis-Pokémon')){
+     const card=page.locator('[data-mini-hand].miniCanPlay').first();
+     if(await card.isVisible()){
+       const from=await card.boundingBox(),to=await page.locator('[data-seat="0"][data-slot="-1"]').boundingBox();
+       await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+       await page.mouse.down();await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});await page.mouse.up();
+     }
+   }else{
+     const confirm=page.getByRole('button',{name:'Aufstellung bestätigen'});
+     if(await confirm.isVisible())await confirm.click();
+     else if(await page.locator('.miniMessageActions [data-mini-choice]').first().isVisible())await page.locator('.miniMessageActions [data-mini-choice]').first().click();
+   }
+   await page.waitForTimeout(750);
+ }
+ await expect(page.locator('.miniNotice')).toHaveText('Du bist am Zug.',{timeout:30000});
+ await expect(page.locator('.miniYourPrices .miniPrize')).toHaveCount(6);
+ await expect(page.locator('.miniOpponentPrices .miniPrize')).toHaveCount(6);
+ await expect(page.locator('[data-seat="0"][data-slot="-1"] .miniCardFace')).toBeVisible();
+ await expect(page.locator('[data-seat="1"][data-slot="-1"] .miniCardFace')).toBeVisible();
  await page.screenshot({path:'browser-artifacts/03-board.png',fullPage:true});
  await page.setViewportSize({width:412,height:915});
  await page.screenshot({path:'browser-artifacts/04-mobile.png',fullPage:true});
