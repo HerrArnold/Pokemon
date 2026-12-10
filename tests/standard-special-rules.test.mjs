@@ -1074,3 +1074,36 @@ test('Alakazam AI develops draw engines even without energy',()=>{
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:options.slice(0,2)},strategy),1);
  }
 });
+
+test('Alakazam AI protects a decisive knockout from unnecessary hand expenditure',()=>{
+ const a=u('MEG/56',0,{energy:['MEE/5']});
+ const p=player(0,a,[u('MEG/54',0)]);p.deckId='alakazam-clefairy';
+ const q=player(1,u('MEG/56',1));q.deckId='alakazam-clefairy';
+ p.hand=Array(7).fill('MEG/131');p.prizes=['MEE/5'];p.deck=Array(15).fill('MEE/5');
+ const state=board(p,q);
+ const options=[{kind:'play',card:'MEG/131'},{kind:'attack',card:'MEG/56',attackIndex:0,attack:{cost:'P',damage:0}},{kind:'end'}];
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+});
+test('Alakazam AI takes optional evolution draw only with sufficient deck buffer',()=>{
+ const p=player(0,u('MEG/56',0));p.deckId='alakazam-clefairy';
+ const q=player(1,u('MEG/56',1));q.deckId='alakazam-clefairy';
+ const state=board(p,q),options=[{kind:'draw',number:3},{kind:'pass'}];
+ for(const strategy of ['tempo','pro']){
+  p.deck=Array(5).fill('MEE/5');
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'evolutionDraw',options},strategy),0);
+  p.deck=Array(4).fill('MEE/5');
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'evolutionDraw',options},strategy),1);
+ }
+});
+test('Alakazam AI draws with Dudunsparce even at large hand size but avoids unsafe draw',()=>{
+ const a=u('MEG/56',0,{energy:['MEE/5']}),d=u('TEF/129',0);
+ const p=player(0,a,[d]);p.deckId='alakazam-clefairy';p.hand=Array(12).fill('MEE/5');
+ const q=player(1,u('MEG/56',1));q.deckId='alakazam-clefairy';
+ const state=board(p,q),options=[{kind:'end'},{kind:'ability',card:'TEF/129',target:d}];
+ for(const strategy of ['tempo','pro']){
+  p.deck=Array(8).fill('MEE/5');
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+  p.deck=Array(3).fill('MEE/5');
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
+ }
+});
