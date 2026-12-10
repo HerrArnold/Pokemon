@@ -1,6 +1,6 @@
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
-import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, missingEnergy, pokemon, providesMiniEnergy, remainingHp } from './mini-tcg-match.js';
+import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, energyUnits, missingEnergy, pokemon, providesMiniEnergy, remainingHp } from './mini-tcg-match.js';
 
 import { hasMiniTurnEffect, miniAttackLocked } from './mini-tcg-turn-effects.js';
 
@@ -113,7 +113,7 @@ function attackValue(state, player, unit, attack, index, opponent) {
     case 'SSP/111': base=20*field(player).filter(u=>cardOf(u).stage===0).length;break;
     case 'SCR/58': if(index===0){base=0;bonus=player.hand.some(x=>pokemon(x)&&cards[x].stage>=1&&!cards[x].ruleBox)?100:35;}break;
     case 'TWM/25': base=30+30*(unit.energy.length+(target.energy?.length??0));break;
-    case 'SCR/14': base=30+30*field(player).reduce((n,u)=>n+u.energy.filter(x=>cards[x].type==='Grass').length,0);break;
+    case 'SCR/14': base=30+30*field(player).reduce((n,u)=>n+u.energy.flatMap(x=>[...energyUnits(u,x,state)]).filter(x=>x==='G').length,0);break;
     case 'JTG/98': {
       const templates=bench.filter(u=>cardOf(u).species.startsWith("N's ")&&candidateId(u)!=='JTG/98');
       const choices=templates.flatMap(u=>cardOf(u).attacks.map((a,i)=>({base:a.damage,options:candidateId(u)==='ASC/155'&&i===0?{ignoreTargetEffects:true}:{},lock:candidateId(u)==='ASC/155'&&i===1})));
@@ -295,6 +295,19 @@ function dragapultBenchValue(state,p,q,id){
   return -15;
 }
 
+function hydrappleBenchValue(state,p,q,id){
+ const units=field(p),count=ids=>units.filter(u=>ids.includes(candidateId(u))).length;
+ const apples=count(['TWM/17','TWM/18','SCR/14']),leaves=count(['ASC/8','MEG/9','MEG/10']),oger=count(['TWM/25']);
+ const room=p.bench.filter(u=>!u).length,reserve=Number(!apples)+Number(!leaves)+Number(!oger);
+ if(id==='TWM/17')return !apples?205:apples===1&&room>reserve+1?150:-20;
+ if(id==='ASC/8')return !leaves?210:leaves===1&&room>reserve+1?140:-20;
+ if(id==='TWM/25')return !oger?220:oger===1&&room>reserve?180:oger===2&&room>reserve+1?95:-20;
+ if(id==='MEG/12')return !count([id])&&room>reserve&&state.turn<=2?110:-20;
+ if(id==='POR/62')return !count([id])&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?125:-20;
+ if(id==='ASC/142')return !count([id])&&room>reserve&&p.hand.length<=4?115:-20;
+ return -20;
+}
+
 function zoroarkBenchValue(state,p,q,id){
   const units=field(p),count=x=>units.filter(u=>candidateId(u)===x).length;
   const lines=count('JTG/97')+count('JTG/98');
@@ -395,7 +408,7 @@ function chooseCard(state, player, opponent, id, strategy) {
 function bestAttack(state, player, opponent, unit, { includeUnready = false, moved = false } = {}) {
   const attacker = moved ? { ...unit, movedTurn: state.turn } : unit;
   return Math.max(0, ...cardOf(attacker).attacks.map((a, i) => {
-    if ((!moved && miniAttackLocked(attacker, i, state.turn)) || (!includeUnready && missingEnergy(attacker, a.cost))) return 0;
+    if ((!moved && miniAttackLocked(attacker, i, state.turn)) || (!includeUnready && missingEnergy(attacker, a.cost,state))) return 0;
     return attackValue(state, player, attacker, a, i, opponent);
   }));
 }
@@ -431,6 +444,12 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
     if (publicThreat(state, opponent, unit) >= remainingHp(state, unit) && newlyReady < remainingHp(state, opponent.active) &&
       (benched(player).length || !active(state, unit))) points -= 45;
     if (player.deckId === 'bug-out' && (bugReserves.has(candidateId(unit)) || candidateId(unit) === 'DLR/28')) points -= 42;
+  }
+  if(state.format==='standard'&&player.deckId==='hydrapple'&&strategy!=='easy'){
+    const cid=candidateId(unit),costs={'SCR/14':'CC','TWM/25':'GGG','MEG/10':'GGCC','TWM/17':'CC','TWM/18':'CC','MEG/12':'G'};
+    const cost=costs[cid],gap=cost?missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state):0;
+    points+=gap>0?100+(cid==='SCR/14'?65:0)+(active(state,unit)?35:0)+(!missingEnergy(withEnergy,cost,state)?70:0):cid==='TWM/25'||cid==='SCR/14'?15:-160;
+    if(cid==='TWM/25'&&player.hand.filter(x=>basicEnergy(x)).length===1)points-=25;
   }
   if(state.format==='standard'&&player.deckId==='ns-zoroark'&&strategy!=='easy'){
     const cid=candidateId(unit),gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
@@ -604,6 +623,10 @@ function actionValue(state, p, q, a, strategy) {
   switch (a.kind) {
     case 'end': return 0;
     case 'bench': {
+      if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'){
+        const value=hydrappleBenchValue(state,p,q,a.card);
+        return value>0?240+value:emergencyBench(state,p,q)?330:-10;
+      }
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
         const value=zoroarkBenchValue(state,p,q,a.card);
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
@@ -641,6 +664,11 @@ function actionValue(state, p, q, a, strategy) {
       return useful ? 245 : chooseCard(state, p, q, a.card, strategy) > 36 ? 175 : -2;
     }
     case 'evolve': {
+      if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'){
+        if(a.card==='MEG/10')return 950;
+        if(a.card==='SCR/14')return 900;
+        if(['MEG/9','TWM/18'].includes(a.card))return 650;
+      }
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&a.card==='JTG/98')return 590;
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&a.card==='SCR/58')return 580;
       if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
@@ -675,6 +703,11 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'ability': {
       if(state.format==='standard'){
+        if(p.deckId==='hydrapple'&&strategy!=='easy'){
+          if(a.card==='TWM/25')return p.deck.length>=2?1500:-20;
+          if(a.card==='SCR/14')return 1250;
+          if(a.card==='ASC/142')return p.deck.length>=4?1450:-20;
+        }
         if(p.deckId==='ns-zoroark'&&strategy!=='easy'){
           if(a.card==='JTG/98')return p.deck.length>=3&&p.hand.length>0?(p.hand.length<=5?1100:570):-20;
           if(a.card==='ASC/142')return p.deck.length>=4?1080:-20;
@@ -749,6 +782,7 @@ function actionValue(state, p, q, a, strategy) {
       }
       return cardOf(a.target).retreat && (active(state, a.target) || !a.target.energy.length) ? 286 + cardOf(a.target).retreat : 170;
     case 'stadium':
+      if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&a.card==='MEG/117')return field(p).some(u=>nextStage(p,u)&&p.hand.includes(nextStage(p,u)))?1600:field(p).some(u=>cardOf(u).stage<2&&['Applin','Dipplin','Chikorita','Bayleef'].includes(cardOf(u).species))?550:-20;
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
         if(a.card==='JTG/152')return p.active&&cardOf(p.active).species.startsWith("N's ")&&benched(p).length?465:state.stadium&&state.stadium.owner!==p.index?310:-10;
         if(a.card==='DRI/180')return field(q).some(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability)?460:-20;
@@ -1062,6 +1096,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return attackValue(state, q, u, option.attack, option.attackIndex, p) / (missing + 1);
   }
   if (prompt === 'starter') {
+    if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy')return ({'TWM/25':220,'MEG/12':195,'ASC/8':100,'TWM/17':95}[id]??30);
     if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
       if(id==='ASC/16')return 220;
       if(id==='JTG/97')return 200;
@@ -1105,6 +1140,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       (strategy === 'pro' && p.deckId === 'bug-out' && bugReserves.has(id) ? 80 : 0);
   }
   if (prompt === 'openingBench' || prompt === 'searchBench') {
+    if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy')return option.kind==='pass'?0:hydrappleBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy')return option.kind==='pass'?0:zoroarkBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy')return option.kind==='pass'?0:slowkingBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy')return option.kind==='pass'?0:basicBoxBenchValue(state,p,q,id);
@@ -1215,6 +1251,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if (option.kind === 'pass') return 0;
     return Math.max(0, ...field(p).filter(u => cardOf(u).type === 'Dragon')
       .map(u => attachmentValue(state, p, q, u, id, strategy))) + 1;
+  }
+  if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&u){
+    const hp=remainingHp(state,u),threat=publicThreat(state,q,u),heal=Math.min(30,u.damage);
+    return attachmentValue(state,p,q,u,'MEE/9',strategy)+heal*2+(threat>=hp&&threat<hp+heal?160:0);
   }
   if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&u){
     const cid=candidateId(u);
