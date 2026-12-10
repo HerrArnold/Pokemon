@@ -634,6 +634,11 @@ function actionValue(state, p, q, a, strategy) {
       }
       return cardOf(a.target).retreat && (active(state, a.target) || !a.target.energy.length) ? 286 + cardOf(a.target).retreat : 170;
     case 'stadium':
+      if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&a.card==='SCR/131'){
+        const tera=field(p).some(u=>cardOf(u).tera);
+        const enemyTera=field(q).some(u=>cardOf(u).tera);
+        return tera&&benched(p).length>=4?460:tera&&!enemyTera?380:state.stadium&&state.stadium.owner!==p.index&&tera?310:-10;
+      }
       if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&a.card==='PFL/85'){
         const counterThreat=field(q).some(u=>['ASC/158','ASC/159','ASC/160','ASC/99','TWM/95'].includes(candidateId(u)))||q.deckId==='dragapult-hammers';
         return counterThreat&&benched(p).length?435:state.stadium&&state.stadium.owner!==p.index?285:-10;
@@ -824,8 +829,13 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       const gap=Math.max(0,...cardOf(target).attacks.map(a=>missingEnergy(after,a.cost,state)-missingEnergy(target,a.cost,state)));
       return lost*2+gap*30+(cards[id]?.kind==='Special Energy'?10:0)+(id&&cards[id].type==='Darkness'&&['ASC/99','TWM/95'].includes(candidateId(target))?100:0);
     }
+    if(p.deckId==='basic-box'&&strategy!=='easy'&&candidateId(p.active??{stack:[]})==='TEF/123'&&prompt==='discardEnergyTarget'&&option.kind==='pass')return 0;
     if(prompt==='discardEnergyTarget'&&strategy!=='easy'){
       if(!u||!u.energy.length)return -1000;
+      if(p.deckId==='basic-box'&&p.active&&candidateId(p.active)==='TEF/123'&&u.owner===p.index){
+        const loss=Math.min(...u.energy.map((_,i)=>Math.max(0,bestAttack(state,p,q,u)-bestAttack(state,p,q,{...u,energy:u.energy.filter((_,j)=>i!==j)}))));
+        return 200-loss+(candidateId(u)==='TWM/25'?35:0)-(u===p.active?80:0)+u.energy.length*5;
+      }
       const before=bestAttack(state,q,p,u);
       const after=Math.min(...u.energy.map((_,i)=>bestAttack(state,q,p,{...u,energy:u.energy.filter((_,j)=>i!==j)})));
       const evolution=nextStage(q,u);
@@ -937,6 +947,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if (prompt === 'returnBench') return value;
     if (prompt === 'snipe') {
       if (!u) return -10;
+      if(p.deckId==='basic-box'&&p.active&&candidateId(p.active)==='TWM/64'){
+        const damage=damageAmount(state,p.active,u,120);
+        return damage>=remainingHp(state,u)?500+100*(cardOf(u).prizeValue??1):damage+value/3;
+      }
       const power = damageAmount(state, p.active, u, 30 * p.active.energy.filter(e => providesMiniEnergy(p.active, e, 'D')).length);
       return power >= remainingHp(state, u) ? 300 + value : power + (u === q.active ? 10 : 0) + value / 3;
     }
@@ -949,6 +963,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(prompt==='energySwitchFrom')return u?Math.max(-1000,...u.energy.map((_,i)=>boxBestTransfer(state,p,q,u,i))):0;
     if(prompt==='transferAttached'&&context?.energySwitch)return boxBestTransfer(state,p,q,context.from,option.index);
     if(prompt==='energySwitchTo'&&context?.energySwitch&&u)return boxTransferValue(state,p,q,context.from,context.index,u);
+  }
+  if(prompt==='pumpBonus'&&state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'){
+    const ko=benched(q).some(u=>damageAmount(state,p.active,u,120)>=remainingHp(state,u));
+    return option.kind==='pass'?(ko?0:10):(ko?20:0);
   }
   if (prompt === 'cyclone') return option.kind === 'pass' ? 1 : q.active.energy.length >= 2 && benched(q).every(v => v.energy.length === 0) ? 2 : 0;
   if ((prompt === 'recoverEnergy' || prompt === 'transferAttached') && context?.target && option.kind !== 'pass') {
