@@ -225,7 +225,7 @@ export const trainers = {
     if (!r.coin('trainer')) return;
     const pick = yield* r.pickUnits(r.p, 'discardEnergyTarget', r.field(r.q).filter(u => u.energy.length));
     const target = pick.target;
-    const chosen = yield* r.choose(r.p, 'discardAttached', target.energy.map((card, index) => ({ kind: 'card', card, index, zone: 'attached' })), { force: true });
+    const chosen = yield* r.choose(r.p, 'discardAttached', target.energy.map((card, index) => ({ kind: 'card', card, index, zone: 'attached' })), { force: true, context:{target,hammer:true} });
     r.discardAttached(target, [r.remove(target.energy, chosen.index)]);
   }),
   "Energy Switch": effect(r => r.field(r.p).length > 1 && r.field(r.p).some(u => u.energy.some(r.basicEnergy)), function* (r) {
