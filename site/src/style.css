@@ -995,5 +995,5 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .mesBackupChoices > button:last-child {flex-basis:100%;min-height:40px;}
 
 /* One continuous Standard TCG playmat; stadium artwork retains its aspect ratio. */
-.standardTcgField > .miniFullMat {position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;border-radius:13px;background:var(--standard-player-mat, linear-gradient(145deg,#243d46,#233b35)) center / cover no-repeat;}
-.standardTcgField > .miniFullMat:has(svg) {background:#17252b;}
+.standardTcgField > .miniFullMat {position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;border-radius:13px;background:var(--standard-player-mat, none) center / cover no-repeat;}
+.standardTcgField > .miniFullMat:has(svg) {background:none;}
