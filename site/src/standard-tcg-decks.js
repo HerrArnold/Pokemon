@@ -2,8 +2,7 @@
 export const STANDARD_TCG_DECKS = [
   {
     "id": "dragapult-hammers",
-    "name": "Dragapult Hammers",
-    "player": "Shoichi Saito",
+    "name": "Katapuldra-ex / Hammer",
     "cards": {
       "ASC/158": 4,
       "ASC/159": 4,
@@ -39,8 +38,7 @@ export const STANDARD_TCG_DECKS = [
   },
   {
     "id": "alakazam-clefairy",
-    "name": "Alakazam Dudunsparce Clefairy",
-    "player": "Cerys Jones",
+    "name": "Simsala / Dummimisel / Piepi",
     "cards": {
       "MEG/54": 3,
       "TWM/80": 1,
@@ -78,8 +76,7 @@ export const STANDARD_TCG_DECKS = [
   },
   {
     "id": "basic-box",
-    "name": "Basic Box",
-    "player": "Evan Kirkpatrick",
+    "name": "Basis-Pokémon-Box",
     "cards": {
       "MEG/104": 4,
       "POR/62": 3,
@@ -119,8 +116,7 @@ export const STANDARD_TCG_DECKS = [
   },
   {
     "id": "slowking",
-    "name": "Slowking",
-    "player": "Richard Anderson",
+    "name": "Laschoking",
     "cards": {
       "SCR/57": 3,
       "SCR/58": 3,
@@ -160,8 +156,7 @@ export const STANDARD_TCG_DECKS = [
   },
   {
     "id": "mega-excadrill",
-    "name": "Mega Excadrill",
-    "player": "Shashi Naraine",
+    "name": "Mega-Stalobor-ex",
     "cards": {
       "TEF/113": 4,
       "TEF/114": 4,
@@ -193,8 +188,7 @@ export const STANDARD_TCG_DECKS = [
   },
   {
     "id": "ns-zoroark",
-    "name": "N's Zoroark",
-    "player": "Kurt Raymond",
+    "name": "Ns Zoroark-ex",
     "cards": {
       "JTG/97": 4,
       "JTG/98": 4,
@@ -231,8 +225,7 @@ export const STANDARD_TCG_DECKS = [
   },
   {
     "id": "hydrapple",
-    "name": "Hydrapple Ogerpon Meganium",
-    "player": "Sebastian Lashmet",
+    "name": "Hydrapfel / Ogerpon / Meganie",
     "cards": {
       "TWM/25": 4,
       "TWM/17": 2,
@@ -264,8 +257,7 @@ export const STANDARD_TCG_DECKS = [
   },
   {
     "id": "mega-lucario",
-    "name": "Mega Lucario",
-    "player": "Hamilton Viveiros",
+    "name": "Mega-Lucario-ex",
     "cards": {
       "MEG/76": 3,
       "MEG/77": 3,
