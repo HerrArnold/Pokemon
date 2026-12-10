@@ -84,7 +84,7 @@ export function damageAmount(state, attacker, target, base, options) {
 
 function shuffle(state, items) {
   const owner = state.players.find(player => player.deck === items);
-  if (owner) owner.knownBottom = [];
+  if (owner) { owner.knownBottom = []; owner.knownTop = []; }
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(state.random() * (i + 1));
     [items[i], items[j]] = [items[j], items[i]];
@@ -96,6 +96,7 @@ function takeDeckCards(player, count, fromBottom = false) {
   if (!size) return [];
   const start = fromBottom ? player.deck.length - size : 0;
   const result = player.deck.splice(start, size);
+  if(player.knownTop) { if(!fromBottom) player.knownTop.splice(0,size); else player.knownTop.splice(player.deck.length); }
   if (fromBottom) player.knownBottom.splice(Math.max(0, player.knownBottom.length - size));
   else player.knownBottom.splice(0, Math.max(0, player.knownBottom.length - player.deck.length));
   return result;
@@ -280,6 +281,7 @@ function rulesFor(state) {
     }, draw: (player, n) => draw(state, player, n), remove,
     takeDeckCards,
     takeDeckCard(player, index) {
+      if(player.knownTop && index<player.knownTop.length)player.knownTop.splice(index,1);
       const knownIndex = index - (player.deck.length - player.knownBottom.length);
       if (knownIndex >= 0) player.knownBottom.splice(knownIndex, 1);
       return remove(player.deck, index);
@@ -763,7 +765,7 @@ export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, t
     players: decks.map((deck, index) => ({
       index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], prizes: [],
       deck: deckLists ? deckLists[index].slice() : Object.entries(deck.cards).flatMap(([id, n]) => Array(n).fill(id)),
-      turns: 0, mulligans: 0, knownBottom: [],
+      turns: 0, mulligans: 0, knownBottom: [], knownTop: [],
     })),
   };
   if (tutorialScenario) {
