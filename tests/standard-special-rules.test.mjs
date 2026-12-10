@@ -1004,3 +1004,45 @@ test('Phantom Dive AI finishes damaged bench Pokemon rather than wasting counter
   assert.notEqual(chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',options},strategy),2);
  }
 });
+
+test('Adrena Brain AI heals damaged active and prioritizes immediate bench knockout',()=>{
+ const main=u('ASC/160',0,{damage:80,energy:['MEE/2','MEE/5']});
+ const monkey=u('ASC/99',0,{energy:['MEE/7']});
+ const reserve=u('ASC/159',0,{damage:20});
+ const p=player(0,main,[monkey,reserve]);p.deckId='dragapult-hammers';
+ const engine=u('TEF/114',1,{damage:80}),other=u('TEF/113',1);
+ const q=player(1,u('PBL/65',1),[engine,other]);q.deckId='mega-excadrill';
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  const from=[reserve,main].map(target=>({kind:'target',target}));
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'moveCountersFrom',options:from},strategy),1);
+  const to=[q.active,other,engine].map(target=>({kind:'target',target}));
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'moveCountersTo',options:to},strategy),2);
+  const count=[1,2,3].map(number=>({kind:'counterCount',number}));
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'moveCounterCount',options:count},strategy),2);
+ }
+});
+test('Crushing Hammer AI reduces active Excadrill damage threshold instead of bench Metang',()=>{
+ const p=player(0,u('ASC/160',0));p.deckId='dragapult-hammers';
+ const main=u('PBL/65',1,{energy:Array(5).fill('MEE/16')});
+ const metang=u('TEF/114',1,{energy:['MEE/16']});
+ const q=player(1,main,[metang]);q.deckId='mega-excadrill';q.deck=Array(20).fill('MEE/16');
+ const state=board(p,q);
+ const options=[metang,main].map(target=>({kind:'target',target}));
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'discardEnergyTarget',options},strategy),1);
+});
+test('Crushing Hammer AI selects energy that disables Phantom Dive or Adrena Brain',()=>{
+ const p=player(0,u('PBL/65',0));p.deckId='mega-excadrill';
+ const main=u('ASC/160',1,{energy:['MEE/7','MEE/2','MEE/5']});
+ const monkey=u('ASC/99',1,{energy:['MEE/5','MEE/7']});
+ const q=player(1,main,[monkey]);q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  for(const target of [main,monkey]){
+   const options=target.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'}));
+   const i=chooseMiniTcgAction(state,{player:0,prompt:'discardAttached',options,context:{target,hammer:true}},strategy);
+   if(target===main)assert.notEqual(options[i].card,'MEE/7');
+   else assert.equal(options[i].card,'MEE/7');
+  }
+ }
+});
