@@ -115,7 +115,7 @@ function attackValue(state, player, unit, attack, index, opponent) {
     case 'TWM/25': base=30+30*(unit.energy.length+(target.energy?.length??0));break;
     case 'SCR/14': base=30+30*field(player).reduce((n,u)=>n+u.energy.filter(x=>cards[x].type==='Grass').length,0);break;
     case 'JTG/98': base=Math.max(0,...bench.filter(u=>cardOf(u).species.startsWith("N's ")).flatMap(u=>cardOf(u).attacks.map(a=>a.damage)));break;
-    case 'SFA/39': base=60*((state.setup?.prizeCount??3)-opponent.prizes.length);break;
+    case 'SFA/39': base=60*((state.setup?.prizeCount??(state.format==='standard'?6:3))-opponent.prizes.length);break;
     case 'MEG/104': bonus=45;break;
     case 'TEF/123':
       if(index===0)bonus=player.hand.length<4&&player.deck.length>6?85:0;
@@ -425,6 +425,14 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       (benched(player).length || !active(state, unit))) points -= 45;
     if (player.deckId === 'bug-out' && (bugReserves.has(candidateId(unit)) || candidateId(unit) === 'DLR/28')) points -= 42;
   }
+  if(state.format==='standard'&&player.deckId==='ns-zoroark'&&strategy!=='easy'){
+    const cid=candidateId(unit),gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
+    if(['JTG/97','JTG/98'].includes(cid)){
+      points+=gap('DD')>0?140+(cid==='JTG/98'?45:0)+(active(state,unit)?25:0)+(!missingEnergy(withEnergy,'DD',state)?80:0):-230;
+    }else if(cid==='TWM/95')points+=!unit.energy.some(e=>providesMiniEnergy(unit,e,'D'))?155:-230;
+    else if(cid==='SFA/39')points+=gap('DD')>0&&opponent.prizes.length<=3?120:-130;
+    else points-=220;
+  }
   if(state.format==='standard'&&player.deckId==='slowking'&&strategy!=='easy'){
     const cid=candidateId(unit),isActive=active(state,unit);
     const gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
@@ -660,6 +668,17 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'ability': {
       if(state.format==='standard'){
+        if(p.deckId==='ns-zoroark'&&strategy!=='easy'){
+          if(a.card==='JTG/98')return p.deck.length>=3&&p.hand.length>0?(p.hand.length<=5?1100:570):-20;
+          if(a.card==='ASC/142')return p.deck.length>=4?1080:-20;
+          if(a.card==='TWM/95')return 430;
+          if(a.card==='SFA/39') {
+            const ready=benched(p).filter(u=>cardOf(u).type==='Darkness'&&candidateId(u)!=='SFA/39'&&!missingEnergy(u,'DD',state));
+            const best=Math.max(0,...ready.map(u=>bestAttack(state,p,q,u,{moved:true})+(u.tool==='PRE/95'?40:0)));
+            const current=bestAttack(state,p,q,p.active);
+            return best>current+35?490:-30;
+          }
+        }
         if(p.deckId==='slowking'&&strategy!=='easy'){
           if(a.card==='MEG/104')return p.deck.length>=3?1500:-10;
           if(a.card==='ASC/142')return p.deck.length>=4?1480:-10;
@@ -814,6 +833,15 @@ function trainerValue(state, p, q, a, strategy) {
   if(state.format==='standard'){
     const room=p.bench.filter(u=>!u).length;
     const hand=p.hand.length-1;
+    if(p.deckId==='ns-zoroark'&&strategy!=='easy'){
+      const lines=field(p).filter(u=>['JTG/97','JTG/98'].includes(candidateId(u)));
+      const need=lines.length<2||lines.some(u=>candidateId(u)==='JTG/97')&&!p.hand.includes('JTG/98');
+      if(rule==="N's PP Up")return p.discard.some(basicEnergy)&&lines.some(u=>!active(state,u)&&missingEnergy(u,'DD',state)>0)?530:-15;
+      if(rule==='Ultra Ball'||rule==='Poké Pad')return need||!field(p).some(u=>candidateId(u)==='ASC/155')?420:-10;
+      if(rule==='Buddy-Buddy Poffin')return room&&lines.length<2?470:-10;
+      if(rule==='Night Stretcher')return p.discard.includes('JTG/98')&&lines.some(u=>candidateId(u)==='JTG/97')?470:p.discard.includes('ASC/155')&&!field(p).some(u=>candidateId(u)==='ASC/155')?430:!p.hand.some(energy)&&!state.attached&&p.discard.some(basicEnergy)?310:-15;
+      if(rule==="Lillie's Determination"||rule==='Judge')return hand<=3?360:hand<=5?220:-20;
+    }
     if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
       const needsEvolution=field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)));
       const needsAttacker=!field(p).some(u=>['MEG/54','TWM/80','MEG/55','MEG/56'].includes(candidateId(u)));
@@ -991,6 +1019,12 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       return option.kind==='pass'?(useful?0:10):(useful?10:0);
     }
     if(prompt==='copyAttack'){
+      if(p.deckId==='ns-zoroark'&&strategy!=='easy'&&u&&p.active&&q.active){
+        const cid=candidateId(u),n=option.attack?.damage??0,hp=remainingHp(state,q.active);
+        const damage=damageAmount(state,p.active,q.active,n,cid==='ASC/155'&&option.attackIndex===0?{ignoreTargetEffects:true}:{});
+        const lock=cid==='ASC/155'&&option.attackIndex===1;
+        return Math.min(damage,hp)+(damage>=hp?350:0)-(lock?45:0);
+      }
       if(p.deckId==='slowking'&&strategy!=='easy')return slowkingCopyScore(state,p,q,id,option.attackIndex??0);
       return option.attack?.damage??-1;
     }
@@ -1132,6 +1166,15 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   if ((prompt === 'recoverEnergy' || prompt === 'transferAttached') && context?.target && option.kind !== 'pass') {
     return 30 + attachmentValue(state, p, q, context.target, id, strategy);
   }
+  if(prompt==='discard'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&id){
+    if(basicEnergy(id)&&cards[id].type==='Darkness'){
+      const count=p.hand.filter(x=>x===id).length;
+      if(p.hand.includes('JTG/153')&&(count>=2||state.attached)&&!p.discard.some(basicEnergy))return 240;
+      if(count>=3)return 100;
+      if(count===1&&!state.attached)return -100;
+    }
+    if(['JTG/97','JTG/98','ASC/155','JTG/153'].includes(id)&&p.hand.filter(x=>x===id).length===1)return -80;
+  }
   if (prompt === 'discard' || prompt === 'bottom' || prompt === 'discardAttached' || prompt === 'transferAttached') {
     if (option.kind === 'pass') return prompt === 'bottom' && p.deck.length <= 8 && p.deckId === 'bug-out' ? 0 : 11;
     if (prompt === 'bottom' && p.deckId === 'bug-out' && ['DLR/3', 'DLR/6', 'DLR/58', 'PBL/9'].includes(id)) {
@@ -1153,6 +1196,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if (option.kind === 'pass') return 0;
     return Math.max(0, ...field(p).filter(u => cardOf(u).type === 'Dragon')
       .map(u => attachmentValue(state, p, q, u, id, strategy))) + 1;
+  }
+  if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&u){
+    const cid=candidateId(u);
+    if(['JTG/97','JTG/98'].includes(cid)&&missingEnergy(u,'DD',state)>0)return 200+(cid==='JTG/98'?50:0)+(u.energy.length===1?50:0);
+    return -20;
   }
   if (prompt === 'accelerate' || prompt.startsWith('beatScales:')) {
     if (!u) return 0;
