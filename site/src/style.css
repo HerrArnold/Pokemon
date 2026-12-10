@@ -979,3 +979,17 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .mesHand .mesHandCard img {display:block;width:100%;height:100%;object-fit:contain;}
 #hand .handcount,.mesHand .mesCount {position:absolute;left:4px;bottom:0;pointer-events:none;white-space:nowrap;font-size:10px;}
 .miniHand {grid-template-rows:auto minmax(0,1fr);min-height:0;}
+
+/* Accessible alternative to dragging a hand card. */
+.handPlayButton {display:block;width:min(100%,280px);margin:12px auto 0;min-height:44px;font-size:1rem;}
+.handPlayButton:disabled {opacity:.4;cursor:not-allowed;}
+#modalContent:has(.handPlayButton) img.big {max-height:63dvh;}
+#board .catchPickTarget {outline:3px solid var(--gold);outline-offset:-3px;box-shadow:0 0 14px #f6d77e99;cursor:pointer;}
+#board .catchPickTarget .pokemon {cursor:pointer;}
+#catchCancelTarget {padding:3px 8px;font-size:11px;margin-left:4px;}
+.mesBackupChoices {display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:10px;max-width:min(560px,78vw);}
+.mesBackupChoices h3 {width:100%;text-align:center;margin:0 0 4px;}
+.mesBackupTarget {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:64px;min-width:96px;border:2px solid var(--gold);padding:8px;}
+.mesBackupTarget img {height:clamp(70px,20dvh,150px);width:auto;max-width:100%;object-fit:contain;}
+.mesBackupTarget span {font-size:12px;font-weight:700;}
+.mesBackupChoices > button:last-child {flex-basis:100%;min-height:40px;}
