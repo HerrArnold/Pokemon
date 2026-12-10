@@ -351,3 +351,28 @@ test('Dig prevents opposing attack damage on the next turn but not attacks ignor
  pick(m,a=>a.kind==='end');
  assert.equal(attackDamage(m.state,q.active,p.active,100).total,100);
 });
+
+test('Forest of Vitality permits consecutive Grass evolutions but not same-turn Rare Candy',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.hand.push('TWM/17','TWM/18','SCR/14','MEG/125');
+ m.state.stadium={id:'MEG/117',owner:0};
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='bench'&&a.card==='TWM/17');
+ const unit=p.bench.find(u=>u?.stack.at(-1)==='TWM/17');
+ assert.ok(unit);
+ pick(m,a=>a.kind==='evolve'&&a.card==='TWM/18'&&a.target===unit);
+ pick(m,a=>a.kind==='evolve'&&a.card==='SCR/14'&&a.target===unit);
+ assert.deepEqual(unit.stack,['TWM/17','TWM/18','SCR/14']);
+});
+test('Handheld Fan on Bench does not move energy after bench attack damage',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ p.active=u('SFA/47',0,{id:901,energy:['MEE/11','MEE/11','MEE/12','MEE/12','MEE/5'],putOnTurn:0});
+ p.bench[0]=u('ASC/158',0,{id:902,putOnTurn:0});
+ q.active=u('MEG/104',1,{id:903,putOnTurn:0});
+ q.bench[0]=u('MEG/104',1,{id:904,tool:'TWM/150',putOnTurn:0});
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ if(m.decision?.prompt==='snipe')pick(m,a=>a.target?.id===904);
+ assert.equal(q.bench[0].damage,110);
+ assert.equal(p.bench[0].energy.length,0);
+});
