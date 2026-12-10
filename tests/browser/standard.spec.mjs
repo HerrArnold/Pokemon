@@ -541,3 +541,38 @@ test('Personal TCG mats stay local to each browser and return after a stadium',a
  }
  }finally{await Promise.all(contexts.map(c=>c.close()));}
 });
+
+for(const mode of ['catch','mes','mini','standard']){
+ test(mode+' displays the selected personal background on the actual match surface',async({page})=>{
+  await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+  await page.goto('http://127.0.0.1:8765/');
+  await page.evaluate(async mode=>{
+   const who='Testtier',id='background-lightning';
+   window.TCGAccount={name:who,online:true,admin:false,testing:false};
+   window.TCGStore={getItem:k=>k==='tcg-access:v21:'+who?JSON.stringify({background:id,unlocked:[id]}):null,setItem:()=>{}};
+   const account=document.getElementById('account');account.append(new Option(who,who));account.value=who;
+   if(mode==='catch'){
+    document.getElementById('home').hidden=true;document.getElementById('arena').hidden=false;
+    render({state:{winner:null,turn:0,goal:{points:6},players:[{hand:[{id:1,type:'grass'}],caught:[]},{hand:[],caught:[]}],board:data.pokemon.slice(0,4).map(card=>({card,attached:[[],[]]})),discard:[]},canPlay:()=>true,play:()=>{},logs:[]});
+   }else if(mode==='mes'){
+    const engine=MESEngine.create(['grass','lightning'],0);
+    const players=engine.state.players.map(p=>({...p,deckCount:p.deck.length,handCount:p.hand.length}));
+    const now=Date.now();
+    TCGMESOnline.render(document.body,{id:'mes-mat',you:0,names:['A','B'],serverNow:now,revision:1,phase:'play',paused:false,turn:0,round:2,game:{players,pending:null},legal:engine.legal(),startAt:now-1000,actionAt:now+30000,endAt:now+900000},()=>{});
+   }else{
+    const {renderMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+    const p=owner=>({index:owner,deckId:'fire',active:{id:owner+1,owner,stack:['BRS/24'],energy:[],damage:0},bench:Array(mode==='mini'?3:5).fill(null),hand:[],handCount:0,deckCount:20,prizeCount:mode==='mini'?3:6,discard:[]});
+    const now=Date.now();
+    renderMiniTcgOnline({id:'mat-'+mode,you:0,names:['A','B'],serverNow:now,revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:mode,turn:2,current:0,players:[p(0),p(1)],stadium:null},decision:null,motion:[],startAt:now-1000,actionAt:now+30000,endAt:now+900000},()=>{});
+   }
+  },mode);
+  const board=page.locator(mode==='catch'?'#arena':mode==='mes'?'.mesOnlineArena':'.miniBoard');
+  await expect(board).toHaveClass(/personalPlaymat/);
+  const style=await board.evaluate(el=>{const s=getComputedStyle(el,'::before');return {image:s.backgroundImage,opacity:s.opacity,pointer:s.pointerEvents};});
+  expect(style.image).toContain('background-lightning.webp');
+  expect(style.opacity).toBe('0.4');
+  expect(style.pointer).toBe('none');
+  const imageLoaded=await page.evaluate(async()=>{const im=new Image();im.src=path('accessories/background-lightning.webp');await im.decode();return im.naturalWidth>0;});
+  expect(imageLoaded).toBe(true);
+ });
+}
