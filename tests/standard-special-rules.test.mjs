@@ -1146,3 +1146,46 @@ test('Alakazam AI protects bench from Dragapult counters and assigns tools by ro
   q.deckId='dragapult-hammers';q.active=u('ASC/160',1,{energy:['MEE/2','MEE/5']});
  }
 });
+
+test('Basic Box AI prioritizes Kangaskhan opener, Latias mobility and Ogerpon engine',()=>{
+ const p=player(0,u('MEG/104',0),Array(5).fill(null));p.deckId='basic-box';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q),options=['POR/62','MEG/104','TWM/25','SSP/76','JTG/56'].map(card=>({kind:'card',card}));
+ for(const strategy of ['tempo','pro']){
+  p.bench.fill(null);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'starter',options},strategy),1);
+  const d={player:0,prompt:'searchBench',options:[...options,{kind:'pass'}]};
+  for(const expected of ['SSP/76','TWM/25','JTG/56']){
+   const chosen=d.options[chooseMiniTcgAction(state,d,strategy)];
+   assert.equal(chosen.card,expected);
+   p.bench[p.bench.indexOf(null)]=u(chosen.card,0);
+  }
+ }
+});
+test('Basic Box AI draws with Kangaskhan and Ogerpon before committing energy',()=>{
+ const main=u('MEG/104',0,{energy:['MEE/13','MEE/13']}),engine=u('TWM/25',0);
+ const p=player(0,main,[engine]);p.deckId='basic-box';p.hand=['MEE/9','MEE/13'];p.deck=Array(12).fill('MEE/13');
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ const options=[{kind:'attach',card:'MEE/13',target:main},{kind:'ability',card:'TWM/25',target:engine},{kind:'ability',card:'MEG/104',target:main}];
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),2);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:options.slice(0,2)},strategy),1);
+ }
+});
+test('Basic Box AI transfers surplus Ogerpon energy to complete active Kangaskhan attack',()=>{
+ const main=u('MEG/104',0,{energy:['MEE/13','MEE/13']});
+ const engine=u('TWM/25',0,{energy:Array(4).fill('MEE/9')});
+ const pivot=u('SSP/76',0,{energy:['MEE/13']});
+ const p=player(0,main,[engine,pivot]);p.deckId='basic-box';p.hand=['MEG/115'];
+ const q=player(1,u('ASC/160',1,{damage:180}));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  const donors=[main,pivot,engine].map(target=>({kind:'target',target}));
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'energySwitchFrom',options:donors},strategy),2);
+  const recipients=[pivot,main].map(target=>({kind:'target',target}));
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'energySwitchTo',options:recipients,context:{energySwitch:true,from:engine,index:0}},strategy),1);
+  const actions=[{kind:'end'},{kind:'play',card:'MEG/115'}];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:actions},strategy),1);
+ }
+});
