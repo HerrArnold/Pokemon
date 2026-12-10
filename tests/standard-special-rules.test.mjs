@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMiniTcgMatch,attackDamage,retreatCost,missingEnergy} from '../site/src/mini-tcg-match.js';
+import {createMiniTcgMatch,attackDamage,retreatCost,missingEnergy,energyUnits} from '../site/src/mini-tcg-match.js';
 import {applyMiniTurnEffect} from '../site/src/mini-tcg-turn-effects.js';
 import {standardPrefersFirst} from '../site/src/standard-tcg-start.js';
 import {STANDARD_TCG_DECKS} from '../site/src/standard-tcg-decks.js';
@@ -642,7 +642,7 @@ for(const count of [0,1,2,3]){
  });
 }
 
-import {auraJabMission,phantomDiveMission,megaPrizeMission} from '../site/src/standard-tcg-scenarios.js';
+import {auraJabMission,phantomDiveMission,megaPrizeMission,ignitionMission} from '../site/src/standard-tcg-scenarios.js';
 for(const n of [0,1,2,3]){
  test('Prepared Aura Jab tutorial: '+n+' attachments, goal only with three',()=>{
   const tutorial=auraJabMission(()=>{});
@@ -721,6 +721,36 @@ test('Mega prize tutorial requires all three prize selections after knockout',()
 test('Mega prize tutorial cannot be won by ending turn',()=>{
  const t=megaPrizeMission(()=>{});
  const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+ pick(m,a=>a.kind==='end');
+ assert.equal(t.goal(m.state),false);
+});
+
+for(const target of ['active','bench']){
+ test('Ignition tutorial: attaching to '+target+' provides correct units and mission outcome',()=>{
+  const t=ignitionMission(()=>{});
+  const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+  const p=m.state.players[0],q=m.state.players[1];
+  assert.equal(energyUnits(p.active,'WHT/86',m.state),'CCC');
+  assert.equal(energyUnits(p.bench[0],'WHT/86',m.state),'C');
+  assert.equal(m.decision.options.some(a=>a.kind==='attack'),false);
+  pick(m,a=>a.kind==='attach'&&a.card==='WHT/86'&&a.target===(target==='active'?p.active:p.bench[0]));
+  assert.equal(t.goal(m.state),false);
+  if(target==='active'){
+   pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+   assert.equal(q.active.damage,60);
+  }else{
+   assert.equal(m.decision.options.some(a=>a.kind==='attack'),false);
+   pick(m,a=>a.kind==='end');
+  }
+  assert.ok(p.discard.includes('WHT/86'));
+  assert.ok(!p.active.energy.includes('WHT/86')&&!p.bench[0].energy.includes('WHT/86'));
+  assert.equal(t.goal(m.state),target==='active');
+ });
+}
+test('Ignition tutorial: attaching correctly but ending without attack does not complete mission',()=>{
+ const t=ignitionMission(()=>{});
+ const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+ pick(m,a=>a.kind==='attach'&&a.card==='WHT/86'&&a.target===m.state.players[0].active);
  pick(m,a=>a.kind==='end');
  assert.equal(t.goal(m.state),false);
 });
