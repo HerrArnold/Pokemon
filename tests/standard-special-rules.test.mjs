@@ -132,3 +132,19 @@ test('Watchtower prevents Eevee evolution exception on first turn',()=>{
  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
  assert.ok(m.decision.options.some(a=>a.kind==='evolve'&&a.card==='SFA/22'));
 });
+
+test('Cornerstone protection respects ability suppression and attacks bypassing defensive effects',()=>{
+ const a=u('MEG/104',0),b=u('TWM/112',1);
+ const state=board(player(0,a),player(1,b));
+ assert.equal(attackDamage(state,a,b,100).total,0);
+ state.stadium={id:'DRI/180',owner:0};
+ assert.equal(attackDamage(state,a,b,100).total,100);
+ state.stadium=null;
+ assert.equal(attackDamage(state,a,b,100,{ignoreTargetEffects:true}).total,100);
+});
+test('Tera bench protection prevents damage from both players',()=>{
+ const a=u('ASC/160',0),b=u('TWM/112',1),c=u('TWM/25',0);
+ const state=board(player(0,a,[c]),player(1,u('MEG/104',1),[b]));
+ assert.equal(attackDamage(state,a,b,100).total,0);
+ assert.equal(attackDamage(state,a,c,100).total,0);
+});
