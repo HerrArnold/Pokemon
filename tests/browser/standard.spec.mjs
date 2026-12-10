@@ -106,7 +106,7 @@ test('Standard expanded bench and stadium visual fixture',async({page})=>{
  expect(errors).toEqual([]);
 });
 
-test('overflowing playable hand: mouse and real touch scroll without playing',async({browser})=>{
+test('adaptive playable hand: all cards fit and sideways drag can be cancelled',async({browser})=>{
  const context=await browser.newContext({viewport:{width:412,height:915},hasTouch:true,isMobile:true});
  const page=await context.newPage();
  try{
@@ -122,29 +122,20 @@ test('overflowing playable hand: mouse and real touch scroll without playing',as
  });
  const strip=page.locator('.miniOwnHandCards');
  await expect(page.locator('[data-mini-hand].miniCanPlay')).toHaveCount(14);
- expect(await strip.evaluate(e=>e.scrollWidth>e.clientWidth)).toBe(true);
- const card=page.locator('[data-mini-hand]').nth(2);
- const b=await card.boundingBox();
- const x=b.x+b.width/2,y=b.y+b.height/2;
- await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-90,y,{steps:10});await page.mouse.up();
- expect(await strip.evaluate(e=>e.scrollLeft)).toBeGreaterThan(30);
+ await expect.poll(()=>strip.evaluate(e=>!!e.firstElementChild.style.getPropertyValue('--adaptive-card-width'))).toBe(true);
+ const cards=page.locator('[data-mini-hand]');
+ expect(await strip.evaluate(e=>{const b=e.getBoundingClientRect();return [...e.querySelectorAll('button')].every(c=>{const r=c.getBoundingClientRect();return r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;});})).toBe(true);
+ const b=await cards.nth(2).boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-40,y,{steps:5});
+ await expect(page.locator('.miniDragGhost')).toHaveCount(1);
+ await page.mouse.move(1,1);await page.mouse.up();
+ await expect(page.locator('.miniDragGhost')).toHaveCount(0);
  expect(await page.evaluate(()=>window.testPlayed.length)).toBe(0);
- await expect(page.locator('#modal')).not.toBeVisible();
- const session=await context.newCDPSession(page);
- const box=await strip.boundingBox();
- const tx=box.x+box.width*.65,ty=box.y+box.height*.45;
- const before=await strip.evaluate(e=>e.scrollLeft);
- await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tx,y:ty}]});
- for(let i=1;i<=8;i++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:tx-10*i,y:ty}]});
- await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- expect(await strip.evaluate(e=>e.scrollLeft)).toBeGreaterThan(before+20);
- expect(await page.evaluate(()=>window.testPlayed.length)).toBe(0);
- await expect(page.locator('#modal')).not.toBeVisible();
  }finally{await context.close();}
 });
 
 for(const mode of ['catch','mes']){
- test(mode+' overflowing hand supports touch and mouse without playing',async({browser})=>{
+ test(mode+' adaptive hand fits and recovers from cancelled touch',async({browser})=>{
  const context=await browser.newContext({viewport:{width:412,height:915},hasTouch:true,isMobile:true});
  const page=await context.newPage();
  try{
@@ -166,22 +157,17 @@ for(const mode of ['catch','mes']){
  const strip=page.locator(mode==='catch'?'#hand':'#mesOnlineHand');
  const cards=strip.locator(mode==='catch'?'.handcard':'.mesHandCard');
  await expect(cards).toHaveCount(20);
- expect(await strip.evaluate(e=>e.scrollWidth>e.clientWidth)).toBe(true);
- const b=await cards.nth(1).boundingBox();
- const x=b.x+b.width/2,y=b.y+b.height/2;
- await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-65,y,{steps:10});await page.mouse.up();
- expect(await strip.evaluate(e=>e.scrollLeft)).toBeGreaterThan(15);
- expect(await page.evaluate(()=>window.testPlayed.length)).toBe(0);
- await expect(page.locator('#modal')).not.toBeVisible();
+ await expect.poll(()=>strip.evaluate(e=>!!e.style.getPropertyValue('--adaptive-card-width'))).toBe(true);
+ expect(await strip.evaluate(e=>{const b=e.getBoundingClientRect();return [...e.querySelectorAll('.handcard,.mesHandCard')].every(c=>{const r=c.getBoundingClientRect();return r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;});})).toBe(true);
+ const b=await cards.nth(1).boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;
  const session=await context.newCDPSession(page);
- const box=await strip.boundingBox(),tx=box.x+box.width*.65,ty=box.y+box.height*.45;
- const before=await strip.evaluate(e=>e.scrollLeft);
- await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tx,y:ty}]});
- for(let i=1;i<=8;i++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:tx-8*i,y:ty}]});
- await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- expect(await strip.evaluate(e=>e.scrollLeft)).toBeGreaterThan(before+15);
+ for(let i=0;i<2;i++){
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+20,y}]});
+  await session.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+  await expect(page.locator('.ghost,.mesGhost')).toHaveCount(0);
+ }
  expect(await page.evaluate(()=>window.testPlayed.length)).toBe(0);
- await expect(page.locator('#modal')).not.toBeVisible();
  }finally{await context.close();}
  });
 }
