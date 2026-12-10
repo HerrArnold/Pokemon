@@ -362,7 +362,22 @@ function actionValue(state, p, q, a, strategy) {
       const useful = ['MEG/74', 'MEG/75', 'DLR/2'].includes(a.card) && !cone(p, cards[a.card].species);
       return useful ? 245 : chooseCard(state, p, q, a.card, strategy) > 36 ? 175 : -2;
     }
-    case 'evolve': return strategy === 'pro' && holdEvolution(state, p, q, a) ? -9 : 510 + signatureValue(p, a.card);
+    case 'evolve': {
+      if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'){
+        if(a.card==='TEF/114')return 580;
+        if(a.card==='PBL/65')return 565;
+        if(a.card==='CRI/61'){
+          const engines=field(p).filter(u=>candidateId(u)==='TEF/114'&&u!==a.target).length;
+          const evolved={...a.target,stack:[...a.target.stack,a.card]};
+          const activeTarget=active(state,a.target);
+          const ko=activeTarget&&q.active&&bestAttack(state,p,q,evolved)>=remainingHp(state,q.active);
+          if(ko)return 375;
+          if(engines<2)return -15;
+          return bestAttack(state,p,q,evolved)>bestAttack(state,p,q,a.target)?365:-10;
+        }
+      }
+      return strategy === 'pro' && holdEvolution(state, p, q, a) ? -9 : 510 + signatureValue(p, a.card);
+    }
     case 'ability': {
       if(state.format==='standard'){
         if(a.card==='TEF/129')return a.target===p.active&&benched(p).length===0?-10:p.hand.length<7?350:130;
