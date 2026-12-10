@@ -260,6 +260,9 @@ function rulesFor(state) {
       const player = state.players[target.owner];
       if (discarded.length) state.motion?.push({ kind: 'discardAttached', player: target.owner, unit: target.id, cards: discarded });
       player.discard.push(...discarded);
+      if (state.resolvingAttack && target === state.attackUser) {
+        for (const id of discarded) if (id === 'TWM/166') state.boomerangReturns.push({target, id});
+      }
     },
     coin: (reason = 'attack', unit = p.active) => {
       const heads = state.random() < 0.5;
@@ -562,11 +565,22 @@ function* apply(r, action) {
       else {
         const run = attacks[action.copyCard ?? card]?.[action.attackIndex];
         state.resolvingAttack = true;
+        state.attackUser = p.active;
+        state.boomerangReturns = [];
         try {
           if (run) yield* run(r, p.active, target, action.attack.damage);
           else r.deal(p.active, target, action.attack.damage);
           if (action.attack.lockAttack) yield* r.lockAttack(target);
-        } finally { state.resolvingAttack = false; }
+          for (const {target: unit, id} of state.boomerangReturns) {
+            if (!field(p).includes(unit)) continue;
+            const index = p.discard.lastIndexOf(id);
+            if (index >= 0) r.attach(unit, remove(p.discard, index), 'discard');
+          }
+        } finally {
+          state.resolvingAttack = false;
+          delete state.attackUser;
+          delete state.boomerangReturns;
+        }
       }
       break;
   }
