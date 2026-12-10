@@ -10,6 +10,14 @@ export const miniStadiumEffectArea = id => stadiumEffectAreas[id];
 
 // Percentages of the full German card scan. Each measured row includes its full effect text.
 const measuredCards = {
+  'ASC/158': { attacks: [[59.1,64.6],[68.2,73.8]], retreat: [60.2,85.8,96.5,89.7] },
+  'ASC/159': { attacks: [[74,79.3]], ability: [53,69.9], retreat: [60.2,85.8,96.5,89.7] },
+  'ASC/160': { attacks: [[56.9,62.7],[66.3,77.3]], retreat: [60.2,85.8,96.5,89.7] },
+  'ASC/99': { attacks: [[71,79.3]], ability: [53,69.9], retreat: [60.2,85.8,96.5,89.7] },
+  'TWM/95': { attacks: [[70.7,79]], ability: [52.8,69.6], retreat: [60.2,85.8,96.5,89.7] },
+  'ASC/16': { attacks: [[60.8,72.1]], retreat: [60.2,85.8,96.5,89.7] },
+  'POR/62': { attacks: [[75.1,85.4]], ability: [53,74.3], retreat: [60.2,85.8,96.5,89.7] },
+  'ASC/142': { attacks: [[70.7,84.8]], ability: [53,69.9], retreat: [60.2,85.8,96.5,89.7] },
   '30C/110': { attacks: [[57.3,74.1],[75.2,80.2]], retreat: [60.2,85.8,96.5,89.7] },
   '30C/111': { attacks: [[59.3,65.1],[68.5,73.6]], retreat: [60.2,85.8,96.5,89.7] },
   'ASC/153': { attacks: [[57.2,71.7],[72.5,77.1]], retreat: [60.2,85.8,96.5,89.7] },
@@ -62,8 +70,7 @@ const measuredCards = {
 const actionRectangle = ([top, bottom]) => [5.5, top, 95.3, bottom];
 
 export function miniCardActionAreas(id) {
-  const alias = { 'ASC/158': 'TWM/128', 'ASC/159': 'TWM/129' }[id];
-  const card = measuredCards[id] ?? measuredCards[alias];
+  const card = measuredCards[id];
   if (!card) {
     const data = MINI_DECK_CARDS[id];
     if (data?.kind !== 'pokemon') return null;
