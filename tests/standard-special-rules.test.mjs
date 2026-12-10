@@ -1275,3 +1275,47 @@ test('Slowking AI retreats to a funded copy attacker when Night Academy can prep
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:[{kind:'end'},{kind:'retreat',target:slow,payment:[]}]},strategy),1);
  }
 });
+
+test('N Zoroark AI reserves setup slots for Zorua and Zekrom',()=>{
+ const p=player(0,u('JTG/97',0),Array(5).fill(null));p.deckId='ns-zoroark';
+ const q=player(1,u('MEG/104',1));const state=board(p,q);
+ const options=['ASC/142','ASC/155','JTG/97','TWM/95'].map(card=>({kind:'card',card}));
+ for(const strategy of ['tempo','pro']){
+  p.bench.fill(null);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),2);
+  p.bench[0]=u('JTG/97',0);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),1);
+ }
+});
+test('N Zoroark AI discards spare Darkness energy and accelerates into a ready attacker',()=>{
+ const main=u('JTG/98',0,{energy:['MEE/15']}),backup=u('JTG/98',0,{energy:['MEE/15']}),template=u('ASC/155',0);
+ const p=player(0,main,[backup,template]);p.deckId='ns-zoroark';
+ p.hand=['MEE/15','MEE/15','JTG/153','ASC/155'];p.deck=Array(12).fill('MEE/15');
+ const q=player(1,u('MEG/104',1));const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'discard',options:['ASC/155','MEE/15','JTG/153'].map(card=>({kind:'card',card}))},strategy),1);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'accelerate',options:[template,backup].map(target=>({kind:'target',target}))},strategy),1);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:[{kind:'attach',target:template,card:'MEE/15'},{kind:'attach',target:main,card:'MEE/15'}]},strategy),1);
+ }
+});
+test('N Zoroark AI avoids Zekrom attack lock for small knockouts but uses 250 damage when necessary',()=>{
+ const main=u('JTG/98',0,{energy:['MEE/15','MEE/15']}),template=u('ASC/155',0);
+ const p=player(0,main,[template]);p.deckId='ns-zoroark';
+ const q=player(1,u('MEG/104',1,{damage:240}));const state=board(p,q);
+ const options=[{kind:'attackChoice',target:template,attackIndex:0,attack:{damage:70}},{kind:'attackChoice',target:template,attackIndex:1,attack:{damage:250}}];
+ for(const strategy of ['tempo','pro']){
+  q.active.damage=240;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'copyAttack',options},strategy),0);
+  q.active.damage=100;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'copyAttack',options},strategy),1);
+ }
+});
+test('N Zoroark AI equips Binding Mochi on Zoroark and prioritizes N Castle mobility',()=>{
+ const main=u('JTG/98',0,{poison:true,energy:['MEE/15','MEE/15']}),template=u('ASC/155',0),helper=u('TWM/95',0);
+ const p=player(0,main,[template,helper]);p.deckId='ns-zoroark';
+ const q=player(1,u('MEG/104',1));const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:[{kind:'tool',card:'PRE/95',target:helper},{kind:'tool',card:'PRE/95',target:main}]},strategy),1);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:[{kind:'end'},{kind:'stadium',card:'JTG/152'}]},strategy),1);
+ }
+});
