@@ -288,6 +288,21 @@ function dragapultBenchValue(state,p,q,id){
   return -15;
 }
 
+function zoroarkBenchValue(state,p,q,id){
+  const units=field(p),count=x=>units.filter(u=>candidateId(u)===x).length;
+  const lines=count('JTG/97')+count('JTG/98');
+  const room=p.bench.filter(u=>!u).length;
+  const reserve=Math.max(0,2-lines)+Number(!count('ASC/155'));
+  if(id==='JTG/97')return lines<2?200:lines===2&&room>1?155:-20;
+  if(id==='ASC/155')return !count(id)?195:count(id)===1&&room>reserve+1?60:-20;
+  if(id==='TWM/95')return !count(id)&&room>reserve?150:-20;
+  if(id==='SFA/39')return !count(id)&&room>reserve&&q.prizes.length<=4?165:-20;
+  if(id==='ASC/142')return !count(id)&&room>reserve&&p.hand.length<=4?125:-20;
+  if(id==='POR/62')return !count(id)&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?145:-20;
+  if(id==='ASC/16')return !count(id)&&room>reserve&&state.turn<=2?130:-20;
+  return -20;
+}
+
 function slowkingBenchValue(state,p,q,id){
   const units=field(p),count=x=>units.filter(u=>candidateId(u)===x).length;
   const lines=count('SCR/57')+count('SCR/58');
@@ -574,6 +589,10 @@ function actionValue(state, p, q, a, strategy) {
   switch (a.kind) {
     case 'end': return 0;
     case 'bench': {
+      if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
+        const value=zoroarkBenchValue(state,p,q,a.card);
+        return value>0?240+value:emergencyBench(state,p,q)?330:-10;
+      }
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'){
         const value=slowkingBenchValue(state,p,q,a.card);
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
@@ -607,6 +626,7 @@ function actionValue(state, p, q, a, strategy) {
       return useful ? 245 : chooseCard(state, p, q, a.card, strategy) > 36 ? 175 : -2;
     }
     case 'evolve': {
+      if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&a.card==='JTG/98')return 590;
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&a.card==='SCR/58')return 580;
       if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
         if(a.card==='MEG/55')return 585;
@@ -989,6 +1009,14 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return attackValue(state, q, u, option.attack, option.attackIndex, p) / (missing + 1);
   }
   if (prompt === 'starter') {
+    if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
+      if(id==='ASC/16')return 220;
+      if(id==='JTG/97')return 200;
+      if(id==='TWM/95')return 125;
+      if(id==='POR/62')return 100;
+      if(id==='ASC/155')return 50;
+      return 30;
+    }
     if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'){
       if(id==='MEG/104')return 220;
       if(id==='SCR/57')return 195;
@@ -1024,6 +1052,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       (strategy === 'pro' && p.deckId === 'bug-out' && bugReserves.has(id) ? 80 : 0);
   }
   if (prompt === 'openingBench' || prompt === 'searchBench') {
+    if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy')return option.kind==='pass'?0:zoroarkBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy')return option.kind==='pass'?0:slowkingBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy')return option.kind==='pass'?0:basicBoxBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy')return option.kind==='pass'?0:alakazamBenchValue(state,p,q,id);
