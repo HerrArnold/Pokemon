@@ -13,7 +13,7 @@ export const STANDARD_MISSIONS = [
  {id:'interaction',title:'Zusammenspiel der Karten',card:'TWM/153',question:'Das Stadion unterdrückt die Effekte von Pokémon-Ausrüstungen. Was passiert mit angelegten Ausrüstungen?',options:['Sie bleiben angelegt, ihr Effekt ist unterdrückt','Sie werden sofort abgelegt'],correct:0,feedback:'Die Ausrüstung bleibt am Pokémon. Nach Entfernen des Stadions kann ihr Effekt wieder gelten.'},
  {id:'exam',title:'Trainerprüfung',question:'Du hast noch 3 Preiskarten. Dein Angriff macht ein gegnerisches Mega-Pokémon-ex kampfunfähig. Was passiert normalerweise?',options:['Du nimmst 2 Preise und spielst weiter','Du nimmst 3 Preise und gewinnst'],correct:1,feedback:'Du gewinnst, wenn du deine letzte Preiskarte genommen hast.'}
 ];
-export function mountStandardLearning(root,{load=()=>[],save=()=>{}}={}){
+export function mountStandardLearning(root,{load=()=>[],save=()=>{},onPractice=null}={}){
  const solved=new Set(load().filter(id=>STANDARD_MISSIONS.some(m=>m.id===id)));
  let selected=null;
  function render(){
@@ -27,7 +27,12 @@ export function mountStandardLearning(root,{load=()=>[],save=()=>{}}={}){
   const feedback=root.querySelector('[role=status]');
   root.querySelectorAll('[data-standard-answer]').forEach(b=>b.onclick=()=>{
    if(Number(b.dataset.standardAnswer)!==m.correct){feedback.textContent='Versuche es nochmals.';return;}
-   solved.add(m.id);save([...solved]);feedback.textContent=m.feedback;
+   if(m.id==='optional'&&onPractice){
+    feedback.textContent=m.feedback;
+    const practice=document.createElement('button');practice.type='button';practice.className='primary';practice.textContent='Jetzt auf dem Spielfeld üben';
+    feedback.after(practice);
+    practice.onclick=async()=>{practice.disabled=true;try{await onPractice(success=>{if(success){solved.add(m.id);save([...solved]);}selected=m;render();root.querySelector('.miniLessonFeedback').textContent=success?'Mission geschafft!':'Versuche die Mission erneut.';});}catch(error){practice.disabled=false;feedback.textContent=error.message;}};
+   }else{solved.add(m.id);save([...solved]);feedback.textContent=m.feedback;}
    root.querySelectorAll('[data-standard-answer]').forEach(x=>x.disabled=true);
    b.classList.add('miniLessonCorrect');
   });
