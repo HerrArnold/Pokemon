@@ -168,7 +168,7 @@ function oldEnough(state, player, unit) {
 function canNormallyEvolve(state, player, unit, id) {
   const target = cards[id];
   const current = cardOf(unit);
-  const eevee = current.species === 'Eevee' && player.active === unit;
+  const eevee = current.species === 'Eevee' && player.active === unit && state.stadium?.id !== 'DRI/180';
   const forest = state.stadium?.id === 'MEG/117' && player.turns > 1 &&
     current.type === 'Grass' && target.type === 'Grass';
   return target.evolvesFrom === current.species && (eevee || forest || oldEnough(state, player, unit));
@@ -325,10 +325,11 @@ function rulesFor(state) {
       if (picked) r.affect(target, 'attackLock', { attackIndex: picked.attackIndex });
     },
     placeCounters(target, points) {
-      if (state.resolvingAttack && target.owner !== p.index && ((target.energy.includes('TEF/161') || (cardOf(target).type === 'Fighting' && target.energy.includes('POR/87'))) ||
-          (state.stadium?.id === 'PFL/85' && !active(state, target)))) return;
+      if (target.owner !== p.index && ((state.resolvingAttack && (target.energy.includes('TEF/161') || (cardOf(target).type === 'Fighting' && target.energy.includes('POR/87')))) ||
+          (state.stadium?.id === 'PFL/85' && !active(state, target)))) return false;
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
+      return true;
     },
     attach(target, id, source) {
       if (source) state.motion?.push({ kind: 'attach', player: target.owner, unit: target.id, card: id, source });
@@ -504,7 +505,7 @@ function* apply(r, action) {
         const use = yield* r.choose(p, 'entryAbility', [{ kind: 'confirm' }], { optional: true });
         if (use) yield* entry.run(r, placed);
       }
-      if (card === 'BRS/126' && benched(q).length) {
+      if (card === 'BRS/126' && state.stadium?.id !== 'DRI/180' && benched(q).length) {
         const use = yield* r.choose(p, 'cyclone', [{ kind: 'confirm' }], { optional: true });
         if (use) {
           const pick = yield* r.pickUnits(q, 'forcedSwitch', benched(q));
