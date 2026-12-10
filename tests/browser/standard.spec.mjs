@@ -68,3 +68,31 @@ test('Standard setup, coin, opening board and deck library',async({page})=>{
  await page.screenshot({path:'browser-artifacts/05-library.png',fullPage:true});
  expect(errors).toEqual([]);
 });
+
+test('Standard expanded bench and stadium visual fixture',async({page})=>{
+ test.setTimeout(60000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+   const {renderMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+   const {MINI_DECK_CARDS:cards}=await import('/src/mini-tcg-catalog.js');
+   const tera=Object.keys(cards).find(id=>cards[id].tera);
+   if(!tera)throw Error('No Tera Pokémon in catalog');
+   let next=1;
+   const unit=(id,owner)=>({id:next++,owner,stack:[id],energy:[],tool:null,damage:0,putOnTurn:0,evolvedTurn:0});
+   const p=(owner,deckId)=>({index:owner,deckId,active:unit(tera,owner),bench:Array.from({length:8},(_,i)=>i<4?unit('MEG/54',owner):null),hand:owner?[]:['MEE/5','MEG/127','ASC/158'],handCount:3,deckCount:45,prizeCount:6,discard:[],knownBottom:[]});
+   // Rendering fixture only: not a multiplayer feature or proof of a legal game history.
+   renderMiniTcgOnline({id:'visual-standard-fixture',you:0,names:['Testspieler','Computer'],serverNow:Date.now(),revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0,'dragapult-hammers'),p(1,'mega-excadrill')],stadium:{id:'SCR/131',owner:0}},decision:null,motion:[],startAt:Date.now(),endAt:Date.now()+1800000},()=>{});
+ });
+ await expect(page.locator('.standardTcgField .miniBenchExpanded')).toHaveCount(2);
+ await expect(page.locator('.miniYourBench [data-slot]')).toHaveCount(8);
+ await expect(page.locator('.miniOpponentBench [data-slot]')).toHaveCount(8);
+ await expect(page.locator('.miniZoneShared svg image')).toHaveCount(1);
+ await expect(page.locator('[data-mini-stadium]')).toBeVisible();
+ await mkdir('browser-artifacts',{recursive:true});
+ await page.screenshot({path:'browser-artifacts/06-expanded-stadium.png',fullPage:true});
+ await page.setViewportSize({width:412,height:915});
+ await page.screenshot({path:'browser-artifacts/07-expanded-mobile.png',fullPage:true});
+ expect(errors).toEqual([]);
+});
