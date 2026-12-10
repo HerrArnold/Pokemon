@@ -187,3 +187,36 @@ for(const jammed of [false,true]){
   assert.equal(p.bench[0].energy.includes('MEE/5'),!jammed);
  });
 }
+
+test('Boomerang Energy stays discarded when paying retreat cost',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.active=u('ASC/158',0,{id:125,energy:['TWM/166'],putOnTurn:0});
+ p.bench[0]=u('ASC/158',0,{id:126,putOnTurn:0});
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='retreat'&&a.target?.id===126);
+ assert.ok(p.discard.includes('TWM/166'));
+ assert.equal(p.bench[0].energy.length,0);
+});
+test('Powerglass is optional and does not attach when declined',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.active.tool='SFA/63';p.discard.push('MEE/5');
+ pick(m,a=>a.kind==='end');
+ assert.equal(m.decision.prompt,'recoverEnergy');
+ pick(m,a=>a.kind==='pass');
+ assert.ok(p.discard.includes('MEE/5'));
+ assert.ok(!p.active.energy.includes('MEE/5'));
+});
+test('Handheld Fan moves energy before knockout cleanup',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ p.active=u('ASC/158',0,{id:127,energy:['MEE/5'],putOnTurn:0});
+ p.bench[0]=u('ASC/158',0,{id:128,putOnTurn:0});
+ q.active=u('BRS/24',1,{id:129,tool:'TWM/150',damage:40,putOnTurn:0});
+ q.bench[0]=u('ASC/158',1,{id:130,putOnTurn:0});
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ if(m.decision?.prompt==='transferAttached')pick(m,a=>a.card==='MEE/5');
+ if(m.decision?.prompt==='accelerate')pick(m,a=>a.target?.id===128);
+ assert.ok(p.bench[0].energy.includes('MEE/5'));
+ assert.ok(!p.active.energy.includes('MEE/5'));
+ assert.ok(q.discard.includes('TWM/150'));
+});
