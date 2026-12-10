@@ -1448,3 +1448,21 @@ test('Matchup target selection prefers last Meganium over ordinary two-prize tar
  const state=board(p,q),options=[ex,leaf].map(target=>({kind:'target',target}));
  for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'gust',options},strategy),1);
 });
+
+test('Wellspring matchup preserves last Switch until trap threat is spent',()=>{
+ const p=player(0,u('MEG/77',0),[u('MEG/74',0)]),q=player(1,u('MEG/104',1));
+ p.deckId='mega-lucario';q.deckId='basic-box';p.hand=['MEG/130'];
+ const state=board(p,q),action={kind:'play',card:'MEG/130'};
+ assert.equal(matchupAdjustment(state,p,q,action,300),-80);
+ q.discard=['TWM/64'];
+ assert.equal(matchupAdjustment(state,p,q,action,300),0);
+});
+test('Alakazam matchup prioritizes hand disruption only for a large opposing hand',()=>{
+ const p=player(0,u('PBL/65',0)),q=player(1,u('MEG/56',1));
+ p.deckId='mega-excadrill';q.deckId='alakazam-clefairy';
+ const state=board(p,q),action={kind:'play',card:'CRI/82'};
+ q.hand=Array(8).fill('MEE/13');
+ assert.equal(matchupAdjustment(state,p,q,action,300),150);
+ q.hand.length=3;
+ assert.equal(matchupAdjustment(state,p,q,action,300),0);
+});
