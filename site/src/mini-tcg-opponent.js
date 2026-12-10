@@ -643,6 +643,13 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(prompt==='searchHand'&&id&&basicEnergy(id))return 30+value(id)-(p.hand.filter(x=>x===id).length*35);
       if(prompt==='crispinDestination')return option.destination==='field'?100:0;
     }
+    if(prompt==='discardAttached'&&context?.hammer&&context.target&&strategy!=='easy'){
+      const target=context.target;
+      const after={...target,energy:target.energy.filter((_,i)=>i!==option.index)};
+      const lost=bestAttack(state,q,p,target)-bestAttack(state,q,p,after);
+      const gap=Math.max(0,...cardOf(target).attacks.map(a=>missingEnergy(after,a.cost,state)-missingEnergy(target,a.cost,state)));
+      return lost*2+gap*30+(cards[id]?.kind==='Special Energy'?10:0)+(id&&cards[id].type==='Darkness'&&['ASC/99','TWM/95'].includes(candidateId(target))?100:0);
+    }
     if(prompt==='discardEnergyTarget'&&strategy!=='easy'){
       if(!u||!u.energy.length)return -1000;
       const before=bestAttack(state,q,p,u);
