@@ -37,13 +37,13 @@ async function renderMiniPage(page, mount, resume){
       const {mountStandardDeckLibrary}=await import('./standard-tcg-library.js');
       if(mount.isConnected)mountStandardDeckLibrary(mount);
     } else if(page==='miniSetup'||page==='standardSetup') {
-      const {mountMiniTcgSetup}=await import('./mini-tcg-board.js?v=0293');
+      const {mountMiniTcgSetup}=await import('./mini-tcg-board.js?v=0294');
       const standard=page==='standardSetup';
       if(mount.isConnected)mountMiniTcgSetup(mount, direction=>show(direction==='restart'?page:standard?'standard':'mini'),standard?'standard':'mini');
     } else {
       const {mountMiniLearning}=await import('./mini-tcg-learning.js?v=0290');
       if(mount.isConnected)mountMiniLearning(mount, page==='miniRules'?'rules':'tutorial', { resume, onPractice:async()=>{
-        const {startMiniTcgPractice}=await import('./mini-tcg-board.js?v=0293');
+        const {startMiniTcgPractice}=await import('./mini-tcg-board.js?v=0294');
         if(mount.isConnected)startMiniTcgPractice(()=>show('miniTutorial',true));
       }});
     }
