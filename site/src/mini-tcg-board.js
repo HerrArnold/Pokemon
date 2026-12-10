@@ -400,7 +400,7 @@ function actionName(a, prompt) {
     case 'tool': return 'An ' + target + ' anlegen';
     case 'end': return 'Zug beenden';
     case 'pass':
-      if (['cyclone', 'evolutionDraw'].includes(prompt)) return 'Nein, auslassen';
+      if (['cyclone', 'evolutionDraw', 'entryAbility'].includes(prompt)) return 'Nein, auslassen';
       if (prompt === 'openingBench') return 'Aufstellung bestätigen';
       return 'Auswahl abschliessen';
     case 'confirm': return 'Ja, einsetzen';
@@ -408,7 +408,7 @@ function actionName(a, prompt) {
     default:
       if (prompt === 'starter') return 'Als aktives Pokémon aufstellen';
       if (prompt === 'openingBench' && a.kind === 'card') return 'Auf Bankplatz ' + (a.slot + 1) + ' aufstellen';
-      return title ?? target;
+      return title ?? target ?? (a.number != null ? String(a.number) : a.count != null ? String(a.count) : 'Auswählen');
   }
 }
 
@@ -664,7 +664,7 @@ async function play(index, announcement) {
 
 function promptText(decision) {
   const source = cards[decision.source];
-  if (decision.prompt === 'cyclone' || decision.prompt === 'evolutionDraw') {
+  if (decision.prompt === 'cyclone' || decision.prompt === 'evolutionDraw' || decision.prompt === 'entryAbility') {
     return 'Möchtest du die Fähigkeit «' + source.ability + '» von ' + source.name + ' einsetzen?';
   }
   if (decision.prompt === 'publicReveal') return 'Die aufgedeckten Karten sind für beide Spieler sichtbar.';
@@ -785,7 +785,8 @@ function effectDialog(decision) {
   if (!decision?.source || choosingUnits(decision)) return '';
   if (decision.view) return cardSelection(decision);
   const id = decision.source;
-  const ability = miniCardActionAreas(id)?.ability;
+  const layout = miniCardActionAreas(id);
+  const ability = layout?.provisional ? null : layout?.ability;
   const confirmation = decision.options.findIndex(action => action.kind === 'confirm' ||
     (decision.prompt === 'evolutionDraw' && action.kind === 'draw'));
   const abilityHit = ability && confirmation >= 0 ? cardHit(ability, cards[id].ability, 'data-mini-choice="' + confirmation + '"', 'ability') : '';
