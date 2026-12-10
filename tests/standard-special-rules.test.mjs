@@ -642,7 +642,7 @@ for(const count of [0,1,2,3]){
  });
 }
 
-import {auraJabMission,phantomDiveMission,megaPrizeMission,ignitionMission} from '../site/src/standard-tcg-scenarios.js';
+import {auraJabMission,phantomDiveMission,megaPrizeMission,ignitionMission,conditionMission} from '../site/src/standard-tcg-scenarios.js';
 for(const n of [0,1,2,3]){
  test('Prepared Aura Jab tutorial: '+n+' attachments, goal only with three',()=>{
   const tutorial=auraJabMission(()=>{});
@@ -751,6 +751,27 @@ test('Ignition tutorial: attaching correctly but ending without attack does not 
  const t=ignitionMission(()=>{});
  const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
  pick(m,a=>a.kind==='attach'&&a.card==='WHT/86'&&a.target===m.state.players[0].active);
+ pick(m,a=>a.kind==='end');
+ assert.equal(t.goal(m.state),false);
+});
+
+test('Condition tutorial: Switch clears both conditions and enables Riolu attack',()=>{
+ const t=conditionMission(()=>{});
+ const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+ const p=m.state.players[0],old=p.active;
+ assert.ok(old.paralyzed&&old.poison);
+ assert.equal(m.decision.options.some(a=>['attack','retreat'].includes(a.kind)),false);
+ pick(m,a=>a.kind==='play'&&a.card==='MEG/130');
+ if(m.decision.prompt!=='action')pick(m,a=>a.target===p.bench[0]);
+ assert.equal(p.bench[0],old);
+ assert.ok(!old.paralyzed&&!old.poison);
+ assert.equal(t.goal(m.state),false);
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ assert.equal(t.goal(m.state),true);
+});
+test('Condition tutorial: ending turn without Switch fails',()=>{
+ const t=conditionMission(()=>{});
+ const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
  pick(m,a=>a.kind==='end');
  assert.equal(t.goal(m.state),false);
 });
