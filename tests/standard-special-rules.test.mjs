@@ -148,3 +148,42 @@ test('Tera bench protection prevents damage from both players',()=>{
  assert.equal(attackDamage(state,a,b,100).total,0);
  assert.equal(attackDamage(state,a,c,100).total,0);
 });
+
+test('Boomerang Energy returns when discarded by its own Pokemon attack',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ p.active=u('BRS/24',0,{id:120,energy:['MEE/2','TWM/166'],putOnTurn:0});
+ q.active=u('MEG/104',1,{id:121,putOnTurn:0});
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ pick(m,a=>a.card==='TWM/166');
+ assert.ok(p.active.energy.includes('TWM/166'));
+ assert.ok(!p.discard.includes('TWM/166'));
+});
+for(const jammed of [false,true]){
+ test('Powerglass '+(jammed?'is suppressed by Jamming Tower':'recovers basic energy at end of turn'),()=>{
+  const m=openingMatch(),p=m.state.players[0];
+  p.active.tool='SFA/63';p.discard.push('MEE/5','TWM/166');
+  if(jammed)m.state.stadium={id:'TWM/153',owner:1};
+  pick(m,a=>a.kind==='end');
+  if(!jammed){
+   assert.equal(m.decision.prompt,'recoverEnergy');
+   assert.ok(!m.decision.options.some(a=>a.card==='TWM/166'));
+   pick(m,a=>a.card==='MEE/5');
+  }
+  assert.equal(p.active.energy.includes('MEE/5'),!jammed);
+  assert.equal(p.discard.includes('MEE/5'),jammed);
+ });
+ test('Handheld Fan '+(jammed?'is suppressed by Jamming Tower':'moves energy to attacker Bench'),()=>{
+  const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+  p.active=u('ASC/158',0,{id:122,energy:['MEE/5'],putOnTurn:0});
+  p.bench[0]=u('ASC/158',0,{id:123,putOnTurn:0});
+  q.active=u('MEG/104',1,{id:124,tool:'TWM/150',putOnTurn:0});
+  if(jammed)m.state.stadium={id:'TWM/153',owner:1};
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+  if(m.decision?.prompt==='transferAttached')pick(m,a=>a.card==='MEE/5');
+  if(m.decision?.prompt==='accelerate')pick(m,a=>a.target?.id===123);
+  assert.equal(p.active.energy.includes('MEE/5'),jammed);
+  assert.equal(p.bench[0].energy.includes('MEE/5'),!jammed);
+ });
+}
