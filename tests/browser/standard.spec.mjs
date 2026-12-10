@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 test('Standard setup, coin, opening board and deck library',async({page})=>{
  test.setTimeout(120000);
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser runtime error:',e.message);});
  await page.route('**/api/**',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto('http://127.0.0.1:8765/');
  await page.evaluate(async()=>{
@@ -73,7 +73,7 @@ test('Standard setup, coin, opening board and deck library',async({page})=>{
 
 test('Standard expanded bench and stadium visual fixture',async({page})=>{
  test.setTimeout(60000);
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser runtime error:',e.message);});
  await page.route('**/api/**',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto('http://127.0.0.1:8765/');
  await page.evaluate(async()=>{
@@ -357,7 +357,7 @@ test('Local MES tutorial accepts fallback for energy, basic, evolution, potion a
 });
 
 test('Mini TCG both seats transition to a fresh tiebreaker coin screen and three prizes',async({page})=>{
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser runtime error:',e.message);});
  await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto('http://127.0.0.1:8765/');
  await page.evaluate(async()=>{
@@ -392,7 +392,7 @@ test('Mini TCG both seats transition to a fresh tiebreaker coin screen and three
 
 test('Local Standard timeout offers a new six-prize tiebreaker with a fresh coin toss',async({page})=>{
  test.setTimeout(120000);
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser runtime error:',e.message);});
  await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto('http://127.0.0.1:8765/');
  await page.evaluate(async()=>{
