@@ -851,3 +851,29 @@ test('Excadrill AI avoids redundant supports and preserves Metang slots',()=>{
  d.options=options.slice(0,4);
  assert.equal(chooseMiniTcgAction(state,d,'pro'),3);
 });
+
+test('Excadrill AI prioritizes Metang and Mega Excadrill without energy',()=>{
+ const b=u('TEF/113',0),d=u('PBL/46',0);
+ const p=player(0,d,[b]);p.deckId='mega-excadrill';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ const options=[{kind:'end'},{kind:'evolve',card:'PBL/65',target:d},{kind:'evolve',card:'TEF/114',target:b}];
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),2);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:options.slice(0,2)},strategy),1);
+ }
+});
+test('Excadrill AI preserves Metang unless an immediate KO justifies evolution',()=>{
+ const m=u('TEF/114',0,{stack:['TEF/113','TEF/114'],energy:['MEE/16']});
+ const p=player(0,m,[u('PBL/46',0)]);p.deckId='mega-excadrill';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ const options=[{kind:'end'},{kind:'evolve',card:'CRI/61',target:m},{kind:'ability',card:'TEF/114',target:m}];
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:options.slice(0,2)},strategy),0);
+  q.active.damage=270;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),2);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:options.slice(0,2)},strategy),1);
+  q.active.damage=0;
+ }
+});
