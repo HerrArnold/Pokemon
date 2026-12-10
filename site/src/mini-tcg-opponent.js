@@ -464,7 +464,7 @@ function actionValue(state, p, q, a, strategy) {
       if(state.format==='standard'){
         if(a.card==='TEF/129')return a.target===p.active&&benched(p).length===0?-10:p.hand.length<7?350:130;
         if(a.card==='SFA/39')return p.active.poison?-10:bestAttack(state,p,q,p.active)<40?250:-5;
-        if(a.card==='TWM/95')return 380;
+        if(a.card==='TWM/95'||a.card==='ASC/99')return 380;
         if(a.card==='TEF/114'||a.card==='TWM/25'||a.card==='SCR/14')return 390;
         if(a.card==='JTG/98')return p.hand.length<=7?350:-4;
       }
@@ -642,6 +642,24 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(prompt==='crispinAttach')return id?value(id):-1;
       if(prompt==='searchHand'&&id&&basicEnergy(id))return 30+value(id)-(p.hand.filter(x=>x===id).length*35);
       if(prompt==='crispinDestination')return option.destination==='field'?100:0;
+    }
+    if(strategy!=='easy'&&['moveCountersFrom','moveCountersTo','moveCounterCount'].includes(prompt)){
+      if(prompt==='moveCounterCount')return option.number??0;
+      if(!u)return -1000;
+      if(prompt==='moveCountersFrom'){
+        const heal=Math.min(30,u.damage);
+        const threat=publicThreat(state,q,u),hp=remainingHp(state,u);
+        return heal*2+(threat>=hp&&threat<hp+heal?150:0)+(u===p.active?20:0);
+      }
+      const hp=remainingHp(state,u),prize=cardOf(u).prizeValue??1;
+      if(hp<=0)return -1000;
+      const available=Math.min(30,Math.max(0,...field(p).map(v=>v.damage)));
+      const critical=['ASC/159','TEF/114','MEG/55','JTG/98','MEG/10','TEF/129'].includes(candidateId(u));
+      if(hp<=available)return 500+prize*100+(critical?30:0)-hp;
+      const attack=p.active?bestAttack(state,p,q,p.active):0;
+      if(u===q.active&&attack<hp&&attack+available>=hp)return 350+prize*20;
+      if(u!==q.active&&p.active&&candidateId(p.active)==='ASC/160'&&!missingEnergy(p.active,'RP',state)&&hp<=60+available)return 250+prize*20-hp;
+      return 50-hp*.1+(critical?30:0)+u.energy.length*5;
     }
     if(prompt==='spreadCounter'&&strategy!=='easy'){
       if(!u)return -100;
