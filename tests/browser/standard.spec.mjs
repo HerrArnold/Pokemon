@@ -644,6 +644,9 @@ test('Aura Jab practical tutorial on real board: failed and successful attempts'
   const choice=page.locator('.miniEffectDialog[open] .miniPoolEligible').first();
   await expect(choice).toBeVisible({timeout:20000});
   await choice.click();
+  const target=page.locator('.miniYourBench [data-slot="0"] [data-mini-choice]');
+  await expect(target).toBeVisible({timeout:20000});
+  await target.click();
  }
  await expect(page.locator('.miniLessonFeedback')).toHaveText('Mission geschafft!',{timeout:30000});
  expect(await page.evaluate(()=>window.savedTutorial)).toEqual(['optional']);
