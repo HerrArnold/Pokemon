@@ -643,6 +643,16 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(prompt==='searchHand'&&id&&basicEnergy(id))return 30+value(id)-(p.hand.filter(x=>x===id).length*35);
       if(prompt==='crispinDestination')return option.destination==='field'?100:0;
     }
+    if(prompt==='spreadCounter'&&strategy!=='easy'){
+      if(!u)return -100;
+      const hp=remainingHp(state,u);
+      if(hp<=0)return -1000;
+      const prize=cardOf(u).prizeValue??1;
+      const critical=['ASC/159','TEF/114','MEG/55','JTG/98','MEG/10','TEF/129'].includes(candidateId(u));
+      if(hp<=10)return 1000+prize*100+(critical?50:0);
+      if(hp<=60)return 300-hp*3+prize*15+(critical?25:0);
+      return 30-hp*.1+(critical?30:0)+u.energy.length*5;
+    }
     if(prompt==='metalHammer'){
       const attacker=p.active,target=q.active;
       if(!attacker||!target)return option.kind==='pass'?1:0;
