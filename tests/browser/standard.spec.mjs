@@ -753,3 +753,64 @@ for(const [id,answer] of [['rulebox',2],['energy',0],['conditions',0],['interact
   expect(errors).toEqual([]);
  });
 }
+
+test('Standard tutorial progress syncs through real account storage and stays isolated',async({browser})=>{
+ const profiles=new Map([['Flamingo',{values:{},revision:0}],['Riolu',{values:{},revision:0}]]);
+ const contexts=[];
+ async function session(){
+  const context=await browser.newContext();contexts.push(context);
+  let who=null;
+  await context.route('**/api/**',async route=>{
+   const req=route.request(),endpoint=new URL(req.url()).pathname;
+   const reply=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+   const snapshot=()=>({identity:{username:who,role:who==='Flamingo'?'admin':'student'},...profiles.get(who)});
+   if(endpoint==='/api/login'&&req.method()==='POST'){
+    who=req.postDataJSON().username;return reply(snapshot());
+   }
+   if(endpoint==='/api/logout'){who=null;return reply({});}
+   if(endpoint==='/api/profile'&&who){
+    if(req.method()==='PUT'){
+     const b=req.postDataJSON(),p=profiles.get(who);
+     if(b.username!==who||b.revision!==p.revision)return reply({error:'Conflict'},409);
+     p.values=structuredClone(b.values);p.revision++;return reply({revision:p.revision});
+    }
+    return reply(snapshot());
+   }
+   return reply({},401);
+  });
+  const page=await context.newPage();await page.goto('http://127.0.0.1:8765/');
+  return page;
+ }
+ try{
+  const first=await session();
+  await first.evaluate(async()=>{
+   await TCGAccount.login('Flamingo','fixture');
+   const home=document.getElementById('home');home.replaceChildren();
+   const mount=document.createElement('section');home.append(mount);
+   const {mountStandardLearning}=await import('/src/standard-tcg-learning.js');
+   mountStandardLearning(mount,{load:()=>read()[TCGAccount.name]?.standardTutorial||[],save:ids=>{
+    const all=read();(all[TCGAccount.name]??={}).standardTutorial=ids;
+    TCGStore.setItem('tcg-v21-profiles',JSON.stringify(all));
+   }});
+  });
+  await first.locator('[data-standard-mission="setup"]').click();
+  await first.locator('[data-standard-answer="1"]').click();
+  expect(await first.evaluate(()=>TCGAccount.flush())).toBe(true);
+  expect(JSON.parse(profiles.get('Flamingo').values['tcg-v21-profiles']).Flamingo.standardTutorial).toEqual(['setup']);
+  await first.evaluate(()=>TCGAccount.logout());
+  const second=await session();
+  await second.evaluate(()=>TCGAccount.login('Flamingo','fixture'));
+  expect(await second.evaluate(()=>read().Flamingo.standardTutorial)).toEqual(['setup']);
+  await second.evaluate(async()=>{
+   await TCGAccount.enterTest();
+   TCGStore.setItem('tcg-v21-profiles',JSON.stringify({Flamingo:{standardTutorial:['exam']}}));
+   await TCGAccount.flush();TCGAccount.exitTest();
+  });
+  expect(await second.evaluate(()=>read().Flamingo.standardTutorial)).toEqual(['setup']);
+  await second.evaluate(()=>TCGAccount.logout());
+  await second.evaluate(()=>TCGAccount.login('Riolu','fixture'));
+  expect(await second.evaluate(()=>read()[TCGAccount.name]?.standardTutorial??[])).toEqual([]);
+  expect(await second.evaluate(()=>TCGAccount.admin)).toBe(false);
+  expect(JSON.parse(profiles.get('Flamingo').values['tcg-v21-profiles']).Flamingo.standardTutorial).toEqual(['setup']);
+ }finally{for(const context of contexts)await context.close();}
+});
