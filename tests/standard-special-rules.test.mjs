@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMiniTcgMatch,attackDamage,retreatCost,missingEnergy} from '../site/src/mini-tcg-match.js';
+import {applyMiniTurnEffect} from '../site/src/mini-tcg-turn-effects.js';
 import {standardPrefersFirst} from '../site/src/standard-tcg-start.js';
 import {STANDARD_TCG_DECKS} from '../site/src/standard-tcg-decks.js';
 import {chooseMiniTcgAction} from '../site/src/mini-tcg-opponent.js';
@@ -486,3 +487,33 @@ for(const condition of ['paralyzed','asleep']){
   assert.deepEqual(original.energy,['MEE/5','MEE/5','MEE/5']);assert.equal(original.tool,'ASC/181');
  });
 }
+
+test('Lillies Clefairy grants Psychic weakness to opposing Active Dragon only',()=>{
+ const a=u('SFA/22',0),c=u('JTG/56',0),d=u('ASC/160',1),b=u('ASC/158',1);
+ const p=player(0,a,[c]),q=player(1,d,[b]),state=board(p,q);
+ assert.equal(attackDamage(state,a,d,90).total,180);
+ assert.equal(attackDamage(state,a,b,90).total,90);
+ assert.equal(attackDamage(state,a,d,90,{ignoreWeakness:true}).total,90);
+ p.bench=[];assert.equal(attackDamage(state,a,d,90).total,90);
+ q.bench.push(u('JTG/56',1));assert.equal(attackDamage(state,a,d,90).total,90);
+});
+test('Stacked attacker bonuses apply before weakness and defender reduction after it',()=>{
+ const a=u('MEG/77',0,{poison:true,tool:'PRE/95'}),d=u('MEG/104',1);
+ const p=player(0,a),q=player(1,d),state=board(p,q);
+ p.blackBeltTurn=4;
+ applyMiniTurnEffect(p,'fightingDamageBonus',4,{amount:30,stack:true});
+ applyMiniTurnEffect(p,'fightingDamageBonus',4,{amount:30,stack:true});
+ applyMiniTurnEffect(d,'attackDamageTaken',4,{amount:-30});
+ assert.equal(attackDamage(state,a,d,130).total,510);
+ assert.equal(attackDamage(state,a,d,130,{ignoreTargetEffects:true}).total,540);
+ state.turn=5;assert.equal(attackDamage(state,a,d,130).total,340);
+});
+test('Resistance and defensive reduction cannot produce negative attack damage',()=>{
+ const a=u('MEG/76',0),d=u('SSP/76',1);
+ const state=board(player(0,a),player(1,d));
+ applyMiniTurnEffect(d,'attackDamageTaken',4,{amount:-30});
+ assert.equal(attackDamage(state,a,d,20).total,0);
+ assert.equal(attackDamage(state,a,d,100).total,40);
+ assert.equal(attackDamage(state,a,d,100,{ignoreResistance:true}).total,70);
+ assert.equal(attackDamage(state,a,d,100,{ignoreTargetEffects:true}).total,70);
+});
