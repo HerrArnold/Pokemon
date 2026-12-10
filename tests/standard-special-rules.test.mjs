@@ -900,3 +900,50 @@ test('Excadrill AI chooses available Metal Maker energy instead of passing',()=>
  const d={player:0,prompt:'metalMaker',options:[{kind:'pass'},{kind:'card',card:'MEE/16'}]};
  for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,d,strategy),1);
 });
+
+test('Excadrill AI chooses efficient knockout, high damage, or deckout attack',()=>{
+ const main=u('PBL/65',0,{energy:Array(5).fill('MEE/16')});
+ const p=player(0,main,[u('TEF/114',0)]);p.deckId='mega-excadrill';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ const options=[{kind:'end'},...[
+  {name:'Untergraben',cost:'MM',damage:90},
+  {name:'Maximalbohrer',cost:'MMM',damage:200}
+ ].map((attack,attackIndex)=>({kind:'attack',card:'PBL/65',attack,attackIndex}))];
+ const d={player:0,prompt:'action',options};
+ for(const strategy of ['tempo','pro']){
+  q.deck=Array(20).fill('MEE/16');q.active.damage=240;
+  assert.equal(chooseMiniTcgAction(state,d,strategy),1);
+  q.active.damage=0;
+  assert.equal(chooseMiniTcgAction(state,d,strategy),2);
+  q.deck=q.deck.slice(0,2);
+  assert.equal(chooseMiniTcgAction(state,d,strategy),1);
+ }
+});
+test('Excadrill AI uses Family Call to establish missing Metang lines',()=>{
+ const main=u('PBL/46',0,{energy:Array(3).fill('MEE/16')});
+ const p=player(0,main,Array(5).fill(null));p.deckId='mega-excadrill';p.deck=Array(20).fill('MEE/16');
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ const options=[{kind:'end'},...[
+  {name:'Familienruf',cost:'C',damage:0},
+  {name:'Schaufelkrallen',cost:'CCC',damage:50}
+ ].map((attack,attackIndex)=>({kind:'attack',card:'PBL/46',attack,attackIndex}))];
+ for(const strategy of ['tempo','pro']){
+  p.bench.fill(null);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+  p.bench=[u('TEF/114',0),u('TEF/114',0),u('BLK/67',0),null,null];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),2);
+ }
+});
+test('Metal Hammer AI discards energy only when bonus damage secures knockout',()=>{
+ const p=player(0,u('CRI/61',0,{energy:Array(4).fill('MEE/16')}));p.deckId='mega-excadrill';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ const d={player:0,prompt:'metalHammer',options:[{kind:'pass'},{kind:'confirm'}]};
+ for(const strategy of ['tempo','pro']){
+  q.active.damage=50;assert.equal(chooseMiniTcgAction(state,d,strategy),1);
+  q.active.damage=200;assert.equal(chooseMiniTcgAction(state,d,strategy),0);
+  q.active.damage=0;assert.equal(chooseMiniTcgAction(state,d,strategy),0);
+ }
+});
