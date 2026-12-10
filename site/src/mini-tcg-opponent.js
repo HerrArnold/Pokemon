@@ -485,6 +485,14 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'ability': {
       if(state.format==='standard'){
+        if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+          if(a.card==='TEF/129'){
+            if(a.target===p.active&&!benched(p).length)return -20;
+            if(p.deck.length<4)return -20;
+            return 540;
+          }
+          if(a.card==='ASC/142')return p.deck.length>=4?545:-20;
+        }
         if(a.card==='TEF/129')return a.target===p.active&&benched(p).length===0?-10:p.hand.length<7?350:130;
         if(a.card==='SFA/39')return p.active.poison?-10:bestAttack(state,p,q,p.active)<40?250:-5;
         if(a.card==='TWM/95'||a.card==='ASC/99')return 380;
@@ -831,6 +839,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return unitValue(state, p, q, u, strategy) + (evolution && strategy === 'pro' && !holdEvolution(state, p, q, { target: u, card: evolution }) ? 90 : 0);
   }
   if (prompt === 'searchEnergyAttach' || prompt === 'searchEvolution' || prompt === 'rareCandy') return option.kind === 'pass' ? -1 : 50 + signatureValue(p, id);
+  if(prompt==='evolutionDraw'&&state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+    if(option.kind==='pass')return 1;
+    const n=option.number??3;
+    return p.deck.length>n+1?10:-10;
+  }
   if (prompt === 'evolutionDraw') return option.kind === 'pass' ? p.deck.length < 4 ? 4 : 0 : 3;
   if (prompt === 'mulliganDraw') return option.number;
   return 0;
