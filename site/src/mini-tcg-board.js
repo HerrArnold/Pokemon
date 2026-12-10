@@ -1314,15 +1314,20 @@ export function openMiniTcgReplay(log) {
       !log.deckLists.every(deck => deck.length === 30 && deck.every(id => Object.hasOwn(cards, id)))) {
     throw Error('Ungültiges Protokoll für Kleines TCG.');
   }
-  const engine = newMiniLog(log);
   const snapshots = [];
+  if (log.rounds !== undefined && (!Array.isArray(log.rounds) || log.rounds.length > 100)) throw Error('Ungültige Teilpartien.');
+  const rounds = [...(log.rounds ?? []), log];
+  for (const [roundIndex, round] of rounds.entries()) {
+  if (round.version !== 1 || round.variant !== 'mini' || !Array.isArray(round.events) || round.events.length > 2500 || !Array.isArray(round.seed) || round.seed.length !== 4 || !round.end || !Array.isArray(round.end.score) || round.end.score.length !== 2 || !Array.isArray(round.deckLists) || round.deckLists.length !== 2 || !round.deckLists.every(deck => Array.isArray(deck) && deck.length === 30 && deck.every(id => Object.hasOwn(cards,id))) || ![0,1].includes(round.first)) throw Error('Ungültiges Protokoll einer Teilpartie.');
+  const engine = newMiniLog(round);
+  const roundLabel = roundIndex === 0 ? 'Hauptpartie' : 'Entscheidungsspiel ' + roundIndex;
   const mark = (text, end = false) => snapshots.push(structuredClone({
-    text, names: log.names, you: 0, spectator: true, turn: engine.decision?.player ?? engine.state.current,
+    text: roundLabel + ' · ' + text, names: log.names, you: 0, spectator: true, turn: engine.decision?.player ?? engine.state.current,
     game: miniVisibleGame(engine.state, 0, true), phase: end ? 'finished' : 'play',
-    winner: log.end.winner, endReason: log.end.reason,
+    winner: round.end.winner, endReason: round.end.reason,
   }));
-  mark(log.names[log.first] + ' beginnt.');
-  for (const [index, , automatic] of log.events) {
+  mark(log.names[round.first] + ' beginnt.');
+  for (const [index, , automatic] of round.events) {
     const d = engine.decision;
     const action = d?.options[index];
     if (!action) throw Error('Ungültiger Spielzug im Protokoll.');
@@ -1335,10 +1340,11 @@ export function openMiniTcgReplay(log) {
     engine.takeMotion();
     mark(log.names[d.player] + ' · ' + description + (automatic ? ' (automatisch)' : ''));
   }
-  if (engine.state.turn && log.end.score.some((score, seat) => score !== 3 - engine.state.players[seat].prizes.length)) {
+  if (engine.state.turn && round.end.score.some((score, seat) => score !== 3 - engine.state.players[seat].prizes.length)) {
     throw Error('Endpunktestand stimmt nicht mit dem Protokoll überein.');
   }
-  mark('Partie beendet.', true);
+  mark(roundIndex < rounds.length - 1 ? 'Gleichstand – nächstes Entscheidungsspiel' : 'Partie beendet.', true);
+  }
   $('modal').close();
   window.TCGLobby?.stop();
   gameSettings = {};
