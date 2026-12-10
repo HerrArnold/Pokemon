@@ -71,4 +71,16 @@ export function stadiumMission(onFinish){
   onFinish
  };
 }
-export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission,rulebox:megaPrizeMission,energy:ignitionMission,conditions:conditionMission,interaction:stadiumMission};
+export function trainerExamMission(onFinish){
+ return {
+  decks:['dragapult-hammers','mega-lucario'],
+  hint:'Trainerprüfung: Gewinne in diesem Zug. Prüfe deine Handkarten, dein aktives Pokémon und die verbleibenden KP des Gegners.',
+  scenario:{turn:4,players:[
+   {active:{stack:['ASC/158'],conditions:['paralyzed','poison']},bench:[{stack:['ASC/158','ASC/159','ASC/160'],energy:['HS/116']}],hand:['MEG/130','HS/119'],discard:[],deck:['HS/116','HS/119'],prizes:Array(4).fill('HS/116')},
+   {active:{stack:['MEG/76','MEG/77'],damage:150},bench:[{stack:['MEG/76'],damage:30},{stack:['MEG/76']}],hand:[],discard:[],deck:[fighting,fighting],prizes:Array(6).fill(fighting)}
+  ]},
+  goal:state=>state.result?.winner===0&&state.players[0].prizes.length===0&&state.players[1].discard.includes('MEG/77'),
+  onFinish
+ };
+}
+export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission,rulebox:megaPrizeMission,energy:ignitionMission,conditions:conditionMission,interaction:stadiumMission,exam:trainerExamMission};
