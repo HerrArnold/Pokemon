@@ -271,16 +271,34 @@ export function renderMiniTcgOnline(snapshot, send) {
 async function standardOpeningCoin(signal){
   root.innerHTML='<header class="miniHeader"><h1>Grosses TCG</h1><button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Kopf oder Zahl?</h2><p>Wer richtig tippt, entscheidet, wer beginnt.</p><button class="primary" data-side="heads">Kopf</button> <button class="primary" data-side="tails">Zahl</button></section>';
   root.querySelector('[data-mini-leave]').onclick=()=>leave('back');
-  const choose=selector=>new Promise(resolve=>{
-    const abort=()=>resolve(null);
-    signal.addEventListener('abort',abort,{once:true});
-    root.querySelectorAll(selector).forEach(b=>b.onclick=()=>{
+  const choose=(selector,automatic)=>new Promise(resolve=>{
+    const controls=[...root.querySelectorAll(selector)];
+    const label=document.createElement('p');
+    label.className='miniCoinCountdown';
+    label.setAttribute('aria-live','off');
+    root.querySelector('.miniOnlineCoin').append(label);
+    const deadline=Date.now()+30000;
+    let interval,finished=false;
+    const finish=value=>{
+      if(finished)return;
+      finished=true;clearInterval(interval);
       signal.removeEventListener('abort',abort);
-      root.querySelectorAll(selector).forEach(x=>x.disabled=true);
-      resolve(b.dataset.side??b.dataset.first);
-    });
+      controls.forEach(x=>x.disabled=true);
+      label.remove();
+      resolve(value);
+    };
+    const abort=()=>finish(null);
+    const tick=()=>{
+      const seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+      label.textContent='Entscheidungszeit: '+seconds+' s';
+      if(!seconds)finish(automatic());
+    };
+    signal.addEventListener('abort',abort,{once:true});
+    controls.forEach(b=>b.onclick=()=>finish(b.dataset.side??b.dataset.first));
+    interval=setInterval(tick,250);tick();
+    if(signal.aborted)abort();
   });
-  const guess=await choose('[data-side]');
+  const guess=await choose('[data-side]',()=>Math.random()<.5?'heads':'tails');
   if(signal.aborted||guess===null)return null;
   const heads=Math.random()<.5;
   const won=(guess==='heads')===heads;
@@ -295,7 +313,7 @@ async function standardOpeningCoin(signal){
     return signal.aborted?null:first;
   }
   root.querySelector('.miniOnlineCoin').innerHTML='<h2>Du hast den Münzwurf gewonnen!</h2><p>Möchtest du anfangen oder als Zweiter spielen?</p><button class="primary" data-first="0">Ich beginne</button> <button class="primary" data-first="1">Computer beginnt</button>';
-  const first=await choose('[data-first]');
+  const first=await choose('[data-first]',()=>standardPrefersFirst(gameSettings.decks[0],gameSettings.decks[1])?'0':'1');
   return first===null?null:Number(first);
 }
 
