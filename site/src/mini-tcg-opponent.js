@@ -42,6 +42,45 @@ function estimatedDeckHits(player, size, matches, fromBottom = false) {
   return knownInWindow.filter(matches).length + (size - knownInWindow.length) * (unknown ? Math.min(1, available / unknown) : 0);
 }
 
+// Matchup forecasts use only decklist and public zones, never hidden opponent cards.
+function remainingPublicCopies(state,p,id){
+  const visible=p.discard.filter(x=>x===id).length+field(p).reduce((n,u)=>n+u.stack.filter(x=>x===id).length+u.energy.filter(x=>x===id).length+Number(u.tool===id),0)+Number(state.stadium?.owner===p.index&&state.stadium.id===id);
+  return Math.max(0,(deckLists[p.deckId]?.[id]??0)-visible);
+}
+function matchupHas(state,p,predicate){
+  return Object.keys(deckLists[p.deckId]??{}).some(id=>predicate(cards[id],id)&&remainingPublicCopies(state,p,id)>0);
+}
+function nextTurnDragapult(state,q){
+  if(q.deckId!=='dragapult-hammers')return false;
+  const canCandy=matchupHas(state,q,c=>c?.rule==='Rare Candy');
+  const canEvolve=remainingPublicCopies(state,q,'ASC/160')>0;
+  return field(q).some(u=>{
+    const id=candidateId(u);
+    if(id!=='ASC/160'&&!(canEvolve&&(id==='ASC/159'||(id==='ASC/158'&&canCandy))))return false;
+    // One manual attachment, or Crispin if still available and both types missing.
+    const gap=missingEnergy(u,'RP',state);
+    return gap<=1||(gap===2&&matchupHas(state,q,c=>c?.rule==='Crispin'));
+  });
+}
+function matchupAdjustment(state,p,q,option,score){
+  if(!q.active||!p.active)return 0;
+  const itemThreat=field(q).some(u=>candidateId(u)==='ASC/16')||remainingPublicCopies(state,q,'ASC/16')>0;
+  const phantom=nextTurnDragapult(state,q);
+  const wellspring=field(q).some(u=>candidateId(u)==='TWM/64')||remainingPublicCopies(state,q,'TWM/64')>0;
+  let delta=0;
+  if(option.kind==='play'&&cards[option.card]?.kind==='Item'&&itemThreat&&score>0){
+    const rule=cards[option.card].rule;
+    if(['Ultra Ball','Buddy-Buddy Poffin','Poké Pad','Fighting Gong','Bug Catching Set','Night Stretcher','N\'s PP Up'].includes(rule))delta+=phantom?35:95;
+  }
+  if(option.kind==='bench'&&score>0){
+    const card=cards[option.card];
+    const support=['POR/62','ASC/142','SSP/76','MEG/104'].includes(option.card);
+    if(phantom&&card.hp<=60&&benched(p).length>=2)delta-=65;
+    if(wellspring&&support&&card.retreat>=1&&!card.attacks.some(a=>a.cost.length<=1)&&benched(p).length>=2)delta-=70;
+  }
+  if(option.kind==='stadium'&&option.card==='PFL/85'&&phantom)delta+=100;
+  return delta;
+}
 function publicThreat(state, opponent, target) {
   const source = opponent.active;
   if (!source || source.asleep || source.paralyzed) return 0;
@@ -1416,6 +1455,7 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
         if(option.kind==='attack'&&option.attackIndex===0)score=Math.max(score,2000+value);
       }
     }
+    if(state.format==='standard'&&strategy!=='easy'&&decision.prompt==='action')score+=matchupAdjustment(state,p,q,option,score);
     if (strategy === 'easy' && decision.prompt === 'action' && option.kind === 'attack') score += score > 0 ? 85 : 0;
     if (score > best) {
       best = score;
