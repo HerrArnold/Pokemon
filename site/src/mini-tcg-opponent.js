@@ -829,6 +829,19 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       const gap=Math.max(0,...cardOf(target).attacks.map(a=>missingEnergy(after,a.cost,state)-missingEnergy(target,a.cost,state)));
       return lost*2+gap*30+(cards[id]?.kind==='Special Energy'?10:0)+(id&&cards[id].type==='Darkness'&&['ASC/99','TWM/95'].includes(candidateId(target))?100:0);
     }
+    if(context?.bolt&&p.deckId==='basic-box'&&strategy!=='easy'){
+      const enough=damageAmount(state,context.attacker,context.target,context.count*70)>=remainingHp(state,context.target);
+      const loss=(from,i)=>{
+        if(!basicEnergy(from.energy[i]))return 10000;
+        const stripped={...from,energy:from.energy.filter((_,j)=>i!==j)};
+        return Math.max(0,bestAttack(state,p,q,from)-bestAttack(state,p,q,stripped))+(from===context.attacker?80:0)-(candidateId(from)==='TWM/25'&&from.energy.length>3?40:0);
+      };
+      if(prompt==='discardEnergyTarget'){
+        if(option.kind==='pass')return enough?10000:-10000;
+        return u?500-Math.min(...u.energy.map((_,i)=>loss(u,i))):-1000;
+      }
+      if(prompt==='discardAttached')return -loss(context.from,option.index);
+    }
     if(p.deckId==='basic-box'&&strategy!=='easy'&&candidateId(p.active??{stack:[]})==='TEF/123'&&prompt==='discardEnergyTarget'&&option.kind==='pass')return 0;
     if(prompt==='discardEnergyTarget'&&strategy!=='easy'){
       if(!u||!u.energy.length)return -1000;
@@ -960,6 +973,20 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return canKo ? 180 + value : (currentKo ? -10 : 45 - value * 0.2);
   }
   if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'){
+    if(context?.ironLeaves){
+      const dest=context.target;
+      if(!missingEnergy(dest,'GGC',state))return option.kind==='pass'?1000:-1000;
+      const value=(from,index)=>{
+        const e=from.energy[index];
+        const after={...dest,energy:[...dest.energy,e]};
+        const gap=missingEnergy(dest,'GGC',state)-missingEnergy(after,'GGC',state);
+        const stripped={...from,energy:from.energy.filter((_,i)=>i!==index)};
+        const loss=Math.max(0,bestAttack(state,p,q,from)-bestAttack(state,p,q,stripped));
+        return gap?300-loss*.5+(candidateId(from)==='TWM/25'&&from.energy.length>3?50:0):-100;
+      };
+      if(prompt==='energySwitchFrom')return u?Math.max(...u.energy.map((_,i)=>value(u,i))):0;
+      if(prompt==='transferAttached')return value(context.from,option.index);
+    }
     if(prompt==='energySwitchFrom')return u?Math.max(-1000,...u.energy.map((_,i)=>boxBestTransfer(state,p,q,u,i))):0;
     if(prompt==='transferAttached'&&context?.energySwitch)return boxBestTransfer(state,p,q,context.from,option.index);
     if(prompt==='energySwitchTo'&&context?.energySwitch&&u)return boxTransferValue(state,p,q,context.from,context.index,u);
