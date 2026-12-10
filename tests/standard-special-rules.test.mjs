@@ -1107,3 +1107,42 @@ test('Alakazam AI draws with Dudunsparce even at large hand size but avoids unsa
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
  }
 });
+
+test('Alakazam AI energizes the main attacker rather than the draw engine',()=>{
+ const main=u('MEG/56',0),draw=u('TEF/129',0),abra=u('MEG/54',0);
+ const p=player(0,main,[draw,abra]);p.deckId='alakazam-clefairy';p.hand=Array(10).fill('MEE/13');
+ const q=player(1,u('MEG/56',1));q.deckId='alakazam-clefairy';
+ const state=board(p,q);
+ const options=[draw,abra,main].map(target=>({kind:'attach',card:'MEE/13',target}));
+ for(const strategy of ['tempo','pro']){
+  main.energy=[];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),2);
+  main.energy=['MEE/13'];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+ }
+});
+test('Alakazam AI prefers a one-prize knockout over an equivalent two-prize attacker',()=>{
+ const main=u('MEG/56',0,{energy:['MEE/13']}),backup=u('JTG/121',0,{energy:['MEE/13']});
+ const p=player(0,main,[backup]);p.deckId='alakazam-clefairy';p.hand=Array(8).fill('MEE/13');
+ const q=player(1,u('PBL/65',1,{damage:300}),[u('JTG/56',1)]);q.deckId='mega-excadrill';
+ const state=board(p,q);
+ const options=[{kind:'retreat',target:backup,payment:[0]},{kind:'attack',card:'MEG/56',attackIndex:0,attack:{cost:'P',damage:0}}];
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+});
+test('Alakazam AI protects bench from Dragapult counters and assigns tools by role',()=>{
+ const main=u('MEG/56',0),genesect=u('SFA/40',0),clefairy=u('JTG/56',0);
+ const p=player(0,main,[genesect,clefairy]);p.deckId='alakazam-clefairy';p.hand=['TWM/150','JTG/151','PFL/85'];
+ const q=player(1,u('ASC/160',1,{energy:['MEE/2','MEE/5']}));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  for(const [card,wanted] of [['TWM/150',1],['JTG/151',2]]){
+   const options=[main,genesect,clefairy].map(target=>({kind:'tool',card,target}));
+   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),wanted);
+  }
+  const options=[{kind:'end'},{kind:'stadium',card:'PFL/85'}];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+  q.deckId='mega-excadrill';q.active=u('PBL/65',1);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
+  q.deckId='dragapult-hammers';q.active=u('ASC/160',1,{energy:['MEE/2','MEE/5']});
+ }
+});
