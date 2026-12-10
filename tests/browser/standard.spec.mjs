@@ -465,3 +465,39 @@ test('Local Standard timeout offers a new six-prize tiebreaker with a fresh coin
  await expect(page.locator('.miniOpponentPrices .miniPrize')).toHaveCount(6);
  expect(errors).toEqual([]);
 });
+
+test('Background accessories: exact ten-win threshold, mode separation, admin access and image inventory',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(()=>{
+  const values=new Map();
+  window.TCGStore={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)};
+  window.TCGAccount={name:'Testtier',online:true,admin:false,testing:false};
+  document.getElementById('account').append(new Option('Testtier','Testtier'));
+  document.getElementById('account').value='Testtier';
+ });
+ let wins=9;
+ await page.route('**/api/results/backgrounds',r=>r.fulfill({json:{allUnlocked:false,decks:[
+  {mode:'mes',variant:'standard',deck:'grass',wins},
+  {mode:'tcg',variant:'mini',deck:'fire',wins:99},
+  {mode:'tcg',variant:'standard',deck:'dragapult-hammers',wins:10}
+ ]}}));
+ await page.evaluate(()=>openAccessories());
+ const grass=page.locator('[data-equip="background-grass"]'),fire=page.locator('[data-equip="background-fire"]'),dragapult=page.locator('[data-equip="background-dragapult-hammers"]');
+ await expect(grass).toContainText('9/10');
+ await expect(grass).toBeDisabled();
+ await expect(fire).toBeDisabled();
+ await expect(dragapult).toBeEnabled();
+ wins=10;
+ await page.evaluate(()=>openAccessories());
+ await expect(grass).toBeEnabled();
+ await grass.click();
+ await expect(grass).toContainText('Ausgerüstet');
+ expect(await page.evaluate(()=>ownBackground())).toBe('accessories/background-grass.webp');
+ await page.locator('[data-equip="background-default"]').click();
+ expect(await page.evaluate(()=>ownBackground())).toBeNull();
+ await page.evaluate(()=>{TCGAccount.admin=true;openAccessories(undefined,false);});
+ await expect(page.locator('.accessBackgroundGrid button:not(:disabled)')).toHaveCount(13);
+ await expect(page.locator('.accessBackgroundPreview img')).toHaveCount(12);
+ await expect.poll(()=>page.locator('.accessBackgroundPreview img').evaluateAll(imgs=>imgs.every(i=>i.complete&&i.naturalWidth>0))).toBe(true);
+});
