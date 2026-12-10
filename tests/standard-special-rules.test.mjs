@@ -641,3 +641,39 @@ for(const count of [0,1,2,3]){
   assert.equal(p.discard.filter(id=>id==='HS/120').length,3-count);
  });
 }
+
+import {auraJabMission} from '../site/src/standard-tcg-scenarios.js';
+for(const n of [0,1,2,3]){
+ test('Prepared Aura Jab tutorial: '+n+' attachments, goal only with three',()=>{
+  const tutorial=auraJabMission(()=>{});
+  const m=createMiniTcgMatch(['mega-lucario','dragapult-hammers'],{format:'standard',tutorialScenario:tutorial.scenario});
+  assert.equal(m.decision.prompt,'action');
+  assert.equal(m.state.current,0);
+  assert.equal(m.state.players[0].active.stack.at(-1),'MEG/77');
+  assert.equal(tutorial.goal(m.state),false);
+  pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+  for(let i=0;i<n;i++){
+   assert.equal(m.decision.prompt,'recoverEnergy');
+   pick(m,a=>a.card==='HS/120');
+   if(m.decision?.prompt==='accelerate')pick(m,a=>a.target===m.state.players[0].bench[0]);
+  }
+  if(n<3)pick(m,a=>a.kind==='pass');
+  assert.equal(m.state.players[1].active.damage,130);
+  assert.equal(m.state.players[0].bench[0].energy.length,n);
+  assert.equal(tutorial.goal(m.state),n===3);
+  assert.equal(m.state.current,1);
+  assert.equal(tutorial.scenario.players[0].discard.length,3);
+ });
+}
+test('Prepared Aura Jab tutorial cannot be used online or as a tiebreaker',()=>{
+ const tutorialScenario=auraJabMission(()=>{}).scenario;
+ for(const flags of [{online:true},{tiebreaker:true}]){
+  assert.throws(()=>createMiniTcgMatch(['mega-lucario','dragapult-hammers'],{format:'standard',tutorialScenario,...flags}),/local Standard/);
+ }
+});
+test('Prepared Aura Jab tutorial cannot be completed just by ending the turn',()=>{
+ const t=auraJabMission(()=>{});
+ const m=createMiniTcgMatch(['mega-lucario','dragapult-hammers'],{format:'standard',tutorialScenario:t.scenario});
+ pick(m,a=>a.kind==='end');
+ assert.equal(t.goal(m.state),false);
+});
