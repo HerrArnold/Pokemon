@@ -197,7 +197,7 @@ export function renderMiniTcgOnline(snapshot, send) {
   if (snapshot.id !== previous?.id) {
     stopMiniTcgOnline();
     online = { snapshot, send, offset: snapshot.serverNow - Date.now() };
-    gameSettings = {};
+    gameSettings = {background: typeof ownBackground === 'function' ? ownBackground() : null};
     scene = new AbortController();
     root = document.createElement('main');
     root.className = 'miniBoard';
@@ -1261,6 +1261,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   stopOpponent?.();
   stopOpponent = null;
   const state = match.state;
+  applyOwnBackground(root,state.format==='standard'&&state.stadium?null:gameSettings.background??null);
   const [own, foe] = state.players;
   const d = state.result ? null : match.decision;
   const decision = d?.player === 0 && !pendingRetreat && !pendingTarget ? d : null;
@@ -1284,7 +1285,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
     (pendingRetreat || pendingTarget ? '<button type="button" data-mini-target-cancel>Abbrechen</button>' : '') + finish + '</div></div>' +
     practiceHint(decision) + '<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + '">' +
-    (state.format === 'standard' ? '<div class="miniFullMat" aria-hidden="true"' + (!state.stadium && gameSettings.background ? ' style="background-image:url(&quot;' + h(path(gameSettings.background)) + '&quot;)"' : '') + '>' + stadiumTexture(state.stadium?.id, true) + '</div>' :
+    (state.format === 'standard' ? '<div class="miniFullMat" aria-hidden="true">' + stadiumTexture(state.stadium?.id, true) + '</div>' :
     '<div class="miniZone miniZoneOpponent" aria-hidden="true"></div><div class="miniZone miniZoneShared" aria-hidden="true">' +
     stadiumTexture(state.stadium?.id) +
     '</div><div class="miniZone miniZoneOwn" aria-hidden="true"></div>') + prizeArea(foe, decision) + prizeArea(own, decision) +
