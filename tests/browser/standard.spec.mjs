@@ -195,3 +195,41 @@ test('capture actual German Standard Pokemon scans for manual hitbox measurement
  }
  console.log('Scan inventory:',scans.length,'missing:',JSON.stringify(missing));
 });
+
+test('Catch repeatedly plays cards after interrupted drag and refreshed board',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:412,height:915},hasTouch:true,isMobile:true});
+ const page=await context.newPage();
+ try{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(()=>{
+  window.testPlayed=[];
+  const hand=Array.from({length:20},(_,i)=>({id:i+1,type:'grass'}));
+  const state={winner:null,turn:0,goal:{points:6},players:[{hand,caught:[]},{hand:[],caught:[]}],board:data.pokemon.slice(0,4).map(card=>({card,attached:[[],[]]})),discard:[]};
+  document.getElementById('home').hidden=true;document.getElementById('arena').hidden=false;
+  window.repaintCatch=()=>render({state,canPlay:()=>state.turn===0,play:(id,slot)=>{window.testPlayed.push([id,slot]);state.players[0].hand=state.players[0].hand.filter(c=>c.id!==id);state.turn=1;window.repaintCatch();},logs:[]});
+  window.nextCatchTurn=()=>{state.turn=0;window.repaintCatch();};
+  window.repaintCatch();
+ });
+ const cards=page.locator('#hand .handcard');
+ const target=page.locator('#board .slot').first();
+ for(let n=0;n<3;n++){
+  await expect(cards).toHaveCount(20-n);
+  await expect.poll(()=>page.locator('#hand').evaluate(e=>!!e.style.getPropertyValue('--adaptive-card-width'))).toBe(true);
+  const first=await cards.first().boundingBox();
+  const x=first.x+first.width/2,y=first.y+first.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+20,y,{steps:5});
+  await expect(page.locator('.ghost')).toHaveCount(1);
+  await page.evaluate(()=>window.repaintCatch());
+  await expect(page.locator('.ghost')).toHaveCount(0);
+  await page.mouse.up();
+  const last=await cards.last().boundingBox(),to=await target.boundingBox();
+  await page.mouse.move(last.x+last.width/2,last.y+last.height/2);await page.mouse.down();
+  await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});await page.mouse.up();
+  await expect.poll(()=>page.evaluate(()=>window.testPlayed.length)).toBe(n+1);
+  await expect(page.locator('.ghost')).toHaveCount(0);
+  await page.evaluate(()=>window.nextCatchTurn());
+ }
+ expect(await page.evaluate(()=>window.testPlayed)).toEqual([[20,0],[19,0],[18,0]]);
+ }finally{await context.close();}
+});
