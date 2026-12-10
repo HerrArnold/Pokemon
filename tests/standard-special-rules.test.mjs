@@ -1319,3 +1319,25 @@ test('N Zoroark AI equips Binding Mochi on Zoroark and prioritizes N Castle mobi
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:[{kind:'end'},{kind:'stadium',card:'JTG/152'}]},strategy),1);
  }
 });
+
+test('Hydrapple AI reserves bench space for both evolution lines',()=>{
+ const p=player(0,u('TWM/25',0),Array(5).fill(null));p.deckId='hydrapple';
+ const q=player(1,u('MEG/104',1)),state=board(p,q);
+ const options=['MEG/12','TWM/25','ASC/8','TWM/17'].map(card=>({kind:'card',card}));
+ for(const strategy of ['tempo','pro']){
+  p.bench.fill(null);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),2);
+  p.bench[0]=u('ASC/8',0);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),3);
+ }
+});
+test('Hydrapple AI funds main attacker and prioritizes Meganium evolution',()=>{
+ const main=u('SCR/14',0),oger=u('TWM/25',0,{energy:['MEE/9','MEE/9','MEE/9']}),leaf=u('MEG/9',0);
+ const p=player(0,main,[oger,leaf]);p.deckId='hydrapple';
+ const q=player(1,u('MEG/104',1)),state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  const options=[{kind:'attach',target:oger,card:'MEE/9'},{kind:'attach',target:main,card:'MEE/9'}];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:[...options,{kind:'evolve',target:leaf,card:'MEG/10'}]},strategy),2);
+ }
+});
