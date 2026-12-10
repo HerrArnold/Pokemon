@@ -301,6 +301,11 @@ function rulesFor(state) {
     deal(attacker, target, base, options) {
       const report = attackDamage(state, attacker, target, base, options);
       target.damage += report.total;
+      if (state.resolvingAttack && state.handheldFanTriggers && report.total > 0 &&
+          attacker.owner !== target.owner && target.tool === 'TWM/150' &&
+          state.stadium?.id !== 'TWM/153') {
+        state.handheldFanTriggers.push({attacker, target});
+      }
       if (state.resolvingAttack && report.total > 0 && target.stack.at(-1)==='PBL/41' && remainingHp(state,target)<=0 && r.coin('durableBody',target)) {
         target.damage=maxHp(state,target)-10;
       }
@@ -567,6 +572,7 @@ function* apply(r, action) {
         state.resolvingAttack = true;
         state.attackUser = p.active;
         state.boomerangReturns = [];
+        state.handheldFanTriggers = [];
         try {
           if (run) yield* run(r, p.active, target, action.attack.damage);
           else r.deal(p.active, target, action.attack.damage);
@@ -576,10 +582,20 @@ function* apply(r, action) {
             const index = p.discard.lastIndexOf(id);
             if (index >= 0) r.attach(unit, remove(p.discard, index), 'discard');
           }
+          for (const {attacker, target: holder} of state.handheldFanTriggers) {
+            const owner = state.players[holder.owner];
+            const opponent = state.players[attacker.owner];
+            if (!field(opponent).includes(attacker) || !attacker.energy.length || !benched(opponent).length) continue;
+            const picked = yield* choose(owner, 'transferAttached', attacker.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})), {source:'TWM/150'});
+            if (!picked) continue;
+            const destination = yield* choose(owner, 'accelerate', benched(opponent).map(unit=>unitChoice(unit)), {source:'TWM/150'});
+            if (destination) r.attach(destination.target, remove(attacker.energy,picked.index), 'field');
+          }
         } finally {
           state.resolvingAttack = false;
           delete state.attackUser;
           delete state.boomerangReturns;
+          delete state.handheldFanTriggers;
         }
       }
       break;
@@ -701,6 +717,10 @@ function* playMatch(state, openingHands) {
       markProgress();
     } while (!state.result && !['attack', 'end'].includes(action.kind));
     if (state.result) break;
+    if (state.stadium?.id !== 'TWM/153' && p.active?.tool === 'SFA/63') {
+      const pick = yield* r.pickCards(p, 'recoverEnergy', 'discard', id => r.basicEnergy(id), true);
+      if (pick) r.attach(p.active, remove(p.discard, pick.index), 'discard');
+    }
     for (const unit of field(p)) {
       const ignition = unit.energy.filter(id => id === 'WHT/86');
       r.discardAttached(unit, ignition);
