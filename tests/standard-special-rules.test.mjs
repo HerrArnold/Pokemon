@@ -1189,3 +1189,43 @@ test('Basic Box AI transfers surplus Ogerpon energy to complete active Kangaskha
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:actions},strategy),1);
  }
 });
+
+test('Basic Box AI stops Raging Bolt energy discards at the knockout threshold',()=>{
+ const main=u('TEF/123',0,{energy:['MEE/11','MEE/12']}),engine=u('TWM/25',0,{energy:Array(4).fill('MEE/9')});
+ const p=player(0,main,[engine]);p.deckId='basic-box';
+ const q=player(1,u('MEG/56',1));q.deckId='alakazam-clefairy';
+ const state=board(p,q),options=[{kind:'target',target:engine},{kind:'pass'}];
+ for(const strategy of ['tempo','pro']){
+  for(const [count,expected] of [[1,0],[2,1]]){
+   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'discardEnergyTarget',options,context:{bolt:true,count,attacker:main,target:q.active}},strategy),expected);
+  }
+ }
+});
+test('Basic Box AI stops Iron Leaves transfer once its attack is funded',()=>{
+ const main=u('TEF/25',0,{energy:['MEE/9','MEE/9']}),engine=u('TWM/25',0,{energy:Array(4).fill('MEE/9')});
+ const p=player(0,main,[engine]);p.deckId='basic-box';
+ const q=player(1,u('MEG/56',1));q.deckId='alakazam-clefairy';
+ const state=board(p,q),options=[{kind:'target',target:engine},{kind:'pass'}];
+ for(const strategy of ['tempo','pro']){
+  main.energy=['MEE/9','MEE/9'];
+  const d={player:0,prompt:'energySwitchFrom',options,context:{ironLeaves:true,target:main}};
+  assert.equal(chooseMiniTcgAction(state,d,strategy),0);
+  main.energy.push('MEE/9');
+  assert.equal(chooseMiniTcgAction(state,d,strategy),1);
+ }
+});
+test('Basic Box AI uses Area Zero only with a beneficial Tera board and takes Wellspring bench knockout',()=>{
+ const main=u('TWM/64',0,{energy:['MEE/14','MEE/13','MEE/13']});
+ const p=player(0,main,[u('MEG/104',0)]);p.deckId='basic-box';
+ const victim=u('MEG/54',1),q=player(1,u('MEG/56',1),[victim]);q.deckId='alakazam-clefairy';
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  p.active=main;
+  const options=[{kind:'end'},{kind:'stadium',card:'SCR/131'}];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+  const pump=[{kind:'confirm'},{kind:'pass'}];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'pumpBonus',options:pump},strategy),0);
+  p.active=u('MEG/104',0);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
+ }
+});
