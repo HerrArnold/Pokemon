@@ -695,3 +695,61 @@ test('Phantom Dive practical tutorial: wrong distribution and successful 4:2 dis
  await expect(page.locator('[data-standard-mission="optional"]')).not.toContainText('Abgeschlossen');
  expect(errors).toEqual([]);
 });
+
+for(const [id,answer] of [['rulebox',2],['energy',0],['conditions',0],['interaction',0],['exam',1]]){
+ test('Practical tutorial browser: '+id,async({page})=>{
+  test.setTimeout(120000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+  await page.goto('http://127.0.0.1:8765/');
+  await page.evaluate(async()=>{
+   const home=document.getElementById('home');home.replaceChildren();
+   const mount=document.createElement('section');home.append(mount);
+   const {mountStandardLearning}=await import('/src/standard-tcg-learning.js');
+   const {STANDARD_PRACTICAL_MISSIONS}=await import('/src/standard-tcg-scenarios.js');
+   const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
+   window.savedTutorial=[];
+   mountStandardLearning(mount,{load:()=>window.savedTutorial,save:ids=>{window.savedTutorial=ids;},practicalIds:Object.keys(STANDARD_PRACTICAL_MISSIONS),onPractice:(done,id)=>startStandardTutorial(STANDARD_PRACTICAL_MISSIONS[id](done),()=>{})});
+  });
+  await page.locator('[data-standard-mission="'+id+'"]').click();
+  await page.locator('[data-standard-answer="'+answer+'"]').click();
+  await page.getByRole('button',{name:'Jetzt auf dem Spielfeld üben'}).click();
+  await expect(page.locator('.standardTcgField')).toBeVisible();
+  await expect(page.locator('.miniOnlineTimers')).toHaveCount(0);
+  async function playTrainer(name){
+   await page.locator('.miniHand [data-mini-hand]').filter({has:page.locator('img[alt="'+name+'"]')}).click();
+   await page.locator('#modal').getByRole('button',{name:name+' spielen',exact:true}).click();
+  }
+  async function attach(name){
+   await page.locator('.miniHand [data-mini-hand]').filter({has:page.locator('img[alt="'+name+'"]')}).first().click();
+   await page.locator('#modal').getByRole('button',{name:'Anlegen',exact:true}).click();
+   await page.locator('.miniYourActive [data-mini-choice]').click();
+  }
+  async function attack(name){
+   await page.locator('.miniYourActive [data-inspect]').click();
+   await page.locator('#modal').getByRole('button',{name,exact:true}).click();
+  }
+  async function prizes(n){
+   for(let i=0;i<n;i++)await page.locator('.miniYourPrices [data-mini-choice]').first().click();
+  }
+  if(id==='rulebox'){await attack('Flinke Kopfnuss');await prizes(3);}
+  if(id==='energy'){await attach('Zünd-Energie');await attack('Strahl');}
+  if(id==='conditions'||id==='exam'){
+   await playTrainer('Tausch');
+   await page.locator('.miniYourBench [data-slot="0"] [data-mini-choice]').click();
+   if(id==='conditions')await attack('Beschleunigter Stich');
+   else{
+    await attach('Psycho-Energie');
+    await attack('Phantomsturzflug');
+    for(let i=0;i<6;i++)await page.locator('.miniOpponentBench [data-slot="'+(i<5?0:1)+'"] [data-mini-choice]').click();
+    await prizes(4);
+   }
+  }
+  if(id==='interaction'){await playTrainer('Störturm');await attack('Flinke Kopfnuss');}
+  await expect(page.locator('.miniLessonFeedback')).toHaveText('Mission geschafft!',{timeout:30000});
+  expect(await page.evaluate(()=>window.savedTutorial)).toEqual([id]);
+  await page.locator('[data-standard-back]').click();
+  await expect(page.locator('[data-standard-mission="'+id+'"]')).toContainText('Abgeschlossen');
+  expect(errors).toEqual([]);
+ });
+}
