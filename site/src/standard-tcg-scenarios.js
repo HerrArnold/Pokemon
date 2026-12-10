@@ -35,4 +35,16 @@ export function megaPrizeMission(onFinish){
   onFinish
  };
 }
-export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission,rulebox:megaPrizeMission};
+export function ignitionMission(onFinish){
+ return {
+  decks:['mega-excadrill','mega-lucario'],
+  hint:'Mission: Lege Zünd-Energie an Metang an. Nutze seine Attacke Strahl. Beobachte, wie die Spezial-Energie am Zugende abgelegt wird.',
+  scenario:{turn:2,players:[
+   {active:{stack:['TEF/113','TEF/114'],energy:['MEE/16']},bench:[{stack:['TEF/113']}],hand:['WHT/86'],discard:[],deck:['MEE/16','MEE/16'],prizes:Array(6).fill('MEE/16')},
+   {active:{stack:['MEG/76','MEG/77']},bench:[],hand:[],discard:[],deck:[fighting,fighting],prizes:Array(6).fill(fighting)}
+  ]},
+  goal:state=>state.players[1].active?.damage===60 && state.players[0].discard.includes('WHT/86') && !state.players[0].active.energy.includes('WHT/86'),
+  onFinish
+ };
+}
+export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission,rulebox:megaPrizeMission,energy:ignitionMission};
