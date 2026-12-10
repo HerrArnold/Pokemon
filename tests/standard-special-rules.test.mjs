@@ -68,3 +68,41 @@ test('Academy protects an evolution from potential hand disruption without a rea
  assert.equal(chooseMiniTcgAction(state,top,'pro'),1);
  state.turn=20;assert.equal(chooseMiniTcgAction(state,d,'pro'),0);
 });
+
+for(const targetBench of [true,false]){
+ test('Battle Cage '+(targetBench?'prevents':'allows')+' Munkidori damage counter transfer '+(targetBench?'to Bench':'to Active'),()=>{
+  const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+  const source=p.active;source.damage=30;
+  p.bench[0]=u('TWM/95',0,{id:101,energy:['MEE/15'],putOnTurn:0});
+  q.bench[0]=u('ASC/158',1,{id:102,putOnTurn:0});
+  m.state.stadium={id:'PFL/85',owner:1};
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  pick(m,a=>a.kind==='ability'&&a.card==='TWM/95');
+  pick(m,a=>a.target===source);
+  const target=targetBench?q.bench[0]:q.active;
+  pick(m,a=>a.target===target);
+  pick(m,a=>a.number===3);
+  assert.equal(source.damage,targetBench?30:0);
+  assert.equal(target.damage,targetBench?0:30);
+ });
+}
+test('Watchtower suppresses active Colorless draw ability',()=>{
+ const m=openingMatch(),p=m.state.players[0];
+ p.active=u('MEG/104',0,{id:103,putOnTurn:0});
+ m.state.stadium={id:'DRI/180',owner:1};
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.ok(!m.decision.options.some(a=>a.kind==='ability'&&a.card==='MEG/104'));
+ m.state.stadium=null;
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ assert.ok(m.decision.options.some(a=>a.kind==='ability'&&a.card==='MEG/104'));
+});
+test('Watchtower suppresses Tornadus entry ability',()=>{
+ const m=openingMatch(),p=m.state.players[0],q=m.state.players[1];
+ q.bench[0]=u('ASC/158',1,{id:104,putOnTurn:0});
+ p.hand.push('BRS/126');m.state.stadium={id:'DRI/180',owner:1};
+ pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+ const before=q.active;
+ pick(m,a=>a.kind==='bench'&&a.card==='BRS/126');
+ assert.equal(m.decision.prompt,'action');
+ assert.equal(q.active,before);
+});
