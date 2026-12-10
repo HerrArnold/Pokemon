@@ -1341,3 +1341,21 @@ test('Hydrapple AI funds main attacker and prioritizes Meganium evolution',()=>{
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:[...options,{kind:'evolve',target:leaf,card:'MEG/10'}]},strategy),2);
  }
 });
+
+test('Hydrapple AI recognizes lethal doubled Grass energy and keeps its attacker active',()=>{
+ const main=u('SCR/14',0,{energy:['MEE/9']}),oger=u('TWM/25',0,{energy:['MEE/9','MEE/9','MEE/9']}),leaf=u('MEG/10',0,{energy:['MEE/9']});
+ const p=player(0,main,[oger,leaf]);p.deckId='hydrapple';p.prizes=['MEE/9'];
+ const q=player(1,u('MEG/104',1)),state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  const options=[{kind:'end'},{kind:'attack',card:'SCR/14',attackIndex:0,attack:{cost:'CC',damage:30}},{kind:'retreat',target:oger,payment:[]}];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+ }
+});
+test('Hydrapple AI heals and funds its active attacker with ripening charge',()=>{
+ const main=u('SCR/14',0,{damage:90}),oger=u('TWM/25',0,{energy:['MEE/9','MEE/9','MEE/9']}),leaf=u('MEG/10',0);
+ const p=player(0,main,[oger,leaf]);p.deckId='hydrapple';
+ const q=player(1,u('MEG/104',1)),state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'accelerate',options:[oger,main].map(target=>({kind:'target',target}))},strategy),1);
+ }
+});
