@@ -360,7 +360,7 @@ function boxTransferValue(state,p,q,from,index,to){
   const loss=Math.max(0,bestAttack(state,p,q,from)-bestAttack(state,p,q,stripped));
   const hp=q.active?remainingHp(state,q.active):Infinity;
   const gap=Math.max(0,...cardOf(to).attacks.map(a=>missingEnergy(to,a.cost,state)-missingEnergy(charged,a.cost,state)));
-  return (after-before)*.8+gap*35-loss*(from===p.active?1.5:.8)+(after>=hp&&before<hp?180:0)+(to===p.active&&gap?30:0)-(gap===0?80:0);
+  return (after-before)*.8+gap*35-loss*(from===p.active?1.5:.8)+(after>=hp&&before<hp?180:0)+(to===p.active&&gap?30:0)-(gap===0?80:0)+(candidateId(from)==='TWM/25'&&from.energy.length>3?45:0);
 }
 function boxBestTransfer(state,p,q,from,index){
   return Math.max(-1000,...field(p).filter(to=>to!==from).map(to=>boxTransferValue(state,p,q,from,index,to)));
@@ -568,9 +568,9 @@ function actionValue(state, p, q, a, strategy) {
     case 'ability': {
       if(state.format==='standard'){
         if(p.deckId==='basic-box'&&strategy!=='easy'){
-          if(a.card==='MEG/104')return p.deck.length>=3?610:-10;
-          if(a.card==='TWM/25')return p.deck.length>=2?590:-10;
-          if(a.card==='ASC/142')return p.deck.length>=4?605:-10;
+          if(a.card==='MEG/104')return p.deck.length>=3?1500:-10;
+          if(a.card==='TWM/25')return p.deck.length>=2?1450:-10;
+          if(a.card==='ASC/142')return p.deck.length>=4?1480:-10;
         }
         if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
           if(a.card==='TEF/129'){
