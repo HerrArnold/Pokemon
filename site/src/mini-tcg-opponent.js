@@ -899,6 +899,13 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if(state.format==='standard'&&strategy!=='easy'&&p.deckId==='mega-lucario'&&a.card==='MEG/77'){
+        const hp=remainingHp(state,q.active),raw=damageAmount(state,p.active,q.active,a.attack.damage);
+        const future=Math.min(3,p.discard.filter(e=>basicEnergy(e)&&cards[e].type==='Fighting').length,benched(p).reduce((n,u)=>n+(['MEG/76','MEG/77'].includes(candidateId(u))?missingEnergy(u,'FF',state):0),0));
+        if(raw>=hp)return 330+((cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:0)+(a.attackIndex===0?60+future*20:0);
+        if(a.attackIndex===0)return 150+future*38;
+        return 250;
+      }
       if(state.format==='standard'&&strategy!=='easy'&&a.card==='PBL/65'&&a.attackIndex===0&&q.deck.length<=2)return 10000;
       if(state.format==='standard'&&strategy!=='easy'&&a.card==='PBL/65'){
         const raw=a.attack.damage+(a.attackIndex===1&&p.active.energy.length>=5?130:0);
@@ -938,9 +945,9 @@ function trainerValue(state, p, q, a, strategy) {
       if(rule==='Premium Power Pro'){
         const u=p.active,t=q.active;
         if(!u||!t||cardOf(u).type!=='Fighting')return -20;
-        const hp=remainingHp(state,t),before=bestAttack(state,p,q,u);
+        const hp=remainingHp(state,t),before=Math.max(0,...cardOf(u).attacks.map((attack,i)=>!missingEnergy(u,attack.cost,state)&&!miniAttackLocked(u,i,state.turn)?damageAmount(state,u,t,attack.damage,candidateId(u)==='TWM/112'?{ignoreWeakness:true,ignoreResistance:true,ignoreTargetEffects:true}:candidateId(u)==='MEG/75'?{ignoreWeakness:true,ignoreResistance:true}:{}):0));
         const boosts=p.hand.filter(id=>cards[id].rule==='Premium Power Pro').length;
-        return before<hp&&before>0&&before+boosts*30*(cardOf(t).weakness==='Fighting'?2:1)>=hp?520:-20;
+        return before<hp&&before>0&&before+boosts*30*(cardOf(t).weakness==='Fighting'&&!['TWM/112','MEG/75'].includes(candidateId(u))?2:1)>=hp?520:-20;
       }
     }
     if(p.deckId==='hydrapple'&&strategy!=='easy'){
@@ -1259,6 +1266,14 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       }
       const power = damageAmount(state, p.active, u, 30 * p.active.energy.filter(e => providesMiniEnergy(p.active, e, 'D')).length);
       return power >= remainingHp(state, u) ? 300 + value : power + (u === q.active ? 10 : 0) + value / 3;
+    }
+    if(p.deckId==='mega-lucario'&&strategy!=='easy'&&prompt==='gust'&&p.active&&q.active){
+      const current=bestAttack(state,p,q,p.active);
+      if(!u)return current>=remainingHp(state,q.active)?300:50;
+      const power=bestAttack(state,p,{...q,active:u},p.active);
+      const prizes=cardOf(u).prizeValue??1;
+      if(power>=remainingHp(state,u))return 250+prizes*100+(prizes>=p.prizes.length?1000:0);
+      return -20;
     }
     if (!u) return 50;
     const canKo = bestAttack(state, p, { ...q, active: u }, p.active) >= remainingHp(state, u);
