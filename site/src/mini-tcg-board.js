@@ -88,7 +88,7 @@ export function mountMiniTcgSetup(container, onExit, format = 'mini') {
 }
 
 export function startStandardTutorial(tutorial,onExit) {
-  return start(['mega-lucario','dragapult-hammers'],{difficulty:'easy',format:'standard',tutorial,onExit});
+  return start(tutorial.decks??['mega-lucario','dragapult-hammers'],{difficulty:'easy',format:'standard',tutorial,onExit});
 }
 
 export function startMiniTcgPractice(onExit) {
