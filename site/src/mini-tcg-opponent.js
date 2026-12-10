@@ -138,7 +138,8 @@ function attackValue(state, player, unit, attack, index, opponent) {
     case 'TWM/64':
       if(index===1&&unit.energy.length>=3&&benched(opponent).some(u=>damageAmount(state,unit,u,120)>=remainingHp(state,u)))bonus=65;
       break;
-    case 'MEG/77': if(index===0)bonus+=Math.min(3,player.discard.filter(basicEnergy).length)*18;break;
+    case 'MEG/77': if(index===0)bonus+=Math.min(3,player.discard.filter(e=>basicEnergy(e)&&cards[e].type==='Fighting').length,bench.reduce((n,u)=>n+(['MEG/76','MEG/77'].includes(candidateId(u))?missingEnergy(u,'FF',state):0),0))*35;break;
+    case 'MEG/75': base=bench.some(u=>candidateId(u)==='MEG/74')?70:0;options={ignoreWeakness:true,ignoreResistance:true};break;
     case 'PBL/46':
       if(index===0&&player.deck.length&&player.deckId==='mega-excadrill'){
         const room=player.bench.filter(u=>!u).length;
@@ -297,6 +298,21 @@ function dragapultBenchValue(state,p,q,id){
   return -15;
 }
 
+function lucarioBenchValue(state,p,q,id){
+ const units=field(p),count=ids=>units.filter(u=>ids.includes(candidateId(u))).length;
+ const lines=count(['MEG/76','MEG/77']),moon=count(['MEG/74']),sun=count(['MEG/75']);
+ const room=p.bench.filter(u=>!u).length,reserve=Math.max(0,2-lines)+Number(!moon)+Number(!sun);
+ if(id==='MEG/76')return lines<2?205:lines===2&&room>reserve+1?135:-20;
+ if(id==='MEG/74')return !moon?210:-20;
+ if(id==='MEG/75')return !sun?215:-20;
+ if(id==='MEG/72')return !count(['MEG/72','MEG/73'])&&room>reserve?130:-20;
+ if(id==='TWM/112')return !count([id])&&room>reserve&&field(q).some(u=>cardOf(u).ability)?160:-20;
+ if(id==='POR/62')return !count([id])&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?140:-20;
+ if(id==='TEF/128')return !count([id])&&room>reserve?110:-20;
+ if(id==='JTG/121')return !count([id])&&room>reserve&&field(q).some(u=>cardOf(u).ruleBox)?120:-20;
+ return -20;
+}
+
 function hydrappleBenchValue(state,p,q,id){
  const units=field(p),count=ids=>units.filter(u=>ids.includes(candidateId(u))).length;
  const apples=count(['TWM/17','TWM/18','SCR/14']),leaves=count(['ASC/8','MEG/9','MEG/10']),oger=count(['TWM/25']);
@@ -446,6 +462,14 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
     if (publicThreat(state, opponent, unit) >= remainingHp(state, unit) && newlyReady < remainingHp(state, opponent.active) &&
       (benched(player).length || !active(state, unit))) points -= 45;
     if (player.deckId === 'bug-out' && (bugReserves.has(candidateId(unit)) || candidateId(unit) === 'DLR/28')) points -= 42;
+  }
+  if(state.format==='standard'&&player.deckId==='mega-lucario'&&strategy!=='easy'){
+    const cid=candidateId(unit),gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
+    if(['MEG/76','MEG/77'].includes(cid))points+=gap('FF')>0?145+(cid==='MEG/77'?40:0)+(active(state,unit)?30:0):-220;
+    else if(cid==='MEG/75')points+=gap('F')>0&&field(player).some(u=>candidateId(u)==='MEG/74')?110:-180;
+    else if(['MEG/72','MEG/73','TWM/112','JTG/121'].includes(cid))points+=gap(cid==='JTG/121'?'C':cid==='TWM/112'?'FCC':'FFF')>0?45:-160;
+    else points-=180;
+    if(id==='POR/87'&&['MEG/76','MEG/77'].includes(cid)&&gap('FF')>0)points+=45;
   }
   if(state.format==='standard'&&player.deckId==='hydrapple'&&strategy!=='easy'){
     const cid=candidateId(unit),costs={'SCR/14':'CC','TWM/25':'GGG','MEG/10':'GGCC','TWM/17':'CC','TWM/18':'CC','MEG/12':'G'};
@@ -625,6 +649,10 @@ function actionValue(state, p, q, a, strategy) {
   switch (a.kind) {
     case 'end': return 0;
     case 'bench': {
+      if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'){
+        const value=lucarioBenchValue(state,p,q,a.card);
+        return value>0?240+value:emergencyBench(state,p,q)?330:-10;
+      }
       if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'){
         const value=hydrappleBenchValue(state,p,q,a.card);
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
@@ -666,6 +694,10 @@ function actionValue(state, p, q, a, strategy) {
       return useful ? 245 : chooseCard(state, p, q, a.card, strategy) > 36 ? 175 : -2;
     }
     case 'evolve': {
+      if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'){
+        if(a.card==='MEG/77')return 850;
+        if(a.card==='MEG/73')return 600;
+      }
       if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'){
         if(a.card==='MEG/10')return 950;
         if(a.card==='SCR/14')return 900;
@@ -705,6 +737,10 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'ability': {
       if(state.format==='standard'){
+        if(p.deckId==='mega-lucario'&&strategy!=='easy'){
+          if(a.card==='MEG/74')return p.deck.length>=4&&(state.attached||p.hand.filter(basicEnergy).length>=2||p.active&&candidateId(p.active)==='MEG/77'&&!missingEnergy(p.active,'F',state))?1350:220;
+          if(a.card==='ASC/142')return p.deck.length>=4?1300:-20;
+        }
         if(p.deckId==='hydrapple'&&strategy!=='easy'){
           if(a.card==='TWM/25')return p.deck.length>=2?1500:-20;
           if(a.card==='SCR/14')return 1250;
@@ -892,6 +928,21 @@ function trainerValue(state, p, q, a, strategy) {
   if(state.format==='standard'){
     const room=p.bench.filter(u=>!u).length;
     const hand=p.hand.length-1;
+    if(p.deckId==='mega-lucario'&&strategy!=='easy'){
+      const units=field(p),lines=units.filter(u=>['MEG/76','MEG/77'].includes(candidateId(u)));
+      const need=lines.length<2||lines.some(u=>candidateId(u)==='MEG/76')&&!p.hand.includes('MEG/77');
+      if(rule==='Fighting Gong')return need||!p.hand.some(energy)||!units.some(u=>candidateId(u)==='MEG/74')||!units.some(u=>candidateId(u)==='MEG/75')?520:260;
+      if(rule==='Ultra Ball'||rule==='Poké Pad')return need?480:-10;
+      if(rule==='Night Stretcher')return p.discard.includes('MEG/77')&&lines.some(u=>candidateId(u)==='MEG/76')?520:!p.hand.some(energy)&&!state.attached&&p.discard.some(basicEnergy)?420:-20;
+      if(rule==="Lillie's Determination"||rule==='Judge')return hand<=3?430:hand<=5?250:-20;
+      if(rule==='Premium Power Pro'){
+        const u=p.active,t=q.active;
+        if(!u||!t||cardOf(u).type!=='Fighting')return -20;
+        const hp=remainingHp(state,t),before=bestAttack(state,p,q,u);
+        const boosts=p.hand.filter(id=>cards[id].rule==='Premium Power Pro').length;
+        return before<hp&&before>0&&before+boosts*30*(cardOf(t).weakness==='Fighting'?2:1)>=hp?520:-20;
+      }
+    }
     if(p.deckId==='hydrapple'&&strategy!=='easy'){
       const needsEvolution=field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)));
       const needsBasic=!field(p).some(u=>['TWM/17','TWM/18','SCR/14'].includes(candidateId(u)))||!field(p).some(u=>['ASC/8','MEG/9','MEG/10'].includes(candidateId(u)));
@@ -1114,6 +1165,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return attackValue(state, q, u, option.attack, option.attackIndex, p) / (missing + 1);
   }
   if (prompt === 'starter') {
+    if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy')return ({'MEG/75':220,'MEG/76':205,'TEF/128':150,'MEG/74':120}[id]??30);
     if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy')return ({'TWM/25':220,'MEG/12':195,'ASC/8':100,'TWM/17':95}[id]??30);
     if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
       if(id==='ASC/16')return 220;
@@ -1158,6 +1210,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       (strategy === 'pro' && p.deckId === 'bug-out' && bugReserves.has(id) ? 80 : 0);
   }
   if (prompt === 'openingBench' || prompt === 'searchBench') {
+    if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy')return option.kind==='pass'?0:lucarioBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy')return option.kind==='pass'?0:hydrappleBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy')return option.kind==='pass'?0:zoroarkBenchValue(state,p,q,id);
     if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy')return option.kind==='pass'?0:slowkingBenchValue(state,p,q,id);
@@ -1239,6 +1292,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   if ((prompt === 'recoverEnergy' || prompt === 'transferAttached') && context?.target && option.kind !== 'pass') {
     return 30 + attachmentValue(state, p, q, context.target, id, strategy);
   }
+  if(prompt==='discard'&&state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&id){
+    if(basicEnergy(id)&&cards[id].type==='Fighting'&&(p.hand.filter(x=>x===id).length>=2||state.attached))return 150;
+    if(['MEG/76','MEG/77','MEG/74','MEG/75','POR/87'].includes(id)&&p.hand.filter(x=>x===id).length===1)return -100;
+  }
   if(prompt==='discard'&&state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&id){
     if(['SCR/14','MEG/10','MEG/9','TWM/18','MEG/117'].includes(id)&&p.hand.filter(x=>x===id).length===1)return -100;
     if(basicEnergy(id)&&p.hand.filter(x=>x===id).length<=2)return -90;
@@ -1273,6 +1330,13 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if (option.kind === 'pass') return 0;
     return Math.max(0, ...field(p).filter(u => cardOf(u).type === 'Dragon')
       .map(u => attachmentValue(state, p, q, u, id, strategy))) + 1;
+  }
+  if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&u){
+    const cid=candidateId(u);
+    if(['MEG/76','MEG/77'].includes(cid)&&missingEnergy(u,'FF',state)>0)return 250+(cid==='MEG/77'?45:0)+(u.energy.length===1?55:0);
+    if(cid==='MEG/75'&&!u.energy.length&&field(p).some(v=>candidateId(v)==='MEG/74'))return 170;
+    if(['MEG/72','MEG/73','TWM/112'].includes(cid)&&u.energy.length<3)return 100;
+    return -20;
   }
   if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&u){
     const hp=remainingHp(state,u),threat=publicThreat(state,q,u),heal=Math.min(30,u.damage);
