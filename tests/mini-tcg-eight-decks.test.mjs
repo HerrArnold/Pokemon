@@ -300,13 +300,13 @@ test('Resladero can attach zero with an attack but a Trainer recovery must take 
   assert.ok(recycle.state.players[0].deck.includes('HS/120'));
 });
 
-test('a tiebreaker starts with six prizes and ends once a player takes the lead', () => {
+test('a Mini TCG tiebreaker starts with three prizes and ends once a player takes the lead', () => {
   const match = controlledTurn((p, q) => {
     p.active = unit('BRS/126', 0, ['HS/116', 'HS/116', 'HS/116']);
     q.active = unit('MEG/72', 1);
     q.bench = [unit('MEG/74', 1), null, null];
   }, true);
-  assert.deepEqual(match.state.players.map(p => p.prizes.length), [6, 6]);
+  assert.deepEqual(match.state.players.map(p => p.prizes.length), [3, 3]);
   pickAction(match, a => a.kind === 'attack');
   pickAction(match, a => a.kind === 'prize');
   assert.deepEqual(match.state.result, { winner: 0, reason: 'tiebreaker' });
