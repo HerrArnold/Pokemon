@@ -47,4 +47,16 @@ export function ignitionMission(onFinish){
   onFinish
  };
 }
-export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission,rulebox:megaPrizeMission,energy:ignitionMission};
+export function conditionMission(onFinish){
+ return {
+  decks:['mega-lucario','dragapult-hammers'],
+  hint:'Mission: Dein Mega-Lucario-ex ist paralysiert und vergiftet. Spiele Tausch, hole Riolu nach vorne und setze Beschleunigter Stich ein.',
+  scenario:{turn:2,players:[
+   {active:{stack:['MEG/76','MEG/77'],energy:[fighting,fighting],conditions:['paralyzed','poison']},bench:[{stack:['MEG/76'],energy:[fighting]}],hand:['MEG/130'],discard:[],deck:[fighting,fighting],prizes:Array(6).fill(fighting)},
+   {active:{stack:['ASC/158','ASC/159','ASC/160']},bench:[],hand:[],discard:[],deck:['HS/116','HS/119'],prizes:Array(6).fill('HS/116')}
+  ]},
+  goal:state=>{const [p,q]=state.players;return p.active?.stack.at(-1)==='MEG/76'&&p.bench[0]?.stack.at(-1)==='MEG/77'&&!p.bench[0].paralyzed&&!p.bench[0].poison&&p.discard.includes('MEG/130')&&q.active?.damage===30;},
+  onFinish
+ };
+}
+export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission,rulebox:megaPrizeMission,energy:ignitionMission,conditions:conditionMission};
