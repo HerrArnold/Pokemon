@@ -185,3 +185,27 @@ for(const mode of ['catch','mes']){
  }finally{await context.close();}
  });
 }
+
+test('capture actual German Standard Pokemon scans for manual hitbox measurement',async({page})=>{
+ test.setTimeout(120000);
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await mkdir('browser-artifacts/card-scans',{recursive:true});
+ const scans=await page.evaluate(async()=>{
+   const {MINI_DECK_CARDS:cards}=await import('/src/mini-tcg-catalog.js');
+   const {miniCardActionAreas}=await import('/src/mini-tcg-card-areas.js');
+   return Object.entries(cards).filter(([id,c])=>c.kind==='pokemon'&&(miniCardActionAreas(id)?.provisional||['ASC/158','ASC/159'].includes(id))).map(([id,c])=>({id,url:c.image}));
+ });
+ const missing=[];
+ for(let i=0;i<scans.length;i+=8){
+   await page.evaluate(batch=>{
+     document.body.innerHTML='<main id="scan-sheet" style="display:grid;grid-template-columns:repeat(4,260px);gap:10px;padding:10px;background:#fff;color:#111;width:max-content"></main>';
+     document.body.style.overflow='auto';
+     for(const c of batch){const f=document.createElement('figure');f.style.margin='0';const t=document.createElement('figcaption');t.textContent=c.id;const im=document.createElement('img');im.src=c.url;im.dataset.id=c.id;im.style.cssText='display:block;width:260px;height:auto;aspect-ratio:23/32;object-fit:contain';f.append(t,im);document.querySelector('#scan-sheet').append(f);}
+   },scans.slice(i,i+8));
+   await page.evaluate(async()=>{await Promise.race([Promise.all([...document.images].map(i=>i.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,10000))]);});
+   missing.push(...await page.locator('#scan-sheet img').evaluateAll(imgs=>imgs.filter(i=>!i.naturalWidth).map(i=>i.dataset.id)));
+   await page.locator('#scan-sheet').screenshot({path:'browser-artifacts/card-scans/sheet-'+String(i/8+1).padStart(2,'0')+'.png'});
+ }
+ console.log('Scan inventory:',scans.length,'missing:',JSON.stringify(missing));
+});
