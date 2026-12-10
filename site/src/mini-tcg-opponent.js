@@ -114,7 +114,14 @@ function attackValue(state, player, unit, attack, index, opponent) {
     case 'SCR/58': if(index===0){base=0;bonus=player.hand.some(x=>pokemon(x)&&cards[x].stage>=1&&!cards[x].ruleBox)?100:35;}break;
     case 'TWM/25': base=30+30*(unit.energy.length+(target.energy?.length??0));break;
     case 'SCR/14': base=30+30*field(player).reduce((n,u)=>n+u.energy.filter(x=>cards[x].type==='Grass').length,0);break;
-    case 'JTG/98': base=Math.max(0,...bench.filter(u=>cardOf(u).species.startsWith("N's ")).flatMap(u=>cardOf(u).attacks.map(a=>a.damage)));break;
+    case 'JTG/98': {
+      const templates=bench.filter(u=>cardOf(u).species.startsWith("N's ")&&candidateId(u)!=='JTG/98');
+      const choices=templates.flatMap(u=>cardOf(u).attacks.map((a,i)=>({base:a.damage,options:candidateId(u)==='ASC/155'&&i===0?{ignoreTargetEffects:true}:{},lock:candidateId(u)==='ASC/155'&&i===1})));
+      const value=x=>damageAmount(state,unit,target,x.base,x.options);
+      choices.sort((a,b)=>value(b)-value(a));
+      if(choices.length){base=choices[0].base;options=choices[0].options;}
+      break;
+    }
     case 'SFA/39': base=60*((state.setup?.prizeCount??(state.format==='standard'?6:3))-opponent.prizes.length);break;
     case 'MEG/104': bonus=45;break;
     case 'TEF/123':
@@ -726,6 +733,10 @@ function actionValue(state, p, q, a, strategy) {
       return 216 + value;
     }
     case 'tool':
+      if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&a.card==='PRE/95'){
+        const cid=candidateId(a.target);
+        return cid==='JTG/98'?a.target.poison?540:350:cid==='SFA/39'?230:-20;
+      }
       if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
         const cid=candidateId(a.target);
         if(cid==='SFA/40'){
@@ -738,6 +749,10 @@ function actionValue(state, p, q, a, strategy) {
       }
       return cardOf(a.target).retreat && (active(state, a.target) || !a.target.energy.length) ? 286 + cardOf(a.target).retreat : 170;
     case 'stadium':
+      if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
+        if(a.card==='JTG/152')return p.active&&cardOf(p.active).species.startsWith("N's ")&&benched(p).length?465:state.stadium&&state.stadium.owner!==p.index?310:-10;
+        if(a.card==='DRI/180')return field(q).some(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability)?460:-20;
+      }
       if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&a.card==='SCR/131'){
         const tera=field(p).some(u=>cardOf(u).tera);
         const enemyTera=field(q).some(u=>cardOf(u).tera);
@@ -975,6 +990,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       const evolution=nextStage(q,u);
       const future=evolution?cards[evolution].attacks.some(a=>a.cost.length>=2):false;
       return (before-after)*1.5+(u===q.active?65:0)+(future?35:0)+u.energy.length*3;
+    }
+    if(p.deckId==='ns-zoroark'&&strategy!=='easy'&&prompt==='moveCountersFrom'&&u){
+      const heal=Math.min(30,u.damage),hp=remainingHp(state,u),threat=publicThreat(state,q,u);
+      return heal*2+(threat>=hp&&threat<hp+heal?150:0)+(u===p.active?30:0);
     }
     if(strategy!=='easy'&&['moveCountersFrom','moveCountersTo','moveCounterCount'].includes(prompt)){
       if(prompt==='moveCounterCount')return option.number??0;
