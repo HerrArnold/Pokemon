@@ -978,3 +978,29 @@ test('Dragapult AI develops Drakloak without energy and retains last unready dra
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:options.slice(0,2)},strategy),1);
  }
 });
+
+test('Dragapult AI attaches missing attack types and activates Munkidori with Darkness',()=>{
+ const main=u('ASC/160',0,{energy:['MEE/2']}),monkey=u('ASC/99',0),budew=u('ASC/16',0);
+ const p=player(0,main,[monkey,budew]);p.deckId='dragapult-hammers';
+ const q=player(1,u('PBL/65',1));q.deckId='mega-excadrill';
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  for(const [card,expected] of [['MEE/5',0],['MEE/7',1]]){
+   const options=[main,monkey,budew].map(target=>({kind:'attach',card,target}));
+   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),expected);
+  }
+ }
+});
+test('Phantom Dive AI finishes damaged bench Pokemon rather than wasting counters',()=>{
+ const p=player(0,u('ASC/160',0));p.deckId='dragapult-hammers';
+ const a=u('TEF/114',1,{damage:90}),b=u('PBL/65',1,{damage:280}),c=u('TEF/113',1);
+ const q=player(1,u('PBL/65',1),[a,b,c]);q.deckId='mega-excadrill';
+ const state=board(p,q);
+ const options=[b,c,a].map(target=>({kind:'target',target}));
+ for(const strategy of ['tempo','pro']){
+  a.damage=90;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',options},strategy),2);
+  a.damage=100;
+  assert.notEqual(chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',options},strategy),2);
+ }
+});
