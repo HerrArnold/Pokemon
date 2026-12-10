@@ -23,4 +23,16 @@ export function phantomDiveMission(onFinish){
   onFinish
  };
 }
-export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission};
+export function megaPrizeMission(onFinish){
+ return {
+  decks:['dragapult-hammers','mega-lucario'],
+  hint:'Mission: Besiege das angeschlagene Mega-Lucario-ex mit Flinker Kopfnuss und nimm deine drei letzten Preiskarten.',
+  scenario:{turn:2,players:[
+   {active:{stack:['ASC/158','ASC/159','ASC/160'],energy:['HS/116']},bench:[],hand:[],discard:[],deck:['HS/116','HS/119'],prizes:Array(3).fill('HS/116')},
+   {active:{stack:['MEG/76','MEG/77'],damage:280},bench:[{stack:['MEG/76']}],hand:[],discard:[],deck:[fighting,fighting],prizes:Array(6).fill(fighting)}
+  ]},
+  goal:state=>state.result?.winner===0 && state.players[0].prizes.length===0 && state.players[1].discard.includes('MEG/77'),
+  onFinish
+ };
+}
+export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission,rulebox:megaPrizeMission};
