@@ -90,7 +90,10 @@ test('Standard expanded bench and stadium visual fixture',async({page})=>{
  await expect(page.locator('.standardTcgField .miniBenchExpanded')).toHaveCount(2);
  await expect(page.locator('.miniYourBench [data-slot]')).toHaveCount(8);
  await expect(page.locator('.miniOpponentBench [data-slot]')).toHaveCount(8);
- await expect(page.locator('.miniZoneShared svg image')).toHaveCount(1);
+ await expect(page.locator('.miniFullMat svg image')).toHaveCount(1);
+ await expect(page.locator('.standardTcgField > .miniZone')).toHaveCount(0);
+ await expect(page.locator('.miniFullMat svg')).toHaveCSS('opacity','0.4');
+ await expect(page.locator('.miniFullMat svg')).toHaveAttribute('preserveAspectRatio','xMidYMid meet');
  await expect(page.locator('[data-mini-stadium]')).toBeVisible();
  await mkdir('browser-artifacts',{recursive:true});
  await expect(page.locator('.actionClock')).toHaveText(/^\d+:\d{2}$/);
