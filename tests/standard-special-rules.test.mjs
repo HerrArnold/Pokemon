@@ -1359,3 +1359,49 @@ test('Hydrapple AI heals and funds its active attacker with ripening charge',()=
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'accelerate',options:[oger,main].map(target=>({kind:'target',target}))},strategy),1);
  }
 });
+
+test('Mega Lucario AI establishes Solrock Lunatone engine and two Riolu lines',()=>{
+ const p=player(0,u('MEG/75',0),Array(5).fill(null));p.deckId='mega-lucario';
+ const q=player(1,u('MEG/104',1)),state=board(p,q);
+ const options=['MEG/72','MEG/76','MEG/74','MEG/75'].map(card=>({kind:'card',card}));
+ for(const strategy of ['tempo','pro']){
+  p.bench.fill(null);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),2);
+  p.bench[0]=u('MEG/74',0);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),1);
+  p.bench[1]=u('MEG/76',0);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),1);
+ }
+});
+test('Mega Lucario AI prioritizes backup Lucario energy over an already funded Solrock',()=>{
+ const main=u('MEG/77',0,{energy:['MEE/14','MEE/14']}),backup=u('MEG/76',0,{energy:['MEE/14']}),sun=u('MEG/75',0,{energy:['MEE/14']});
+ const p=player(0,main,[backup,sun,u('MEG/74',0)]);p.deckId='mega-lucario';
+ const q=player(1,u('MEG/104',1)),state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'accelerate',options:[sun,backup].map(target=>({kind:'target',target}))},strategy),1);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options:[{kind:'attach',card:'MEE/14',target:sun},{kind:'attach',card:'MEE/14',target:backup}]},strategy),1);
+ }
+});
+test('Mega Lucario AI chooses Aura Jab for a small knockout and Mega Brave for a larger knockout',()=>{
+ const main=u('MEG/77',0,{energy:['MEE/14','MEE/14']}),backup=u('MEG/76',0);
+ const p=player(0,main,[backup]);p.deckId='mega-lucario';p.discard=['MEE/14','MEE/14'];
+ const q=player(1,u('SCR/14',1,{damage:210})),state=board(p,q);
+ const options=[{kind:'attack',card:'MEG/77',attackIndex:0,attack:{cost:'F',damage:130}},{kind:'attack',card:'MEG/77',attackIndex:1,attack:{cost:'FF',damage:270}}];
+ for(const strategy of ['tempo','pro']){
+  q.active.damage=210;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
+  q.active.damage=100;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+ }
+});
+test('Mega Lucario AI uses Premium Power Pro to reach a knockout but saves it otherwise',()=>{
+ const main=u('MEG/77',0,{energy:['MEE/14','MEE/14']}),p=player(0,main);p.deckId='mega-lucario';p.hand=['MEG/124','MEG/124'];
+ const q=player(1,u('SCR/14',1,{damage:30})),state=board(p,q);
+ const options=[{kind:'end'},{kind:'play',card:'MEG/124'}];
+ for(const strategy of ['tempo','pro']){
+  q.active.damage=30;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+  q.active.damage=100;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
+ }
+});
