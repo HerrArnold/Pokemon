@@ -642,7 +642,7 @@ for(const count of [0,1,2,3]){
  });
 }
 
-import {auraJabMission,phantomDiveMission} from '../site/src/standard-tcg-scenarios.js';
+import {auraJabMission,phantomDiveMission,megaPrizeMission} from '../site/src/standard-tcg-scenarios.js';
 for(const n of [0,1,2,3]){
  test('Prepared Aura Jab tutorial: '+n+' attachments, goal only with three',()=>{
   const tutorial=auraJabMission(()=>{});
@@ -701,5 +701,26 @@ test('Phantom Dive tutorial: first attack cannot complete the mission',()=>{
  const t=phantomDiveMission(()=>{});
  const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
  pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ assert.equal(t.goal(m.state),false);
+});
+
+test('Mega prize tutorial requires all three prize selections after knockout',()=>{
+ const t=megaPrizeMission(()=>{});
+ const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+ assert.equal(t.goal(m.state),false);
+ pick(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ for(let i=0;i<3;i++){
+  assert.equal(m.decision.prompt,'prize');
+  assert.equal(m.state.players[0].prizes.length,3-i);
+  assert.equal(t.goal(m.state),false);
+  pick(m,a=>a.kind==='prize');
+ }
+ assert.equal(m.state.result.winner,0);
+ assert.equal(t.goal(m.state),true);
+});
+test('Mega prize tutorial cannot be won by ending turn',()=>{
+ const t=megaPrizeMission(()=>{});
+ const m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario});
+ pick(m,a=>a.kind==='end');
  assert.equal(t.goal(m.state),false);
 });
