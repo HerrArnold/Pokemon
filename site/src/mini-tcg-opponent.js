@@ -296,6 +296,27 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       (benched(player).length || !active(state, unit))) points -= 45;
     if (player.deckId === 'bug-out' && (bugReserves.has(candidateId(unit)) || candidateId(unit) === 'DLR/28')) points -= 42;
   }
+  if(state.format==='standard'&&player.deckId==='mega-excadrill'&&strategy!=='easy'&&cards[id].type==='Metal'){
+    const cid=candidateId(unit);
+    const n=unit.energy.filter(e=>providesMiniEnergy(unit,e,'M')).length;
+    const isActive=active(state,unit);
+    const safe=!opponent.active||publicThreat(state,opponent,unit)<remainingHp(state,unit);
+    if(cid==='PBL/65'){
+      if(n<3)points+=100+(isActive?45:0);
+      else if(n<5)points+=65+(isActive?25:0);
+      else points-=85;
+      if(isActive&&opponent.active&&newlyReady>=remainingHp(state,opponent.active)&&unready<remainingHp(state,opponent.active))points+=120;
+      if(!safe&&newlyReady<=unready)points-=100;
+    }else if(cid==='PBL/46'){
+      points+=n<3?65: n<5?30:-80;
+      if(!safe)points-=75;
+    }else if(cid==='CRI/61'){
+      points+=n<1&&isActive?90:n<4?35:-65;
+    }else if(['TEF/113','TEF/114','BLK/67','ASC/142','DRI/10'].includes(cid)){
+      const immediateKO=isActive&&opponent.active&&newlyReady>=remainingHp(state,opponent.active)&&unready<remainingHp(state,opponent.active);
+      if(!immediateKO)points-=isActive?45:100;
+    }
+  }
   if (id === 'WHT/86' && (!active(state, unit) || newlyReady <= unready || state.turn === 1)) points -= 115;
   if (id === 'POR/88' && cardOf(unit).type === 'Psychic' && benched(player).length < 3) points += 24;
   if (active(state, unit) && opponent.active && cardOf(opponent.active).type === cardOf(unit).weakness && remainingHp(state, unit) < 100) points -= strategy === 'setup' ? 23 : 10;
@@ -551,6 +572,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(prompt==='copyAttack')return option.attack?.damage??-1;
     if(prompt==='topDeck')return id?Math.max(academyCopyReady(state,p)?academyCopyValue(id)+10:0,academyProtectValue(state,p,q,id),1):-5;
     if(prompt==='heal')return u?.damage??-1;
+    if(prompt==='metalMaker'&&p.deckId==='mega-excadrill'&&strategy!=='easy')return id?100:-10;
     if(prompt==='pokegear'||prompt==='metalMaker')return id?chooseCard(state,p,q,id,strategy):-1;
   }
   if (prompt === 'lockAttack') {
@@ -619,6 +641,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     const sources = context?.energies ?? [prompt.split(':')[1] ?? p.discard.find(basicEnergy) ?? p.hand.find(energy)].filter(Boolean);
     if (remainingHp(state, u) <= (context?.damage ?? 0)) return -2;
     if (context?.damage && candidateId(u) === 'BRS/21' && u.damage === 0) return 140;
+    if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&!sources.length)
+      return attachmentValue(state,p,q,u,'MEE/16',strategy);
+    if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&sources.every(id=>cards[id]?.type==='Metal'))
+      return Math.max(...sources.map(id=>attachmentValue(state,p,q,u,id,strategy)));
     return Math.max(10, ...sources.map(id => attachmentValue(state, p, q, u, id, strategy))) + 8;
   }
   if (prompt === 'rareCandyTarget') {
