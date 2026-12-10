@@ -36,7 +36,7 @@ async function renderMiniPage(page, mount, resume){
     if(page==='standardTutorial') {
       const {mountStandardLearning}=await import('./standard-tcg-learning.js');
       const who=TCGAccount.name;
-      if(mount.isConnected&&TCGAccount.admin)mountStandardLearning(mount,{load:()=>read()[who]?.standardTutorial||[],save:ids=>{if(!TCGAccount.admin||TCGAccount.name!==who)return;const profiles=read();const p=profiles[who]??={};p.standardTutorial=ids;TCGStore.setItem('tcg-v21-profiles',JSON.stringify(profiles));},onPractice:async done=>{const {auraJabMission}=await import('./standard-tcg-scenarios.js');const {startStandardTutorial}=await import('./mini-tcg-board.js');if(mount.isConnected&&TCGAccount.admin)await startStandardTutorial(auraJabMission(done),()=>{});}});
+      if(mount.isConnected&&TCGAccount.admin)mountStandardLearning(mount,{load:()=>read()[who]?.standardTutorial||[],save:ids=>{if(!TCGAccount.admin||TCGAccount.name!==who)return;const profiles=read();const p=profiles[who]??={};p.standardTutorial=ids;TCGStore.setItem('tcg-v21-profiles',JSON.stringify(profiles));},practicalIds:['optional','counters'],onPractice:async (done,id)=>{const {STANDARD_PRACTICAL_MISSIONS}=await import('./standard-tcg-scenarios.js');const {startStandardTutorial}=await import('./mini-tcg-board.js');if(mount.isConnected&&TCGAccount.admin)await startStandardTutorial(STANDARD_PRACTICAL_MISSIONS[id](done),()=>{});}});
     } else if(page==='standardDecks') {
       const {mountStandardDeckLibrary}=await import('./standard-tcg-library.js');
       if(mount.isConnected)mountStandardDeckLibrary(mount);
