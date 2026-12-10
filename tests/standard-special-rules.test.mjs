@@ -4,7 +4,7 @@ import {createMiniTcgMatch,attackDamage,retreatCost,missingEnergy,energyUnits} f
 import {applyMiniTurnEffect} from '../site/src/mini-tcg-turn-effects.js';
 import {standardPrefersFirst} from '../site/src/standard-tcg-start.js';
 import {STANDARD_TCG_DECKS} from '../site/src/standard-tcg-decks.js';
-import {chooseMiniTcgAction} from '../site/src/mini-tcg-opponent.js';
+import {chooseMiniTcgAction,remainingPublicCopies,nextTurnDragapult,matchupAdjustment,standardPublicThreat} from '../site/src/mini-tcg-opponent.js';
 const u=(id,owner,extra={})=>({owner,stack:[id],energy:[],damage:0,...extra});
 const player=(index,active,bench=[])=>({index,active,bench,hand:[],discard:[],deck:[],prizes:Array(6).fill('MEE/13')});
 const board=(p,q,stadium=null)=>({format:'standard',turn:4,current:0,players:[p,q],stadium:stadium?{id:stadium,owner:0}:null});
@@ -1408,4 +1408,43 @@ test('Mega Lucario AI uses Premium Power Pro to reach a knockout but saves it ot
   q.active.damage=100;
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
  }
+});
+
+test('Matchup forecast excludes direct Dreepy to Dragapult without Rare Candy',()=>{
+ const p=player(0,u('MEG/104',0)),q=player(1,u('ASC/158',1,{energy:['MEE/2','MEE/5']}));
+ q.deckId='dragapult-hammers';p.deckId='basic-box';const state=board(p,q);
+ assert.equal(nextTurnDragapult(state,q),false);
+ q.active.stack.push('ASC/159');
+ assert.equal(nextTurnDragapult(state,q),true);
+ q.discard=['ASC/160','ASC/160','ASC/160'];
+ assert.equal(nextTurnDragapult(state,q),false);
+});
+test('Matchup item urgency disappears when both opposing Budew are publicly spent',()=>{
+ const p=player(0,u('MEG/104',0)),q=player(1,u('ASC/158',1));p.deckId='basic-box';q.deckId='dragapult-hammers';
+ const state=board(p,q),action={kind:'play',card:'MEG/131'};
+ assert.ok(matchupAdjustment(state,p,q,action,300)>0);
+ q.discard=['ASC/16','ASC/16'];
+ assert.equal(matchupAdjustment(state,p,q,action,300),0);
+});
+test('Matchup public forecast does not depend on hidden opponent hand or deck identities',()=>{
+ const p=player(0,u('MEG/104',0)),q=player(1,u('ASC/159',1,{energy:['MEE/2']}));
+ p.deckId='basic-box';q.deckId='dragapult-hammers';const state=board(p,q);
+ q.hand=['ASC/160','MEE/5'];q.deck=['ASC/16','POR/71'];
+ const before=standardPublicThreat(state,q,p.active);
+ q.hand=['POR/71','ASC/16'];q.deck=['MEE/5','ASC/160'];
+ assert.equal(standardPublicThreat(state,q,p.active),before);
+ assert.ok(before>=200);
+});
+test('Matchup public inventory counts discard and board copies without reading hidden zones',()=>{
+ const p=player(0,u('MEG/104',0)),q=player(1,u('ASC/158',1),[u('ASC/16',1)]);q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ assert.equal(remainingPublicCopies(state,q,'ASC/16'),1);
+ q.hand=['ASC/16'];assert.equal(remainingPublicCopies(state,q,'ASC/16'),1);
+ q.discard=['ASC/16'];assert.equal(remainingPublicCopies(state,q,'ASC/16'),0);
+});
+test('Matchup target selection prefers last Meganium over ordinary two-prize target',()=>{
+ const p=player(0,u('MEG/77',0,{energy:['MEE/14','MEE/14']})),leaf=u('MEG/10',1),ex=u('TWM/25',1);
+ p.deckId='mega-lucario';const q=player(1,u('SCR/14',1),[ex,leaf]);q.deckId='hydrapple';
+ const state=board(p,q),options=[ex,leaf].map(target=>({kind:'target',target}));
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'gust',options},strategy),1);
 });
