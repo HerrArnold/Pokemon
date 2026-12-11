@@ -589,6 +589,18 @@ function slowkingBenchValue(state,p,q,id){
   return -25;
 }
 
+// A stadium removal can deny prizes only when the bench will actually shrink.
+function boxBenchSacrifice(state,p,q,u){
+  const prize=cardOf(u).prizeValue??1;
+  const hp=remainingHp(state,u);
+  const danger=publicThreat(state,q,u)>=hp;
+  const engine=['TWM/25','SSP/76'].includes(candidateId(u));
+  return (danger?prize*95:0)+(u.damage??0)*.45-u.energy.length*35-(engine?100:0)-guaranteedAttackDamage(state,p,q,u)*.4;
+}
+function boxSelfStadiumRemoval(state,p,q){
+  if(state.stadium?.id!=='SCR/131'||benched(p).length<5||!field(p).some(u=>cardOf(u).tera))return false;
+  return benched(p).some(u=>(cardOf(u).prizeValue??1)>=2&&u.damage>=100&&boxBenchSacrifice(state,p,q,u)>=170);
+}
 function basicBoxBenchValue(state,p,q,id){
   const units=field(p),count=x=>units.filter(u=>candidateId(u)===x).length;
   const room=p.bench.filter(u=>!u).length;
@@ -1022,7 +1034,7 @@ function actionValue(state, p, q, a, strategy) {
           const hostile=state.stadium&&state.stadium.owner!==p.index&&state.stadium.id!=='SCR/131';
           const useful=hostile&&(!p.hand.includes('SCR/131')||state.playedStadium);
           const watchtower=state.stadium?.id==='DRI/180'&&field(p).some(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability);
-          return watchtower&&(!p.hand.includes('SCR/131')||state.playedStadium)?1750:useful?490:emergencyBench(state,p,q)?330:-25;
+          return boxSelfStadiumRemoval(state,p,q)&&p.bench.some(u=>!u)?1700:watchtower&&(!p.hand.includes('SCR/131')||state.playedStadium)?1750:useful?490:emergencyBench(state,p,q)?330:-25;
         }
         const value=basicBoxBenchValue(state,p,q,a.card);
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
@@ -1726,6 +1738,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(prompt==='energySwitchFrom')return u?Math.max(-1000,...u.energy.map((_,i)=>boxBestTransfer(state,p,q,u,i))):0;
     if(prompt==='transferAttached'&&context?.energySwitch)return boxBestTransfer(state,p,q,context.from,option.index);
     if(prompt==='energySwitchTo'&&context?.energySwitch&&u)return boxTransferValue(state,p,q,context.from,context.index,u);
+  }
+  if(prompt==='benchReduction'&&u&&state.format==='standard'&&strategy!=='easy'){
+    if(p.deckId==='basic-box')return boxBenchSacrifice(state,p,q,u);
+    return -unitValue(state,p,q,u,strategy)+(u.damage??0)*.6;
   }
   if(prompt==='pumpBonus'&&state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'){
     const ko=benched(q).some(u=>damageAmount(state,p.active,u,120)>=remainingHp(state,u));
