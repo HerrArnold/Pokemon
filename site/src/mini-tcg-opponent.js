@@ -2196,7 +2196,12 @@ function trainerValue(state, p, q, a, strategy) {
       const needEvolution=basics.length>p.hand.filter(id=>id==='SCR/58').length;
       const needBasic=room>0&&lines.length+p.hand.filter(id=>id==='SCR/57').length<2;
       const needEnergy=lines.some(u=>missingEnergy(u,'PC',state)>0);
-      if(rule==="Ciphermaniac's Codebreaking"&&p.active&&candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&p.deck.length>=3&&(needEvolution||needBasic||needEnergy&&!p.hand.some(energy)))return 1800;
+      if(rule==="Ciphermaniac's Codebreaking"&&p.active&&candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&p.deck.length>=3){
+        const ready=lines.some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,'PC',state));
+        const academy=state.stadium?.id==='SFA/54'||p.hand.includes('SFA/54');
+        if(needEvolution||needBasic||needEnergy&&!p.hand.some(energy)||ready&&academy&&!p.hand.some(id=>academyCopyValue(id)>=100))return 2100;
+        if(ready&&!academy&&p.hand.some(id=>academyCopyValue(id)>=100))return 1800;
+      }
       const copyUser=lines.find(u=>candidateId(u)==='SCR/58'&&academyCopyReady(state,{...p,active:u}));
       const copyPlayer=copyUser?{...p,active:copyUser}:null;
       const canPrepare=copyPlayer&&(state.stadium?.id==='SFA/54'||p.hand.includes('SFA/54'))&&!state.usedStadium?.has('SFA/54');
@@ -2595,7 +2600,28 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(cards[id].rule==='Area Zero Underdepths')return state.stadium?.id!=='SCR/131'&&units.some(u=>cardOf(u).tera)?170:15;
       return chooseCard(state,p,q,id,strategy);
     }
-    if(prompt==='searchTop'&&p.deckId==='slowking'&&strategy!=='easy'&&academyCopyReady(state,p))return id?slowkingTemplateValue(state,p,q,id):-10;
+    if(prompt==='searchTop'&&p.deckId==='slowking'&&strategy!=='easy'){
+      if(!id)return -10;
+      if(academyCopyReady(state,p))return slowkingTemplateValue(state,p,q,id);
+      if(p.active&&candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn){
+        const selected=p.knownTop??[];
+        const hand=[...p.hand,...selected];
+        const lines=field(p).filter(u=>['SCR/57','SCR/58'].includes(candidateId(u)));
+        const ready=lines.find(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,'PC',state));
+        const basicCount=lines.filter(u=>candidateId(u)==='SCR/57').length;
+        if(id==='SCR/58'&&basicCount>hand.filter(x=>x==='SCR/58').length)return 650;
+        if(energy(id)&&!state.attached&&!hand.some(energy)&&lines.some(u=>missingEnergy(u,'PC',state)>0))return 620+(id==='POR/88'?25:0);
+        if(id==='PFL/94'&&p.discard.includes('MEE/13')&&benched(p).some(u=>['SCR/57','SCR/58'].includes(candidateId(u))&&missingEnergy(u,'PC',state)>0)&&!hand.includes(id))return 590;
+        if(id==='SCR/57'&&lines.length+hand.filter(x=>x==='SCR/57').length<2)return 560;
+        if(id==='SFA/54'&&state.stadium?.id!=='SFA/54'&&!hand.includes(id))return 510;
+        if(ready&&(state.stadium?.id==='SFA/54'||hand.includes('SFA/54'))){
+          const projected={...p,active:ready};
+          const value=slowkingTemplateValue(state,projected,q,id);
+          const current=Math.max(0,...hand.map(x=>slowkingTemplateValue(state,projected,q,x)));
+          if(value>=160&&value>current+40)return 480+Math.min(200,value*.15);
+        }
+      }
+    }
     if(prompt==='topDeck'){
       if(p.deckId==='slowking'&&strategy!=='easy'&&academyCopyReady(state,p)&&p.hand.some(x=>slowkingTemplateValue(state,p,q,x)>=60))
         return id?slowkingTemplateValue(state,p,q,id):-10;
