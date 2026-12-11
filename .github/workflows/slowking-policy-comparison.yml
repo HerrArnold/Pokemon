@@ -1,0 +1,28 @@
+name: Slowking policy comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/slowking-policy-comparison.yml'
+      - 'scripts/slowking-policy-comparison.mjs'
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, optimized]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run comparison group
+        run: node scripts/slowking-policy-comparison.mjs 100 "" ${{ matrix.variant }} > slowking-${{ matrix.variant }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slowking-${{ matrix.variant }}
+          path: slowking-${{ matrix.variant }}.json
+          if-no-files-found: error
