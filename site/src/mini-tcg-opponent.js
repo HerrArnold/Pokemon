@@ -185,12 +185,26 @@ function excadrillGustValue(state,p,q,target){
  }
  return Math.min(raw,hp)*.4+engineDenialValue(board,enemy,target)*.2;
 }
+function zoroarkGustValue(state,p,q,target){
+ const enemy={...q,active:target,bench:q.bench.map(v=>v===target?q.active:v)};
+ const board={...state,players:state.players.map(v=>v.index===q.index?enemy:v)};
+ const hp=remainingHp(board,target),raw=guaranteedAttackDamage(board,p,enemy,p.active);
+ const prize=boxAttackPrizes(board,target);
+ const denial=engineDenialValue(board,enemy,target);
+ if(raw>=hp){
+   if(prize>=p.prizes.length)return 10000;
+   const grass=cardOf(target).type==='Grass'&&cardOf(p.active).weakness==='Grass';
+   return 250+prize*100+denial+boxPrizeRoute(board,p,enemy,target)+Math.min(90,target.energy.length*25)+(grass?60:0);
+ }
+ return Math.min(raw,hp)*.4+denial*.2;
+}
 function standardGustValue(state,p,q,u){
   if(!p.active||!q.active)return -30;
   const target=u??q.active;
   if(p.deckId==='dragapult-hammers')return dragapultGustValue(state,p,q,target);
   if(p.deckId==='hydrapple')return hydrappleGustValue(state,p,q,target);
   if(p.deckId==='mega-excadrill')return excadrillGustValue(state,p,q,target);
+  if(p.deckId==='ns-zoroark')return zoroarkGustValue(state,p,q,target);
   const hp=remainingHp(state,target),prizes=p.deckId==='basic-box'?boxAttackPrizes(state,target):(cardOf(target).prizeValue??1);
   const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
   if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(p.deckId==='basic-box'?boxPrizeRoute(state,p,q,target):prizeRouteValue(p,q,target));
@@ -1972,6 +1986,10 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&q.active&&!p.active.confused){
+        const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
+        if(raw>=remainingHp(state,q.active)&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 20000;
+      }
       if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&q.active&&!p.active.confused){
         const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
         if(raw>=remainingHp(state,q.active)&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 20000;
@@ -2555,6 +2573,14 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
     if (!u) return -1;
+    if(prompt==='promote'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&q.active){
+      const own={...p,active:u,bench:p.bench.map(v=>v===u?null:v)};
+      const board={...state,players:state.players.map(v=>v.index===p.index?own:v)};
+      const raw=guaranteedAttackDamage(board,own,q,u),hp=remainingHp(board,q.active);
+      const danger=publicThreat(board,q,u)>=remainingHp(board,u);
+      const template=candidateId(u)==='ASC/155'&&field(p).filter(v=>candidateId(v)==='ASC/155').length===1;
+      return unitValue(board,own,q,u,strategy)+Math.min(raw,hp)*.7+(raw>=hp?350:0)-(danger?boxAttackPrizes(board,u)*45:0)-(template?160:0);
+    }
     if(prompt==='switch'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&p.active&&q.active)
       return zoroarkSwitchValue(state,p,q,u,Boolean(context?.poisonSwitch));
 
