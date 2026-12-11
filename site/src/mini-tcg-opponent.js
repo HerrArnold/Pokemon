@@ -713,6 +713,24 @@ function lucarioBenchValue(state,p,q,id){
  return -20;
 }
 
+function hydrappleAttachmentPlan(state,p,q,u,id){
+ if(!q.active||!u||!id)return 0;
+ const charged={...u,energy:[...u.energy,id]};
+ const projected={...p,active:p.active===u?charged:p.active,bench:p.bench.map(v=>v===u?charged:v)};
+ const board={...state,players:state.players.map(v=>v.index===p.index?projected:v)};
+ const before=guaranteedAttackDamage(state,p,q,p.active),after=guaranteedAttackDamage(board,projected,q,projected.active);
+ const hp=remainingHp(state,q.active);
+ const cid=candidateId(u);
+ const threat=publicThreat(state,q,u);
+ const cost=cid==='SCR/14'?'CC':cid==='TWM/25'?'GGG':cid==='MEG/10'?'GGCC':['TWM/17','TWM/18','MEG/12'].includes(cid)?'G':null;
+ const gap=cost?missingEnergy(u,cost,state)-missingEnergy(charged,cost,state):0;
+ const safe=threat<remainingHp(state,u);
+ const gain=energyUnits(u,id,state).length;
+ const upcoming=field(p).some(v=>candidateId(v)==='SCR/14');
+ const activeBonus=before<hp&&after>=hp?200:0;
+ const reserve=cid==='MEG/10'&&gap>0?25:0;
+ return gap*65+activeBonus+Math.max(0,after-before)*.55+(safe?55:-65)+(upcoming?gain*20:0)+reserve-(u.energy.length*9);
+}
 function hydrappleSetupNeed(state,p){
  const units=field(p),hand=p.hand;
  const lines=[['TWM/17','TWM/18','SCR/14'],['ASC/8','MEG/9','MEG/10']];
@@ -1081,10 +1099,8 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
     if(id==='POR/87'&&['MEG/76','MEG/77'].includes(cid)&&gap('FF')>0)points+=45;
   }
   if(state.format==='standard'&&player.deckId==='hydrapple'&&strategy!=='easy'){
-    const cid=candidateId(unit),costs={'SCR/14':'CC','TWM/25':'GGG','MEG/10':'GGCC','TWM/17':'CC','TWM/18':'CC','MEG/12':'G'};
-    const cost=costs[cid],gap=cost?missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state):0;
-    points+=gap>0?100+(cid==='SCR/14'?65:0)+(active(state,unit)?35:0)+(!missingEnergy(withEnergy,cost,state)?70:0):cid==='TWM/25'||cid==='SCR/14'?15:-160;
-    if(cid==='TWM/25'&&player.hand.filter(x=>basicEnergy(x)).length===1)points-=25;
+    points+=hydrappleAttachmentPlan(state,player,opponent,unit,id);
+    if(candidateId(unit)==='TWM/25'&&player.hand.filter(x=>basicEnergy(x)).length===1)points-=25;
   }
   if(state.format==='standard'&&player.deckId==='ns-zoroark'&&strategy!=='easy'){
     const cid=candidateId(unit),gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
@@ -1483,9 +1499,15 @@ function actionValue(state, p, q, a, strategy) {
           if(a.card==='ASC/142')return p.deck.length>=4?1300:-20;
         }
         if(p.deckId==='hydrapple'&&strategy!=='easy'){
-          if(a.card==='TWM/25')return p.deck.length>=2?1500:-20;
+          if(a.card==='TWM/25'){
+            if(p.deck.length<2)return -20;
+            const last=p.hand.filter(x=>x==='MEE/9').length===1;
+            const heal=field(p).some(u=>candidateId(u)==='SCR/14')&&field(p).some(u=>u.damage>=30&&publicThreat(state,q,u)>=remainingHp(state,u)&&publicThreat(state,q,u)<remainingHp(state,u)+30);
+            if(last&&heal)return 1100;
+            return 1500+Math.min(150,hydrappleAttachmentPlan(state,p,q,a.target,'MEE/9'));
+          }
           if(a.card==='SCR/14')return 1250;
-          if(a.card==='ASC/142')return p.deck.length>=4?1450:-20;
+          if(a.card==='ASC/142')return p.deck.length>=4?1700:-20;
         }
         if(p.deckId==='ns-zoroark'&&strategy!=='easy'){
           if(a.card==='JTG/98')return p.deck.length>=3&&p.hand.length>0?(p.hand.length<=5?1100:570):-20;
