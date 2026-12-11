@@ -391,6 +391,26 @@ function phantomCounterPlan(state,p,q,budget,preferred=null){
   visit(0,budget,0,0);
   return best===-Infinity?0:best;
 }
+// Jointly value a donor's survival and the recipient's attack/counter thresholds.
+function adrenaTransferValue(state,p,q,from,to,n){
+  if(!from||!to||n<=0||from.damage<n||remainingHp(state,to)<=0)return -1000;
+  const hp=remainingHp(state,to),prize=cardOf(to).prizeValue??1;
+  const threat=publicThreat(state,q,from),ownHp=remainingHp(state,from);
+  const heal=n*.65+(threat>=ownHp&&threat<ownHp+n?180:0);
+  const attack=p.active?guaranteedAttackDamage(state,p,q,p.active):0;
+  const phantom=p.active&&candidateId(p.active)==='ASC/160'&&!missingEnergy(p.active,'RP',state)&&!p.active.confused;
+  // Stadium protection from attacks does not prevent ability counter placement.
+  if(n>=hp)return heal+400+prize*100+engineDenialValue(state,q,to)+(prize>=p.prizes.length?10000:0)-(n-hp)*1.5;
+  if(to===q.active&&attack<hp&&attack+n>=hp)return heal+300+prize*70+(boxAttackPrizes(state,to)>=p.prizes.length?10000:0);
+  if(phantom&&to!==q.active&&!counterShield(state,q,to)){
+    const before=phantomCounterPlan(state,p,q,6);
+    const damaged={...to,damage:to.damage+n};
+    const projected={...q,bench:q.bench.map(u=>u===to?damaged:u)};
+    const after=phantomCounterPlan(state,p,projected,6);
+    return heal+n+Math.max(0,after-before)*.7+engineDenialValue(state,q,to)*.1;
+  }
+  return heal+n+engineDenialValue(state,q,to)*.12+(hp>200&&hp-n<=200?65:0);
+}
 function counterShield(state,q,u){
   return state.stadium?.id==='PFL/85'||hasMiniTurnEffect(u,'attackProtection',state.turn)||u.energy.includes('TEF/161')||(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87'));
 }
@@ -598,7 +618,14 @@ function dragapultBenchValue(state,p,q,id){
   const room=p.bench.filter(u=>!u).length;
   const reserve=Math.max(0,3-lines);
   if(id==='ASC/158')return lines===0?185:lines===1?165:lines===2?140:lines===3&&room>1?55:-20;
-  if(id==='ASC/99')return !units.some(u=>candidateId(u)===id)&&room>reserve?120:-20;
+  if(id==='ASC/99'){
+    const count=units.filter(u=>candidateId(u)===id).length;
+    if(room<=reserve)return -20;
+    if(!count)return 120;
+    const darkAvailable=p.hand.some(e=>energy(e)&&cards[e].type==='Darkness')||remainingPublicCopies(state,p,'MEE/7')>0;
+    const damage=units.reduce((n,u)=>n+Math.floor(u.damage/10),0);
+    return count===1&&darkAvailable&&damage>=4&&lines>=2?110:-20;
+  }
   if(id==='ASC/16')return !units.some(u=>candidateId(u)===id)&&room>reserve&&state.turn<=3?85:-15;
   if(id==='TEF/128')return !units.some(u=>['TEF/128','TEF/129','JTG/121'].includes(candidateId(u)))&&room>reserve?95:-20;
   if(id==='POR/62')return !units.some(u=>candidateId(u)===id)&&room>reserve&&p.hand.length<=3?75:-25;
@@ -1702,6 +1729,12 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(p.deckId==='ns-zoroark'&&strategy!=='easy'&&prompt==='moveCountersFrom'&&u){
       const heal=Math.min(30,u.damage),hp=remainingHp(state,u),threat=publicThreat(state,q,u);
       return heal*2+(threat>=hp&&threat<hp+heal?150:0)+(u===p.active?30:0);
+    }
+    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'){
+      const score=(from,to)=>Math.max(-1000,...Array.from({length:Math.min(3,Math.floor(from.damage/10))},(_,i)=>adrenaTransferValue(state,p,q,from,to,(i+1)*10)));
+      if(prompt==='moveCountersFrom'&&u)return Math.max(-1000,...field(q).map(v=>score(u,v)));
+      if(prompt==='moveCountersTo'&&u&&context?.adrena)return score(context.from,u);
+      if(prompt==='moveCounterCount'&&context?.adrena)return adrenaTransferValue(state,p,q,context.from,context.to,option.number*10);
     }
     if(strategy!=='easy'&&['moveCountersFrom','moveCountersTo','moveCounterCount'].includes(prompt)){
       if(prompt==='moveCounterCount')return option.number??0;
