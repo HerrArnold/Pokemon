@@ -126,14 +126,14 @@ function slowkingPolicyBoard(){
 test('Slowking counters avoid effect-protected targets',()=>{
  const {state,q,unit}=slowkingPolicyBoard();
  const protectedUnit=unit(1,'MEG/54',cards['MEG/54'].hp-10,['TEF/161']);
- const open=unit(1,'MEG/54');
+ const open=unit(1,'MEG/56');
  q.bench=[protectedUnit,open];
  const options=[{target:protectedUnit},{target:open}];
  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',context:{counterDamage:50},options},'pro'),1);
 });
 test('Slowking counters take the final prize over nonlethal damage',()=>{
  const {state,q,unit}=slowkingPolicyBoard();
- const open=unit(1,'MEG/54');
+ const open=unit(1,'MEG/56');
  const knockout=unit(1,'MEG/54',cards['MEG/54'].hp-10);
  q.bench=[open,knockout];
  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',context:{counterDamage:50},options:[{target:open},{target:knockout}]},'pro'),1);
