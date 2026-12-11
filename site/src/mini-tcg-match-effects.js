@@ -123,23 +123,23 @@ export const trainers = {
   }),
   Crispin: effect(deckHasCards, function* (r) {
     const found = [];
-    const first = yield* r.pickCards(r.p, 'searchHand', 'deck', r.basicEnergy, true);
+    const first = yield* r.pickCards(r.p, 'searchHand', 'deck', r.basicEnergy, true,{crispin:true,selected:[]});
     if (first) {
       found.push(r.remove(r.p.deck, first.index));
-      const second = yield* r.pickCards(r.p, 'searchHand', 'deck', id => r.basicEnergy(id) && r.cards[id].type !== r.cards[found[0]].type, true);
+      const second = yield* r.pickCards(r.p, 'searchHand', 'deck', id => r.basicEnergy(id) && r.cards[id].type !== r.cards[found[0]].type, true,{crispin:true,selected:[...found]});
       if (second) found.push(r.remove(r.p.deck, second.index));
     }
     if (found.length === 2) {
-      const pick = yield* r.choose(r.p, 'crispinAttach', found.map((card,index)=>({kind:'card',card,index})), {force:true});
+      const pick = yield* r.choose(r.p, 'crispinAttach', found.map((card,index)=>({kind:'card',card,index})), {force:true,context:{crispin:true,selected:[...found]}});
       const id = found.splice(pick.index,1)[0];
-      const {target} = yield* r.pickUnits(r.p,'accelerate',r.field(r.p));
+      const {target} = yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{crispin:true,energies:[id],selected:[...found]});
       yield* r.reveal(r.p,[id],{destinations:['field']});
       r.attach(target,id,'deck');
     } else if (found.length === 1) {
       const pick = yield* r.choose(r.p,'crispinDestination',[{kind:'confirm',destination:'field'},{kind:'confirm',destination:'hand'}],{force:true});
       if (pick.destination === 'field') {
-        const {target} = yield* r.pickUnits(r.p,'accelerate',r.field(r.p));
         const id=found.pop();
+        const {target} = yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{crispin:true,energies:[id],selected:[...found]});
         yield* r.reveal(r.p,[id],{destinations:['field']});
         r.attach(target,id,'deck');
       }
