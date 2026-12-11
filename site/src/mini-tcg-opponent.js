@@ -987,7 +987,7 @@ function slowkingBenchValue(state,p,q,id){
   const lines=count('SCR/57')+count('SCR/58');
   const room=p.bench.filter(u=>!u).length;
   const reserve=Math.max(0,2-lines);
-  if(id==='SCR/57')return lines<2?310:lines===2&&room>1?190:-20;
+  if(id==='SCR/57')return lines<2?310:lines===2&&room>1?(['alakazam-clefairy','mega-excadrill','hydrapple'].includes(q.deckId)?285:220):-20;
   if(id==='SSP/76')return count(id)?-20:units.some(u=>candidateId(u)==='MEG/104')?lines<2?250:340:180;
   if(id==='MEG/104')return !count(id)&&room>reserve?165:-20;
   if(id==='POR/62')return !count(id)&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?150:-20;
@@ -1191,7 +1191,7 @@ function chooseCard(state, player, opponent, id, strategy) {
     const lines=fieldCards.filter(u=>['SCR/57','SCR/58'].includes(candidateId(u)));
     const basics=lines.filter(u=>candidateId(u)==='SCR/57').length;
     if(id==='SCR/58')return basics>duplicates?310-duplicates*40:55-duplicates*35;
-    if(id==='SCR/57')return lines.length+duplicates<2?280-duplicates*30:35-duplicates*20;
+    if(id==='SCR/57')return lines.length+duplicates<2?280-duplicates*30:lines.length+duplicates<3&&player.bench.filter(u=>!u).length>1?155-duplicates*25:35-duplicates*20;
     if(id==='MEE/13'||id==='POR/88'||id==='TWM/166'){
       const gap=lines.some(u=>missingEnergy(u,'PC',state)>0);
       return gap&&!player.hand.some(energy)?240:gap?100-duplicates*25:25-duplicates*15;
@@ -1336,7 +1336,11 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
         const lead=player.active;
         if(!isActive&&lead&&candidateId(lead)==='SCR/58'&&!missingEnergy(lead,'PC',state)){
           const threatened=publicThreat(state,opponent,lead)>=remainingHp(state,lead);
-          points+=threatened?85:35;
+          const kyuremPlanned=player.knownTop?.[0]==='SFA/47'&&slowkingTemplateValue(state,player,opponent,'SFA/47')>=160;
+          const kyuremAvailable=player.hand.includes('SFA/47')&&state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54')&&slowkingTemplateValue(state,player,opponent,'SFA/47')>=220;
+          const otherReady=benched(player).some(v=>v!==unit&&candidateId(v)==='SCR/58'&&!missingEnergy(v,'PC',state));
+          points+=otherReady?25:threatened||kyuremPlanned||kyuremAvailable?160:55;
+          if(!otherReady&&!missingEnergy(withEnergy,'PC',state))points+=65;
         }
       }
       else points-=200;
@@ -2887,6 +2891,12 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
         const upgrade=state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54')?Math.max(0,...p.hand.map(id=>slowkingTemplateValue(state,p,q,id))):0;
         if(option.kind==='useStadium'&&option.card==='SFA/54'&&value<10000&&upgrade>value+40)score=Math.max(score,2400+upgrade);
         if(option.kind==='attack'&&option.attackIndex===0)score=Math.max(score,2000+value);
+        if(value<10000&&p.knownTop[0]==='SFA/47'&&value>=160){
+          const target=option.target;
+          if(option.kind==='attach'&&target&&target!==p.active&&['SCR/57','SCR/58'].includes(candidateId(target))&&attachmentValue(state,p,q,target,option.card,strategy)>200)
+            score=Math.max(score,2300+Math.min(400,attachmentValue(state,p,q,target,option.card,strategy)));
+          if(option.kind==='play'&&option.card==='PFL/94'&&score>=660)score=Math.max(score,2450);
+        }
       }
     }
     if(state.format==='standard'&&strategy!=='easy'&&decision.prompt==='action')score+=matchupAdjustment(state,p,q,option,score);
