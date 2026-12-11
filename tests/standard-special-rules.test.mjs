@@ -870,6 +870,7 @@ test('Excadrill AI prioritizes Metang and Mega Excadrill without energy',()=>{
 test('Excadrill AI preserves Metang unless an immediate KO justifies evolution',()=>{
  const m=u('TEF/114',0,{stack:['TEF/113','TEF/114'],energy:['MEE/16']});
  const p=player(0,m,[u('PBL/46',0)]);p.deckId='mega-excadrill';
+ p.deck=Array(8).fill('MEE/16'); // A legal Metal Maker decision requires cards in deck.
  const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
  const state=board(p,q);
  const options=[{kind:'end'},{kind:'evolve',card:'CRI/61',target:m},{kind:'ability',card:'TEF/114',target:m}];
