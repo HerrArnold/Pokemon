@@ -113,3 +113,28 @@ for(let i=0;i<8;i++)for(let j=i;j<8;j++)for(const first of [0,1]){
     assert.ok(match.state.result,'AI game did not finish: '+JSON.stringify(recent));
   });
 }
+
+ // Focused policy tests: synthetic public boards isolate target choice.
+function slowkingPolicyBoard(){
+ const unit=(owner,id,damage=0,energy=[])=>({owner,stack:[id],damage,energy,tool:null});
+ const a=unit(0,'SCR/58',0,['MEE/13','MEE/13']);
+ const target=unit(1,'MEG/56');
+ const p={index:0,deckId:'slowking',active:a,bench:[],hand:[],deck:[],discard:[],prizes:['x'],knownTop:[]};
+ const q={index:1,deckId:'alakazam-clefairy',active:target,bench:[],hand:[],deck:[],discard:[],prizes:['x','y']};
+ return {state:{format:'standard',turn:4,players:[p,q]},p,q,unit};
+}
+test('Slowking counters avoid effect-protected targets',()=>{
+ const {state,q,unit}=slowkingPolicyBoard();
+ const protectedUnit=unit(1,'MEG/54',cards['MEG/54'].hp-10,['TEF/161']);
+ const open=unit(1,'MEG/54');
+ q.bench=[protectedUnit,open];
+ const options=[{target:protectedUnit},{target:open}];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',context:{counterDamage:50},options},'pro'),1);
+});
+test('Slowking counters take the final prize over nonlethal damage',()=>{
+ const {state,q,unit}=slowkingPolicyBoard();
+ const open=unit(1,'MEG/54');
+ const knockout=unit(1,'MEG/54',cards['MEG/54'].hp-10);
+ q.bench=[open,knockout];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',context:{counterDamage:50},options:[{target:open},{target:knockout}]},'pro'),1);
+});
