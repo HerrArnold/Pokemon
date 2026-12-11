@@ -361,6 +361,39 @@ function dragapultHammerValue(state,p,q,u,index){
   const lastType=u.energy.filter(e=>cards[e]?.type===cards[u.energy[index]]?.type).length===1;
   return Math.max(0,beforeThreat-afterThreat)*(recovery ? .55 : 1.1)+current*.45+(beforeThreat>=hp&&afterThreat<hp?160:0)+(dark?125:0)+(lastType?20:0)+(u===q.active?25:0)+(cards[u.energy[index]]?.kind==='Special Energy'?30:0);
 }
+// Enumerate all allocations of up to six counters using the public board.
+// Counter KOs ignore attack-damage modifiers, including Lillie's Pearl.
+function phantomCounterPlan(state,p,q,budget,preferred=null){
+  const targets=benched(q).filter(u=>remainingHp(state,u)>0&&!counterShield(state,q,u));
+  const pending=field(q).filter(u=>remainingHp(state,u)<=0).reduce((n,u)=>n+(cardOf(u).prizeValue??1),0);
+  let best=-Infinity;
+  function visit(i,left,points,prizes){
+    if(i===targets.length||!left){
+      if(preferred&&i===0)return;
+      best=Math.max(best,points+(prizes+pending>=p.prizes.length?10000:0));return;
+    }
+    const u=targets[i],hp=remainingHp(state,u),prize=cardOf(u).prizeValue??1;
+    const cap=Math.min(left,Math.ceil(hp/10));
+    for(let n=u===preferred?1:0;n<=cap;n++){
+      const damage=n*10,ko=damage>=hp;
+      const denial=engineDenialValue(state,q,u);
+      const residual=hp-damage;
+      let value=ko?160+prize*115+denial:damage*(.65+denial/300);
+      if(!ko&&n&&residual<=200&&hp>200)value+=45;
+      if(!ko&&n&&residual<=60&&hp>60)value+=32;
+      if(!ko&&n&&residual<=30&&hp>30&&field(p).some(v=>candidateId(v)==='ASC/99'&&v.energy.some(e=>cards[e]?.type==='Darkness')))value+=35;
+      visit(i+1,left-n,points+value,prizes+(ko?prize:0));
+    }
+  }
+  if(preferred&&!targets.includes(preferred))return -1000;
+  // Force at least one counter on the candidate by putting it first.
+  if(preferred){targets.splice(targets.indexOf(preferred),1);targets.unshift(preferred);}
+  visit(0,budget,0,0);
+  return best===-Infinity?0:best;
+}
+function counterShield(state,q,u){
+  return state.stadium?.id==='PFL/85'||hasMiniTurnEffect(u,'attackProtection',state.turn)||u.energy.includes('TEF/161')||(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87'));
+}
 function attackValue(state, player, unit, attack, index, opponent, damageOnly=false) {
   const target = opponent.active;
   if (!target) return 0;
@@ -1391,6 +1424,15 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'&&a.card==='ASC/160'&&a.attackIndex===1&&!p.active.confused){
+        const raw=damageAmount(state,p.active,q.active,a.attack.damage);
+        const ko=raw>=remainingHp(state,q.active);
+        const gained=ko?boxAttackPrizes(state,q.active):0;
+        if(gained>=p.prizes.length)return 20000;
+        const spread=phantomCounterPlan(state,p,{...q,active:ko?{...q.active,damage:cardOf(q.active).hp}:q.active},6);
+        if(spread>=10000)return 20000;
+        if(ko||spread>=200)return 380+gained*65+Math.min(200,spread*.45);
+      }
       if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&q.active&&!p.active.confused){
         const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
         const gained=raw>=remainingHp(state,q.active)?boxAttackPrizes(state,q.active):0;
@@ -1686,6 +1728,9 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       const gained=hp<=n?(cardOf(u).prizeValue??1):0;
       const pending=field(q).filter(v=>v!==u&&remainingHp(state,v)<=0).reduce((sum,v)=>sum+(cardOf(v).prizeValue??1),0);
       return Math.min(hp,n)+(gained?200+100*gained:0)+(gained&&gained+pending>=p.prizes.length?10000:0)+u.energy.length*5;
+    }
+    if(prompt==='spreadCounter'&&context?.phantomDive&&p.deckId==='dragapult-hammers'&&strategy!=='easy'&&u){
+      return phantomCounterPlan(state,p,q,context.remaining??6,u);
     }
     if(prompt==='spreadCounter'&&strategy!=='easy'){
       if(!u)return -100;
