@@ -1279,6 +1279,15 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
     else if(['MEG/72','MEG/73','TWM/112','JTG/121'].includes(cid))points+=gap(cid==='JTG/121'?'C':cid==='TWM/112'?'FCC':'FFF')>0?45:-160;
     else points-=180;
     if(id==='POR/87'&&['MEG/76','MEG/77'].includes(cid)&&gap('FF')>0)points+=45;
+    // Reward a newly reachable knockout, including a one-prize backup attacker.
+    if(opponent.active&&active(state,unit)&&upgrade>0){
+      const hp=remainingHp(state,opponent.active);
+      if(unready<hp&&newlyReady>=hp)points+=180;
+    }
+    // Avoid investing in a doomed bench attacker when another attacker can be prepared.
+    if(!active(state,unit)&&publicThreat(state,opponent,unit)>=remainingHp(state,unit)
+      &&field(player).some(v=>v!==unit&&['MEG/76','MEG/77','MEG/75','MEG/72','MEG/73','TWM/112'].includes(candidateId(v))))points-=55;
+
   }
   if(state.format==='standard'&&player.deckId==='hydrapple'&&strategy!=='easy'){
     points+=hydrappleAttachmentPlan(state,player,opponent,unit,id);
@@ -2741,7 +2750,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&u){
     const cid=candidateId(u);
-    if(['MEG/76','MEG/77'].includes(cid)&&missingEnergy(u,'FF',state)>0)return 250+(cid==='MEG/77'?45:0)+(u.energy.length===1?55:0);
+    if(['MEG/76','MEG/77'].includes(cid)&&missingEnergy(u,'FF',state)>0)return 250+(cid==='MEG/77'?45:0)+(missingEnergy(u,'FF',state)===1?55:0);
     if(cid==='MEG/75'&&!u.energy.length&&field(p).some(v=>candidateId(v)==='MEG/74'))return 170;
     if(['MEG/72','MEG/73','TWM/112'].includes(cid)&&u.energy.length<3)return 100;
     return -20;
