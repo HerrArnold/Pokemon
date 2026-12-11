@@ -601,7 +601,10 @@ function basicBoxBenchValue(state,p,q,id){
   if(id==='POR/62')return count(id)===0&&room>reserve&&(!p.hand.some(x=>cards[x]?.kind==='Supporter'))?165:-20;
   if(id==='JTG/56')return !count(id)&&room>reserve&&enemy.some(u=>cardOf(u).type==='Dragon')?185:-20;
   if(id==='SSP/111')return !count(id)&&room>reserve&&weak('Fighting')?170:-20;
-  if(id==='TEF/25')return !count(id)&&room>reserve&&weak('Grass')?160:-20;
+  if(id==='TEF/25'){
+    // Opening/search placement does not trigger the hand-play ability.
+    return !count(id)&&room>reserve&&weak('Grass')&&units.length===1?45:-25;
+  }
   if(id==='TEF/123')return !count(id)&&room>reserve?125:-20;
   if(id==='TWM/64'){
     const trap=enemy.some(u=>cardOf(u).retreat>=2&&!nextStage(q,u)&&cardOf(u).attacks.every(a=>missingEnergy(u,a.cost,state)>1));
@@ -997,6 +1000,18 @@ function actionValue(state, p, q, a, strategy) {
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
       }
       if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'){
+        if(a.card==='TEF/25'&&q.active&&p.active){
+          const leaves=fromCard('TEF/25',p.index);
+          const available=field(p).flatMap(u=>u.energy);
+          const grass=available.filter(e=>providesMiniEnergy(leaves,e,'G'));
+          const enough=grass.length>=2&&available.length>=3;
+          const damage=damageAmount(state,leaves,q.active,180);
+          const hp=remainingHp(state,q.active);
+          const current=guaranteedAttackDamage(state,p,q,p.active);
+          if(enough&&damage>=hp&&current<hp)return 850+(cardOf(q.active).prizeValue??1)*40;
+          if(enough&&damage>current+80&&publicThreat(state,q,leaves)<remainingHp(state,leaves))return 410;
+          return emergencyBench(state,p,q)?330:-25;
+        }
         const value=basicBoxBenchValue(state,p,q,a.card);
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
       }
