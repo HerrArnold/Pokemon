@@ -635,9 +635,9 @@ function excadrillBenchValue(state,p,q,id) {
   const genesect=units.some(u=>candidateId(u)==='BLK/67');
   const room=p.bench.filter(u=>!u).length;
   const reserve=Math.max(0,2-engine)+Number(!attackers);
-  if(id==='TEF/113')return engine===0?230:engine===1?205:engine===2&&room>Number(!attackers)+Number(!genesect)?135:-20;
-  if(id==='PBL/46')return attackers===0?170:attackers===1&&room>Math.max(0,2-engine)?95:-15;
-  if(id==='BLK/67')return genesect?-30:room>reserve?130+Math.min(90,excadrillEvolutionNeed(state,p)*45):25;
+  if(id==='TEF/113')return engine===0?230:engine===1?205:engine===2&&attackers>=2&&genesect&&room>0?135:-20;
+  if(id==='PBL/46')return attackers===0?engine>0?270:170:attackers===1&&room>Math.max(0,2-engine)?95:-15;
+  if(id==='BLK/67')return genesect?-30:room>reserve?130+Math.min(engine>=2?90:50,excadrillEvolutionNeed(state,p)*45):25;
   if(id==='DRI/10'){
     const dragapult=field(q).some(u=>['ASC/158','ASC/159','ASC/160'].includes(candidateId(u)));
     // Shaymin prevents attack damage, not Dragapult's placed damage counters.
