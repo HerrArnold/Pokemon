@@ -1371,8 +1371,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(prompt==='spreadCounter'&&context?.counterDamage&&strategy!=='easy'&&u){
       const hp=remainingHp(state,u),n=context.counterDamage;
       if(hp<=0)return -1000;
-      if(state.stadium?.id==='PFL/85')return 0;
-      return Math.min(hp,n)+(hp<=n?200+100*(cardOf(u).prizeValue??1):0)+u.energy.length*5;
+      if(state.stadium?.id==='PFL/85'||hasMiniTurnEffect(u,'attackProtection',state.turn)||u.energy.includes('TEF/161')||(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87')))return -100;
+      const gained=hp<=n?(cardOf(u).prizeValue??1):0;
+      const pending=field(q).filter(v=>v!==u&&remainingHp(state,v)<=0).reduce((sum,v)=>sum+(cardOf(v).prizeValue??1),0);
+      return Math.min(hp,n)+(gained?200+100*gained:0)+(gained&&gained+pending>=p.prizes.length?10000:0)+u.energy.length*5;
     }
     if(prompt==='spreadCounter'&&strategy!=='easy'){
       if(!u)return -100;
@@ -1503,7 +1505,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(context?.copyDamage&&strategy!=='easy'){
         const power=damageAmount(state,context.attacker??p.active,u,context.copyDamage);
         const hp=remainingHp(state,u);
-        return hp<=0?-1000:Math.min(power,hp)+(power>=hp?250+100*(cardOf(u).prizeValue??1):0)+u.energy.length*4;
+        if(hp<=0)return -1000;
+        if(power<=0)return -100;
+        const gained=power>=hp?(cardOf(u).prizeValue??1):0;
+        const pending=field(q).filter(v=>v!==u&&remainingHp(state,v)<=0).reduce((sum,v)=>sum+(cardOf(v).prizeValue??1),0);
+        return Math.min(power,hp)+(gained?250+100*gained:0)+(gained&&gained+pending>=p.prizes.length?10000:0)+u.energy.length*4;
       }
       if(p.deckId==='basic-box'&&p.active&&candidateId(p.active)==='TWM/64'){
         const damage=damageAmount(state,p.active,u,120);
