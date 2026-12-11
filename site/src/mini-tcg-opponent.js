@@ -830,6 +830,21 @@ function bestAttack(state, player, opponent, unit, { includeUnready = false, mov
 
 // Score a direct attachment plus one legal manual attachment, or a Grass
 // attachment via an available Teal Mask and Energy Switch.
+function dragapultEnergyPairValue(state,p,q,u,first,second){
+  if(!first||!q.active)return 0;
+  const cid=candidateId(u);
+  const charged={...u,energy:[...u.energy,first]};
+  let value=attachmentValue(state,p,q,u,first,'pro');
+  if(['ASC/158','ASC/159','ASC/160'].includes(cid)){
+    const gap=missingEnergy(u,'RP',state);
+    const next=missingEnergy(charged,'RP',state);
+    const options=state.attached?[]:[...p.hand.filter(energy),...(second?[second]:[])];
+    const final=Math.min(next,...options.map(e=>missingEnergy({...charged,energy:[...charged.energy,e]},'RP',state)));
+    value+=(gap-next)*45+(next-final)*35;
+    if(gap>0&&final===0)value+=cid==='ASC/160'?180:cid==='ASC/159'?100:45;
+  }
+  return value;
+}
 function boxEnergyPairValue(state,p,q,u,first,second){
   if(!first||!q.active)return 0;
   const charged={...u,energy:[...u.energy,first]};
@@ -1363,6 +1378,20 @@ function actionValue(state, p, q, a, strategy) {
       }
       return cardOf(a.target).retreat && (active(state, a.target) || !a.target.energy.length) ? 286 + cardOf(a.target).retreat : 170;
     case 'stadium':
+      if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'&&a.card==='MEG/127'){
+        const old=state.stadium?.id;
+        if(old==='PFL/85'&&field(p).some(u=>candidateId(u)==='ASC/160'))return 1250;
+        if(old&&old!=='MEG/127'&&state.stadium.owner===q.index)return 480;
+        const enemyRoom=q.bench.filter(u=>!u).length;
+        const ownRoom=p.bench.filter(u=>!u).length;
+        const ownBasics=p.hand.filter(id=>basic(id)&&cards[id].type!=='Darkness').length;
+        const ownAdrena=field(p).some(u=>candidateId(u)==='ASC/99'&&u.energy.some(e=>cards[e]?.type==='Darkness'));
+        const enemyAdrena=field(q).some(u=>['ASC/99','TWM/95'].includes(candidateId(u))&&u.energy.some(e=>cards[e]?.type==='Darkness'));
+        if(enemyAdrena&&!ownAdrena)return -15;
+        if(!enemyRoom&&!ownAdrena)return -20;
+        if(ownRoom&&ownBasics&&!ownAdrena)return 90;
+        return enemyRoom||ownAdrena?390:-10;
+      }
       if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&a.card==='MEG/117')return field(p).some(u=>nextStage(p,u)&&p.hand.includes(nextStage(p,u)))?1600:field(p).some(u=>cardOf(u).stage<2&&['Applin','Dipplin','Chikorita','Bayleef'].includes(cardOf(u).species))?550:-20;
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
         if(a.card==='JTG/152')return p.active&&cardOf(p.active).species.startsWith("N's ")&&benched(p).length?465:state.stadium&&state.stadium.owner!==p.index?310:-10;
@@ -1514,6 +1543,17 @@ function trainerValue(state, p, q, a, strategy) {
     }
     const room=p.bench.filter(u=>!u).length;
     const hand=p.hand.length-1;
+    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&rule==='Crispin'){
+      const types=Object.keys(deckLists[p.deckId]??{}).filter(e=>basicEnergy(e)&&remainingPublicCopies(state,p,e)>0);
+      const value=Math.max(0,...field(p).flatMap(u=>types.flatMap(e=>[dragapultEnergyPairValue(state,p,q,u,e),...types.filter(f=>cards[f].type!==cards[e].type).map(f=>dragapultEnergyPairValue(state,p,q,u,e,f))])));
+      return value>=250?610:value>=130?395:value>=60?230:-15;
+    }
+    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&rule==="Rosa's Encouragement"){
+      const targets=field(p).filter(u=>candidateId(u)==='ASC/160'&&missingEnergy(u,'RP',state)>0);
+      const energies=p.discard.filter(basicEnergy);
+      const value=Math.max(0,...targets.flatMap(u=>energies.flatMap((e,i)=>[e,...energies.filter((_,j)=>i!==j)].map(f=>missingEnergy({...u,energy:[...u.energy,e,...(f===e&&energies.filter(x=>x===e).length<2?[]:[f])]},'RP',state)===0?650:250))));
+      return value||-20;
+    }
     if(p.deckId==='mega-lucario'&&strategy!=='easy'){
       const units=field(p),lines=units.filter(u=>['MEG/76','MEG/77'].includes(candidateId(u)));
       const need=lines.length<2||lines.some(u=>candidateId(u)==='MEG/76')&&!p.hand.includes('MEG/77');
@@ -1673,12 +1713,18 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(prompt==='crispinDestination')return option.destination==='field'?100:0;
       if(prompt==='accelerate'&&u&&context.energies?.length)return boxEnergyPairValue(state,p,q,u,context.energies[0],selected[0]);
     }
-    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'){
-      const value=e=>Math.max(0,...field(p).map(v=>attachmentValue(state,p,q,v,e,strategy)));
-      if(prompt==='crispinAttach')return id?value(id):-1;
-      if(prompt==='searchHand'&&id&&basicEnergy(id))return 30+value(id)-(p.hand.filter(x=>x===id).length*35);
-      if(prompt==='crispinDestination')return option.destination==='field'?100:0;
+    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&context?.crispin){
+      const selected=context.selected??[];
+      const value=(e,f)=>Math.max(0,...field(p).map(v=>dragapultEnergyPairValue(state,p,q,v,e,f)));
+      const types=Object.keys(deckLists[p.deckId]??{}).filter(e=>basicEnergy(e)&&remainingPublicCopies(state,p,e)>0);
+      if(prompt==='searchHand'&&id&&basicEnergy(id)){
+        const partners=selected.length?selected:types.filter(e=>cards[e].type!==cards[id].type);
+        return 10+Math.max(value(id),...partners.map(e=>Math.max(value(id,e),value(e,id))));
+      }
+      if(prompt==='crispinAttach')return id?value(id,selected.find(e=>e!==id)):0;
+      if(prompt==='accelerate'&&u&&context.energies?.length)return dragapultEnergyPairValue(state,p,q,u,context.energies[0],selected[0]);
     }
+    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&prompt==='crispinDestination')return option.destination==='field'?100:0;
     if(p.deckId==='dragapult-hammers'&&strategy!=='easy'){
       if(prompt==='discardEnergyTarget'&&u&&u.owner===q.index)return Math.max(-1000,...u.energy.map((_,i)=>dragapultHammerValue(state,p,q,u,i)));
       if(prompt==='discardAttached'&&context?.hammer&&context.target)return dragapultHammerValue(state,p,q,context.target,option.index);
