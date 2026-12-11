@@ -1526,7 +1526,17 @@ function slowkingCopyScore(state,p,q,id,index){
     for(let i=0;i<targets.length;i++)for(let j=i+1;j<=targets.length;j++)for(let k=j+1;k<=targets.length+1;k++){
       const picks=[targets[i],targets[j],targets[k]].filter(Boolean);
       const gained=picks.reduce((n,x)=>n+prizes(x.u,x.d),0);
-      const value=picks.reduce((n,x)=>n+scoreDamage(x.u,x.d),0);
+      const value=picks.reduce((n,x)=>{
+        const hp=remainingHp(state,x.u);
+        const ko=prizes(x.u,x.d);
+        // Prefer bank damage that can become a prize on a subsequent legal spread attack.
+        const follow=damageAmount(state,a,x.u,110);
+        const twoHit=!ko&&x.d>0&&hp-x.d<=follow;
+        const evolves=nextStage(q,x.u);
+        const canGrow=!!evolves&&remainingPublicCopies(state,q,evolves)>0;
+        const route=twoHit?(canGrow?12:45)*(cardOf(x.u).prizeValue??1):0;
+        return n+scoreDamage(x.u,x.d)+route;
+      },0)+Math.max(0,gained-1)*75;
       best=Math.max(best,gained>=p.prizes.length?10000+value:value-reloadPenalty);
     }
     return best;
@@ -2704,7 +2714,9 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
         if(power<=0)return -100;
         const gained=power>=hp?(cardOf(u).prizeValue??1):0;
         const pending=field(q).filter(v=>v!==u&&remainingHp(state,v)<=0).reduce((sum,v)=>sum+(cardOf(v).prizeValue??1),0);
-        return Math.min(power,hp)+(gained?250+100*gained:0)+(gained&&gained+pending>=p.prizes.length?10000:0)+u.energy.length*4;
+        const follow=hp>power&&hp-power<=power&&!nextStage(q,u)?45*(cardOf(u).prizeValue??1):0;
+        const denial=gained?Math.min(100,engineDenialValue(state,q,u)*.6):0;
+        return Math.min(power,hp)+(gained?250+100*gained:0)+(gained&&gained+pending>=p.prizes.length?10000:0)+u.energy.length*4+(p.deckId==='slowking'?follow+denial:0);
       }
       if(p.deckId==='basic-box'&&p.active&&candidateId(p.active)==='TWM/64'){
         const damage=damageAmount(state,p.active,u,120);
