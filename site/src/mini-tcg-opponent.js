@@ -852,6 +852,11 @@ function alakazamDudunsparcePlan(state,p,q,u){
   if(count>=4&&alternative<hp&&power>=180&&!drawNeed)return 380;
   return 0;
 }
+function alakazamGenesectValue(state,p,q){
+  const ace=Object.keys(deckLists[q.deckId]??{}).filter(id=>cards[id]?.aceSpec&&remainingPublicCopies(state,q,id)>0);
+  if(!ace.length)return 0;
+  return Math.max(...ace.map(id=>cards[id].kind==='Special Energy'?180:id==='TWM/163'||id==='SSP/185'?state.turn<=4?155:65:100));
+}
 function alakazamBenchValue(state,p,q,id){
   const units=field(p);
   const lines=units.filter(u=>['Abra','Kadabra','Alakazam'].includes(cardOf(u).species)).length;
@@ -861,7 +866,7 @@ function alakazamBenchValue(state,p,q,id){
   if(['MEG/54','TWM/80'].includes(id))return lines<2?180-lines*15:lines===2&&room>1?90:-20;
   if(id==='JTG/120')return draw===0?155:draw===1&&room>Math.max(0,2-lines)?110:-20;
   if(id==='JTG/56'){const n=units.filter(u=>candidateId(u)===id).length;const value=clefairyOpportunity(state,p,q);return room>reserve&&n===0&&value>=75?Math.min(190,value+20):room>reserve+1&&n===1&&value>=220?110:-20;}
-  if(id==='SFA/40')return !units.some(u=>candidateId(u)===id)&&room>reserve&&state.turn>0?45:-20;
+  if(id==='SFA/40'){const v=alakazamGenesectValue(state,p,q);const tool=p.hand.includes('TWM/150')||p.hand.includes('JTG/151');return !units.some(u=>candidateId(u)===id)&&room>reserve&&v>0?Math.round(v*(tool?1:.35)):-20;}
   if(id==='ASC/142')return !units.some(u=>candidateId(u)===id)&&room>reserve&&p.hand.length<=4?70:-20;
   return -20;
 }
@@ -1530,9 +1535,9 @@ function actionValue(state, p, q, a, strategy) {
       if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
         const cid=candidateId(a.target);
         if(cid==='SFA/40'){
-          const ace=Object.keys(deckLists[q.deckId]??{}).filter(id=>cards[id]?.aceSpec);
-          const useful=ace.length===0||ace.some(id=>!q.discard.includes(id));
-          if(useful)return a.card==='TWM/150'?460:p.hand.includes('TWM/150')?100:425;
+          const value=alakazamGenesectValue(state,p,q);
+          if(value>0)return a.card==='TWM/150'?350+value:p.hand.includes('TWM/150')?100:300+value-(field(p).some(u=>candidateId(u)==='JTG/56'&&!u.tool)?160:0);
+          return -20;
         }
         if(a.card==='JTG/151')return cid==='JTG/56'?400:-20;
         if(a.card==='TWM/150')return a.target===p.active&&q.active&&q.active.energy.length&&benched(q).length?325:-10;
@@ -1564,8 +1569,13 @@ function actionValue(state, p, q, a, strategy) {
         return tera&&benched(p).length>=4?460:tera&&!enemyTera?380:state.stadium&&state.stadium.owner!==p.index&&tera?310:-10;
       }
       if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&a.card==='PFL/85'){
-        const counterThreat=field(q).some(u=>['ASC/158','ASC/159','ASC/160','ASC/99','TWM/95'].includes(candidateId(u)))||q.deckId==='dragapult-hammers';
-        return counterThreat&&benched(p).length?435:state.stadium&&state.stadium.owner!==p.index?285:-10;
+        const phantom=nextTurnDragapult(state,q);
+        const slowking=q.deckId==='slowking'&&remainingPublicCopies(state,q,'SFA/47')>0;
+        const vulnerable=benched(p).some(u=>remainingHp(state,u)<=60);
+        if(phantom&&benched(p).length)return vulnerable?680:460;
+        if(state.stadium?.id==='MEG/127')return 490;
+        if(state.stadium?.owner===q.index&&state.stadium.id!=='PFL/85')return slowking?440:285;
+        return slowking&&vulnerable?320:-20;
       }
       if (a.card === 'SSP/177') {
         const enemy = field(q).filter(u => cardOf(u).stage === 2).length;
