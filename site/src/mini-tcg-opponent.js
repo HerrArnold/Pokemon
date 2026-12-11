@@ -693,7 +693,14 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
     const cid=candidateId(unit),isActive=active(state,unit);
     const gap=cost=>missingEnergy(unit,cost,state)-missingEnergy(withEnergy,cost,state);
     if(['SCR/57','SCR/58'].includes(cid)){
-      if(gap('PC')>0)points+=115+(cid==='SCR/58'?45:0)+(isActive?20:0)+(missingEnergy(withEnergy,'PC',state)===0?80:0);
+      if(gap('PC')>0){
+        points+=115+(cid==='SCR/58'?45:0)+(isActive?20:0)+(missingEnergy(withEnergy,'PC',state)===0?80:0);
+        const lead=player.active;
+        if(!isActive&&lead&&candidateId(lead)==='SCR/58'&&!missingEnergy(lead,'PC',state)){
+          const threatened=publicThreat(state,opponent,lead)>=remainingHp(state,lead);
+          points+=threatened?85:35;
+        }
+      }
       else points-=200;
       if(id==='POR/88'&&gap('PC')>0)points+=35;
     }else if(cid==='MEG/104'){
