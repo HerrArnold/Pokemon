@@ -550,7 +550,7 @@ function slowkingBenchValue(state,p,q,id){
   const lines=count('SCR/57')+count('SCR/58');
   const room=p.bench.filter(u=>!u).length;
   const reserve=Math.max(0,2-lines);
-  if(id==='SCR/57')return lines<2?195:lines===2&&room>1?145:-20;
+  if(id==='SCR/57')return lines<2?310:lines===2&&room>1?190:-20;
   if(id==='SSP/76')return count(id)?-20:180;
   if(id==='MEG/104')return !count(id)&&room>reserve?165:-20;
   if(id==='POR/62')return !count(id)&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?150:-20;
@@ -1108,6 +1108,7 @@ function actionValue(state, p, q, a, strategy) {
         const currentPrepared=slowkingPreparedValue(state,p,q,p.active);
         const hp=remainingHp(state,q.active);
         if(prepared>=120&&current<hp&&prepared>currentPrepared+30&&prepared>current+30+a.payment.length*35)return 480-a.payment.length*35;
+        if(candidateId(a.target)==='SCR/58'&&academyCopyReady(state,{...p,active:a.target})&&candidateId(p.active)!=='SCR/58'&&current<hp&&current<60&&a.payment.length<=1)return 390-a.payment.length*35;
         if(currentPrepared>=120&&after<hp)return -20;
         if(after>=hp&&currentPrepared<60&&current<hp)return 450-a.payment.length*25;
       }
@@ -1430,8 +1431,8 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       return 30;
     }
     if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'){
+      if(id==='SCR/57')return 250;
       if(id==='MEG/104')return 220;
-      if(id==='SCR/57')return 195;
       if(id==='SSP/76')return 150;
       if(id==='POR/62')return 110;
       return 20;
