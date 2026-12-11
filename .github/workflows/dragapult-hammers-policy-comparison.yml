@@ -1,0 +1,38 @@
+name: Dragapult Hammers policy comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/dragapult-hammers-policy-comparison.yml'
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            ref: dc0c2031aadb0e238b900a1e2ba83c0a95c53daf
+          - variant: baseline
+            ref: eb61c7dcbdaa4971ca790eb2ca34d0fb23e00bca
+          - variant: optimized
+            ref: current
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run comparison group
+        run: |
+          if [ "${{ matrix.ref }}" != current ]; then
+            sed -i "s/const baselineRef = '[^']*'/const baselineRef = '${{ matrix.ref }}'/" scripts/slowking-policy-comparison.mjs
+          fi
+          node scripts/slowking-policy-comparison.mjs 200 "" ${{ matrix.variant }} dragapult-hammers > dragapult-hammers-${{ matrix.ref }}.json
+          node --input-type=module -e 'import fs from "node:fs";const d=JSON.parse(fs.readFileSync(process.argv[1]));const rows=d.rows.map(r=>{const i=r.decks.indexOf("dragapult-hammers");return {opponent:r.decks[1-i],wins:r.wins[i],losses:r.wins[1-i],ties:r.ties,games:r.games.length,byFirst:r.byFirst,reasons:r.reasons}});console.log("GAUNTLET_SUMMARY "+JSON.stringify({variant:d.variant,ref:process.argv[2],total:d.total,rows}));' dragapult-hammers-${{ matrix.ref }}.json ${{ matrix.ref }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dragapult-hammers-${{ matrix.ref }}
+          path: dragapult-hammers-${{ matrix.ref }}.json
+          if-no-files-found: error
