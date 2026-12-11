@@ -828,7 +828,8 @@ function slowkingCopyScore(state,p,q,id,index){
   // Losing all attached energy matters less when a replacement Slowking is ready.
   const backup=benched(p).some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,cardOf(u).attacks[0].cost,state));
   const retained=a.energy.filter(e=>e==='TWM/166');
-  const restored=a.tool==='SFA/63'&&[...p.discard,...a.energy].some(basicEnergy)?['MEE/13']:[]; 
+  const recoverable=[...p.discard,...a.energy].filter(basicEnergy);
+  const restored=a.tool==='SFA/63'&&state.stadium?.id!=='TWM/153'&&recoverable.length?[recoverable.find(e=>cards[e].type==='Psychic')??recoverable[0]]:[]; 
   const recovery={...a,energy:[...retained,...restored]};
   const recoveryGap=missingEnergy(recovery,'PC',state);
   const reloadPenalty=Math.max(10,(backup?35:65+Math.max(0,a.energy.length-2)*20)-(recoveryGap===0?55:recoveryGap===1?25:0));
