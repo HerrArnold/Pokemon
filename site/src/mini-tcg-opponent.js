@@ -1219,6 +1219,13 @@ function actionValue(state, p, q, a, strategy) {
       return 216 + value;
     }
     case 'tool':
+      if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&a.card==='JTG/151'){
+        if(candidateId(a.target)!=='JTG/56')return -100;
+        const imminent=q.active&&publicThreat(state,q,a.target)>=remainingHp(state,a.target);
+        const attacking=q.active&&guaranteedAttackDamage(state,p,q,a.target)>=remainingHp(state,q.active);
+        const decisive=q.prizes.length===2;
+        return 390+(imminent?120:0)+(attacking?70:0)+(decisive?180:0)+(a.target===p.active?45:0);
+      }
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&a.card==='SFA/63'){
         const cid=candidateId(a.target);
         if(!['SCR/57','SCR/58'].includes(cid))return -20;
@@ -1301,7 +1308,8 @@ function actionValue(state, p, q, a, strategy) {
       }
       if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&q.active){
         const hp=remainingHp(state,q.active);
-        const currentPrize=cardOf(p.active).prizeValue??1,targetPrize=cardOf(a.target).prizeValue??1;
+        const exposedPrize=u=>Math.max(1,(cardOf(u).prizeValue??1)-Number(u.tool==='JTG/151'&&candidateId(u)==='JTG/56'&&state.stadium?.id!=='TWM/153'));
+        const currentPrize=exposedPrize(p.active),targetPrize=exposedPrize(a.target);
         const blocked=p.active.confused||p.active.asleep||p.active.paralyzed;
         if(!blocked&&candidateId(p.active)==='TWM/64'&&wellspringTrapValue(state,p,q,q.active)>=140&&guaranteedAttackDamage(state,p,q,a.target)<hp)return -35;
         if(after>=hp&&(current<hp||blocked))return 475-a.payment.length*20;
@@ -1728,7 +1736,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     }
     if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&q.active){
       const power=bestAttack(state,p,q,u,{moved:true}),hp=remainingHp(state,q.active);
-      const prize=cardOf(u).prizeValue??1;
+      const prize=Math.max(1,(cardOf(u).prizeValue??1)-Number(u.tool==='JTG/151'&&candidateId(u)==='JTG/56'&&state.stadium?.id!=='TWM/153'));
       return unitValue(state,p,q,u,strategy)+Math.min(power,hp)*.65+(power>=hp?330-65*(prize-1):0);
     }
     if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&q.active){
