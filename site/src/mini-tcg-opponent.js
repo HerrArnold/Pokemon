@@ -551,7 +551,7 @@ function slowkingBenchValue(state,p,q,id){
   const room=p.bench.filter(u=>!u).length;
   const reserve=Math.max(0,2-lines);
   if(id==='SCR/57')return lines<2?310:lines===2&&room>1?190:-20;
-  if(id==='SSP/76')return count(id)?-20:180;
+  if(id==='SSP/76')return count(id)?-20:units.some(u=>candidateId(u)==='MEG/104')?lines===0?250:340:180;
   if(id==='MEG/104')return !count(id)&&room>reserve?165:-20;
   if(id==='POR/62')return !count(id)&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?150:-20;
   if(id==='ASC/142')return !count(id)&&room>reserve&&p.hand.length<=4?120:-20;
@@ -804,6 +804,14 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
   }
   if (id === 'WHT/86' && (!active(state, unit) || newlyReady <= unready || state.turn === 1)) points -= 115;
   if (id === 'POR/88' && cardOf(unit).type === 'Psychic' && benched(player).length < 3) points += 24;
+  if(state.format==='standard'&&player.deckId==='slowking'&&strategy!=='easy'&&id==='POR/88'&&cardOf(unit).type==='Psychic'){
+    const units=field(player),room=player.bench.filter(u=>!u).length;
+    const lines=units.filter(u=>['SCR/57','SCR/58'].includes(candidateId(u))).length;
+    const needLine=lines<2&&remainingPublicCopies(state,player,'SCR/57')>0;
+    const needLatias=!units.some(u=>candidateId(u)==='SSP/76')&&remainingPublicCopies(state,player,'SSP/76')>0;
+    const needsMobility=units.some(u=>candidateId(u)==='MEG/104')&&needLatias;
+    if(room>0&&(needLine||needsMobility))points+=Math.min(room,Number(needLine)+Number(needsMobility))*75+(state.turn<=2?65:0);
+  }
   if (active(state, unit) && opponent.active && cardOf(opponent.active).type === cardOf(unit).weakness && remainingHp(state, unit) < 100) points -= strategy === 'setup' ? 23 : 10;
   return points;
 }
