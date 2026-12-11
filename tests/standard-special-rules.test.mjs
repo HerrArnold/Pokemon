@@ -1099,15 +1099,17 @@ test('Alakazam AI takes optional evolution draw only with sufficient deck buffer
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'evolutionDraw',options},strategy),1);
  }
 });
-test('Alakazam AI draws with Dudunsparce even at large hand size but avoids unsafe draw',()=>{
- const a=u('MEG/56',0,{energy:['MEE/5']}),d=u('TEF/129',0);
+test('Alakazam AI uses Run Away Draw with one or more deck cards and skips empty deck',()=>{
+ const a=u('MEG/56',0,{energy:['MEE/5']}),d=u('TEF/129',0,{stack:['JTG/120','TEF/129']});
  const p=player(0,a,[d]);p.deckId='alakazam-clefairy';p.hand=Array(12).fill('MEE/5');
  const q=player(1,u('MEG/56',1));q.deckId='alakazam-clefairy';
  const state=board(p,q),options=[{kind:'end'},{kind:'ability',card:'TEF/129',target:d}];
  for(const strategy of ['tempo','pro']){
-  p.deck=Array(8).fill('MEE/5');
-  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
-  p.deck=Array(3).fill('MEE/5');
+  for(const size of [1,2,3,4,8]){
+   p.deck=Array(size).fill('MEE/5');
+   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+  }
+  p.deck=[];
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
  }
 });
@@ -1617,5 +1619,20 @@ test('Dragapult deprioritizes Munkidori without counter supply against an impend
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),1);
   main.damage=0;p.hand=['MEG/127','ASC/158','ASC/158'];
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),1);
+ }
+});
+
+test('Run Away Draw draws exactly the available cards up to three and returns the entire evolution stack and attachments',async()=>{
+ const {abilities}=await import('../site/src/mini-tcg-match-effects.js');
+ for(const n of [0,1,2,3,4]){
+  const unit=u('TEF/129',0,{stack:['JTG/120','TEF/129'],energy:['MEE/13'],tool:'TWM/150'});
+  const p=player(0,u('MEG/56',0),[unit]);p.deck=Array(n).fill('MEG/54');
+  const r={p,draw:(p,count)=>p.hand.push(...p.deck.splice(0,count)),returnUnit:(p,u,zone)=>{p[zone].push(...u.stack,...u.energy,u.tool);p.bench[p.bench.indexOf(u)]=null;},shuffle:()=>{}};
+  assert.equal(Boolean(abilities['TEF/129'].legal(r)),n>0);
+  if(!n)continue;
+  [...abilities['TEF/129'].run(r,unit)];
+  assert.equal(p.hand.length,Math.min(3,n));
+  assert.equal(p.deck.length,n-Math.min(3,n)+4);
+  assert.equal(p.bench[0],null);
  }
 });
