@@ -600,7 +600,13 @@ function basicBoxBenchValue(state,p,q,id){
   if(id==='MEG/104')return count(id)===0?180:count(id)===1&&room>reserve+1?95:-20;
   if(id==='POR/62')return count(id)===0&&room>reserve&&(!p.hand.some(x=>cards[x]?.kind==='Supporter'))?165:-20;
   if(id==='JTG/56')return !count(id)&&room>reserve&&enemy.some(u=>cardOf(u).type==='Dragon')?185:-20;
-  if(id==='SSP/111')return !count(id)&&room>reserve&&weak('Fighting')?170:-20;
+  if(id==='SSP/111'){
+    const capacity=units.length+Math.max(0,room-reserve);
+    const power=20*Math.min(9,capacity);
+    const favorable=enemy.some(u=>cardOf(u).weakness==='Fighting'&&remainingHp(state,u)<=power*2);
+    const prizeTrade=enemy.some(u=>(cardOf(u).prizeValue??1)===1&&remainingHp(state,u)<=power);
+    return !count(id)&&room>reserve?(favorable?230:prizeTrade?150:weak('Fighting')?100:-20):-20;
+  }
   if(id==='TEF/25'){
     // Opening/search placement does not trigger the hand-play ability.
     return !count(id)&&room>reserve&&weak('Grass')&&units.length===1?45:-25;
@@ -612,7 +618,7 @@ function basicBoxBenchValue(state,p,q,id){
     const switchOut=matchupHas(state,q,c=>['Switch','Switch Cart','Escape Rope'].includes(c?.rule));
     return !count(id)&&room>reserve?(small>=2?215:trap&&!switchOut?190:110):-20;
   }
-  if(id==='SSP/56')return !count(id)&&room>reserve&&enemy.some(u=>u.tool||u.energy.some(e=>cards[e]?.kind==='Special Energy'))?100:-20;
+  if(id==='SSP/56')return -25;
   if(id==='ASC/142')return !count(id)&&room>reserve&&p.hand.length<=4?110:-20;
   return -20;
 }
@@ -1011,6 +1017,11 @@ function actionValue(state, p, q, a, strategy) {
           if(enough&&damage>=hp&&current<hp)return 850+(cardOf(q.active).prizeValue??1)*40;
           if(enough&&damage>current+80&&publicThreat(state,q,leaves)<remainingHp(state,leaves))return 410;
           return emergencyBench(state,p,q)?330:-25;
+        }
+        if(a.card==='SSP/56'){
+          const hostile=state.stadium&&state.stadium.owner!==p.index&&state.stadium.id!=='SCR/131';
+          const useful=hostile&&(!p.hand.includes('SCR/131')||state.playedStadium);
+          return useful?490:emergencyBench(state,p,q)?330:-25;
         }
         const value=basicBoxBenchValue(state,p,q,a.card);
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
