@@ -1569,6 +1569,10 @@ function actionValue(state, p, q, a, strategy) {
           const ko=activeTarget&&q.active&&bestAttack(state,p,q,evolved)>=remainingHp(state,q.active);
           if(ko)return 375;
           if(engines<2)return -15;
+          const ready=q.active&&guaranteedAttackDamage(state,p,q,evolved)>=remainingHp(state,q.active);
+          const threatened=q.active&&publicThreat(state,q,a.target)>=remainingHp(state,a.target);
+          const survives=q.active&&publicThreat(state,q,evolved)<remainingHp(state,evolved);
+          if(ready||threatened&&survives)return 390;
           return bestAttack(state,p,q,evolved)>bestAttack(state,p,q,a.target)?365:-10;
         }
       }
@@ -1817,6 +1821,11 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&q.active&&!p.active.confused){
+        const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
+        if(raw>=remainingHp(state,q.active)&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 20000;
+        if(a.card==='PBL/65'&&a.attackIndex===0&&q.deck.length<=2)return 19500;
+      }
       if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&q.active&&!p.active.confused){
         const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
         if(raw>=remainingHp(state,q.active)&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 20000;
@@ -1886,6 +1895,16 @@ function trainerValue(state, p, q, a, strategy) {
     }
     const room=p.bench.filter(u=>!u).length;
     const hand=p.hand.length-1;
+    if(p.deckId==='mega-excadrill'&&strategy!=='easy'&&rule==='Energy Recycler'){
+      const count=p.discard.filter(id=>id==='MEE/16').length;
+      const engines=field(p).filter(u=>candidateId(u)==='TEF/114').length;
+      const size=p.deck.length;
+      const hits=estimatedDeckHits(p,Math.min(4,size),id=>id==='MEE/16');
+      if(!count)return -20;
+      if(size<=2)return 1900;
+      if(engines&&count>=2&&(hits<1.2||count>=4))return 1800;
+      return count>=4?380:-20;
+    }
     if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&rule==='Crispin'){
       const types=Object.keys(deckLists[p.deckId]??{}).filter(e=>basicEnergy(e)&&remainingPublicCopies(state,p,e)>0);
       const value=Math.max(0,...field(p).flatMap(u=>types.flatMap(e=>[dragapultEnergyPairValue(state,p,q,u,e),...types.filter(f=>cards[f].type!==cards[e].type).map(f=>dragapultEnergyPairValue(state,p,q,u,e,f))])));
