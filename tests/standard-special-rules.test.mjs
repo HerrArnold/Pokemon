@@ -1495,3 +1495,41 @@ test('Slowking prioritizes Telepathic Psychic Energy for early bench setup',()=>
  const options=['MEE/13','POR/88'].map(card=>({kind:'attach',card,target:f}));
  for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
 });
+
+test('Basic Box AI equips Pearl only to Clefairy',()=>{
+ const main=u('MEG/104',0),fairy=u('JTG/56',0),p=player(0,main,[fairy]);p.deckId='basic-box';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';q.prizes.length=2;
+ const state=board(p,q),options=[main,fairy].map(target=>({kind:'tool',card:'JTG/151',target}));
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+});
+test('Basic Box AI uses Iron Leaves from hand for a reachable knockout but holds it without fuel',()=>{
+ const main=u('MEG/104',0),engine=u('TWM/25',0,{energy:['MEE/9','MEE/9','MEE/9']});
+ const p=player(0,main,[engine,null,null,null,null]);p.deckId='basic-box';
+ const q=player(1,u('MEG/56',1,{damage:50}));q.deckId='alakazam-clefairy';
+ const state=board(p,q),options=[{kind:'end'},{kind:'bench',card:'TEF/25'}];
+ for(const strategy of ['tempo','pro']){
+  engine.energy=['MEE/9','MEE/9','MEE/9'];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+  engine.energy=[];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);
+ }
+});
+test('Basic Box AI prefers an immediate winning attack over additional draw',()=>{
+ const main=u('MEG/104',0,{energy:['MEE/9','MEE/13','MEE/14']});
+ const p=player(0,main);p.deckId='basic-box';p.prizes.length=2;p.deck=Array(12).fill('MEE/9');
+ const q=player(1,u('POR/62',1));q.deckId='slowking';
+ const state=board(p,q),options=[{kind:'ability',card:'MEG/104',target:main},{kind:'attack',card:'MEG/104',attackIndex:0,attack:{cost:'CCC',damage:200}}];
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+});
+test('Basic Box AI uses Judge search against a large Alakazam hand rather than redundant setup',()=>{
+ const main=u('MEG/104',0),p=player(0,main,[u('TWM/25',0),u('SSP/76',0)]);p.deckId='basic-box';p.hand=['SCR/133'];
+ const q=player(1,u('MEG/56',1));q.deckId='alakazam-clefairy';q.hand=Array(9).fill('MEE/13');
+ const state=board(p,q),options=['SSP/170','POR/76','SCR/133'].map(card=>({kind:'card',card}));
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchHand',options},strategy),1);
+});
+test('Basic Box AI removes threatened damaged mega from shrinking bench before energy engine',()=>{
+ const p=player(0,u('TWM/64',0),[u('MEG/104',0,{damage:280}),u('TWM/25',0,{energy:['MEE/9','MEE/9','MEE/9']})]);p.deckId='basic-box';
+ const q=player(1,u('ASC/160',1,{energy:['MEE/2','MEE/5']}));q.deckId='dragapult-hammers';
+ const state=board(p,q),options=p.bench.map(target=>({kind:'target',target}));
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'benchReduction',options},strategy),0);
+});
