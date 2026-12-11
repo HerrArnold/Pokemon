@@ -626,6 +626,11 @@ function excadrillSearchValue(state,p,q,id){
   return Math.max(10,60+Math.max(0,targets.length-copies)*(id==='TEF/114'?220:id==='PBL/65'?180:engines>=2?115:35)-copies*100);
  }
  if(basic(id))return Math.max(10,excadrillBenchValue(state,p,q,id)+40)-copies*90;
+ if(id==='SSP/185')return !copies&&p.bench.filter(u=>!u).length>=2?340:15;
+ if(id==='DRI/164')return !copies&&p.discard.filter(x=>x==='MEE/16').length>=3?280:25;
+ if(id==='DRI/176')return copies? -20:180;
+ if(id==='CRI/82')return !copies&&q.prizes.length<=3&&q.hand.length>=5?260:15;
+
  return null;
 }
 function excadrillBenchValue(state,p,q,id) {
@@ -1703,6 +1708,31 @@ function actionValue(state, p, q, a, strategy) {
       }
       return cardOf(a.target).retreat && (active(state, a.target) || !a.target.energy.length) ? 286 + cardOf(a.target).retreat : 170;
     case 'stadium':
+      if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'){
+        const old=state.stadium?.id;
+        const hostile=state.stadium?.owner===q.index;
+        const removal=hostile?({'MEG/117':260,'SCR/131':240,'SFA/54':190,'PFL/85':90,'MEG/127':90,'JTG/152':200}[old]??90):0;
+        const projected={...state,stadium:{id:a.card,owner:p.index}};
+        const ko=(board,owner,enemy,u)=>enemy.active&&guaranteedAttackDamage(board,owner,enemy,u)>=remainingHp(board,enemy.active);
+        const gain=p.active&&q.active&&!ko(state,p,q,p.active)&&ko(projected,p,q,p.active)?430:0;
+        const ownRisk=field(p).some(u=>remainingHp(state,u)>0&&remainingHp(projected,u)<=0);
+        const enemyKO=field(q).filter(u=>remainingHp(state,u)>0&&remainingHp(projected,u)<=0).length;
+        if(a.card==='SSP/177'){
+          const enemy=field(q).filter(u=>cardOf(u).stage===2).length;
+          const own=field(p).filter(u=>cardOf(u).stage===2).length;
+          return ownRisk?-100:gain+enemyKO*350+removal+enemy*85-own*75+(enemy?100:-90);
+        }
+        if(a.card==='DRI/180'){
+          const blocked=field(q).filter(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability).length;
+          return removal+blocked*155+(blocked?100:-90);
+        }
+        if(a.card==='TWM/153'){
+          const tools=field(q).filter(u=>u.tool).length;
+          const ownTools=field(p).filter(u=>u.tool).length;
+          const pearl=field(q).some(u=>candidateId(u)==='JTG/56'&&u.tool==='JTG/151');
+          return removal+gain+tools*100-ownTools*100+(pearl?170:0)+(tools?80:-90);
+        }
+      }
       if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'&&a.card==='MEG/127'){
         const old=state.stadium?.id;
         if(old==='PFL/85'&&field(p).some(u=>candidateId(u)==='ASC/160'))return 1250;
@@ -1895,6 +1925,22 @@ function trainerValue(state, p, q, a, strategy) {
     }
     const room=p.bench.filter(u=>!u).length;
     const hand=p.hand.length-1;
+    if(p.deckId==='mega-excadrill'&&strategy!=='easy'){
+      if(rule==='Special Red Card'){
+        if(q.prizes.length>3||q.hand.length<=3)return -20;
+        const delta=q.hand.length-3;
+        return delta>=3?520+delta*35+(q.deckId==='alakazam-clefairy'?180:0):q.deckId==='alakazam-clefairy'&&delta>=2?510:delta>=2?300:-10;
+      }
+      if(rule==="Team Rocket's Transceiver"){
+        return !p.hand.includes('DRI/176')&&remainingPublicCopies(state,p,'DRI/176')>0?610:-15;
+      }
+      if(rule==="Team Rocket's Petrel"){
+        const need=field(p).filter(u=>['TEF/113','TEF/114'].includes(candidateId(u))).length<2||!field(p).some(u=>['PBL/46','PBL/65','CRI/61'].includes(candidateId(u)));
+        const trolley=remainingPublicCopies(state,p,'SSP/185')>0&&!p.hand.includes('SSP/185');
+        const recycler=p.discard.filter(id=>id==='MEE/16').length>=3&&remainingPublicCopies(state,p,'DRI/164')>0&&!p.hand.includes('DRI/164');
+        return need&&trolley?780:recycler?520:hand<=3?280:90;
+      }
+    }
     if(p.deckId==='mega-excadrill'&&strategy!=='easy'&&rule==='Energy Recycler'){
       const count=p.discard.filter(id=>id==='MEE/16').length;
       const engines=field(p).filter(u=>candidateId(u)==='TEF/114').length;
