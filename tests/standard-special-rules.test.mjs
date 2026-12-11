@@ -961,7 +961,7 @@ test('Dragapult AI opens with Budew and prioritizes three Dreepy lines',()=>{
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'starter',options},strategy),4);
   p.bench.fill(null);
   const choices=[...options,{kind:'pass'}];
-  for(const expected of ['ASC/158','ASC/158','ASC/158','ASC/99','TEF/128']){
+  for(const expected of ['ASC/158','ASC/158','ASC/158','TEF/128','ASC/99']){
    const chosen=choices[chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options:choices},strategy)];
    assert.equal(chosen.card,expected);
    p.bench[p.bench.indexOf(null)]=u(chosen.card,0);
@@ -1602,5 +1602,20 @@ test('Dragapult evolves Dudunsparce ex for profitable one-energy attack against 
  for(const strategy of ['tempo','pro']){
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
   const old=q.bench;q.bench=[];assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);q.bench=old;
+ }
+});
+
+test('Dragapult deprioritizes Munkidori without counter supply against an impending one-shot',()=>{
+ const main=u('ASC/160',0,{energy:['MEE/2','MEE/5']}),monkey=u('ASC/99',0);
+ const p=player(0,main,[u('ASC/159',0),null,null,null,null]);p.deckId='dragapult-hammers';
+ const q=player(1,u('MEG/56',1,{energy:['MEE/13']}));q.deckId='alakazam-clefairy';q.hand=Array(20).fill('POR/81');
+ const state=board(p,q),options=[{kind:'pass'},{kind:'card',card:'ASC/99'}];
+ for(const strategy of ['tempo','pro']){
+  main.damage=0;p.hand=[];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),0);
+  main.damage=30;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),1);
+  main.damage=0;p.hand=['MEG/127','ASC/158','ASC/158'];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),1);
  }
 });
