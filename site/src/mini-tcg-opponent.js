@@ -556,7 +556,10 @@ function slowkingBenchValue(state,p,q,id){
   if(id==='POR/62')return !count(id)&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?150:-20;
   if(id==='ASC/142')return !count(id)&&room>reserve&&p.hand.length<=4?120:-20;
   if(id==='JTG/56')return !count(id)&&room>reserve&&field(q).some(u=>cardOf(u).type==='Dragon')?115:-20;
-  if(id==='TWM/95')return !count(id)&&room>reserve?85:-20;
+  if(id==='TWM/95'){
+    const plan=remainingPublicCopies(state,p,'POR/52')>0&&field(q).some(u=>remainingHp(state,u)>=180);
+    return !count(id)&&room>reserve?(plan?170:85):-20;
+  }
   return -25;
 }
 
@@ -719,7 +722,9 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       else points-=180;
       if(id==='POR/88')points-=100;
     }else if(cid==='TWM/95'){
-      points+=cards[id].type==='Darkness'&&!unit.energy.some(e=>providesMiniEnergy(unit,e,'D'))?145:-180;
+      const damaged=field(player).some(u=>u.damage>=30);
+      const ready=field(player).some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,'PC',state));
+      points+=cards[id].type==='Darkness'&&!unit.energy.some(e=>providesMiniEnergy(unit,e,'D'))?(damaged&&ready?245:ready?180:100):-180;
     }else if(cid==='JTG/56'&&field(opponent).some(u=>cardOf(u).type==='Dragon')){
       points+=gap('PC')>0?90:-180;
     }else points-=180;
@@ -871,7 +876,11 @@ function slowkingCopyScore(state,p,q,id,index){
     const threat=publicThreat(state,q,a);
     const poison=Math.min(20,Math.max(0,hp-direct));
     const followup=ownBrain?30:0;
-    return base+poison+followup+lock*(Math.min(150,threat)+65)-(self<=70+risk?130:35)-risk;
+    const nextHp=hp-direct-poison-followup;
+    const nextHit=damageAmount(state,a,t,100);
+    const twoTurnKo=ownBrain&&nextHp>0&&nextHp<=nextHit+10&&self>70+risk;
+    const nextPrize=twoTurnKo?55*(cardOf(t).prizeValue??1)*lock:0;
+    return base+poison+followup+nextPrize+lock*(Math.min(150,threat)+65)-(self<=70+risk?130:35)-risk;
   }
   if(id==='CRI/61'&&index===1){
     const metal=a.energy.filter(e=>providesMiniEnergy(a,e,'M')).length;
