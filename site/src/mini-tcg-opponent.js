@@ -598,6 +598,17 @@ function chooseCard(state, player, opponent, id, strategy) {
   const c = cards[id];
   const fieldCards = field(player);
   const duplicates = player.hand.filter(card => card === id).length;
+  if(state.format==='standard'&&player.deckId==='slowking'&&strategy!=='easy'){
+    const lines=fieldCards.filter(u=>['SCR/57','SCR/58'].includes(candidateId(u)));
+    const basics=lines.filter(u=>candidateId(u)==='SCR/57').length;
+    if(id==='SCR/58')return basics>duplicates?310-duplicates*40:55-duplicates*35;
+    if(id==='SCR/57')return lines.length+duplicates<2?280-duplicates*30:35-duplicates*20;
+    if(id==='MEE/13'||id==='POR/88'||id==='TWM/166'){
+      const gap=lines.some(u=>missingEnergy(u,'PC',state)>0);
+      return gap&&!player.hand.some(energy)?240:gap?100-duplicates*25:25-duplicates*15;
+    }
+    if(id==='SFA/54'&&state.stadium?.id!=='SFA/54'&&!duplicates)return 145;
+  }
   if (basic(id)) {
     const unit = fromCard(id, player.index);
     let priority = unitValue(state, player, opponent, unit, strategy);
@@ -1195,6 +1206,20 @@ function trainerValue(state, p, q, a, strategy) {
         const boosts=p.hand.filter(id=>cards[id].rule==='Premium Power Pro').length;
         return before<hp&&before>0&&before+boosts*30*(cardOf(t).weakness==='Fighting'&&!['TWM/112','MEG/75'].includes(candidateId(u))?2:1)>=hp?520:-20;
       }
+    }
+    if(p.deckId==='slowking'&&strategy!=='easy'){
+      const lines=field(p).filter(u=>['SCR/57','SCR/58'].includes(candidateId(u)));
+      const basics=lines.filter(u=>candidateId(u)==='SCR/57');
+      const needEvolution=basics.length>p.hand.filter(id=>id==='SCR/58').length;
+      const needBasic=room>0&&lines.length+p.hand.filter(id=>id==='SCR/57').length<2;
+      const needEnergy=lines.some(u=>missingEnergy(u,'PC',state)>0);
+      if(rule==='Poké Pad')return needEvolution?680:needBasic?620:280;
+      if(rule==='Ultra Ball')return needEvolution?610:needBasic?560:hand>=5?180:-15;
+      if(rule==='Night Stretcher')return needEvolution&&p.discard.includes('SCR/58')?710:needBasic&&p.discard.includes('SCR/57')?650:needEnergy&&!state.attached&&!p.hand.some(energy)&&p.discard.some(basicEnergy)?600: -10;
+      if(rule==='Wondrous Patch')return benched(p).some(u=>['SCR/57','SCR/58'].includes(candidateId(u))&&missingEnergy(u,'PC',state)>0)&&p.discard.includes('MEE/13')?660: -15;
+      if(rule==='Crispin'&&needEnergy&&!state.attached)return 510;
+      if(rule==="Ciphermaniac's Codebreaking"&&academyCopyReady(state,p)&&slowkingTemplateValue(state,p,q,p.knownTop?.[0])<60)return 530;
+      if(rule==="Lillie's Determination"&&(needEvolution||needBasic||needEnergy&&!p.hand.some(energy))&&hand<=4)return 450;
     }
     if(p.deckId==='hydrapple'&&strategy!=='easy'){
       const needsEvolution=field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)));
