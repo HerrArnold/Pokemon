@@ -612,6 +612,29 @@ function excadrillBenchValue(state,p,q,id) {
   return -10;
 }
 
+function dudunsparceOpportunity(state,p,q){
+  if(!q.active)return 0;
+  const count=field(q).filter(u=>cardOf(u).ruleBox&&(cardOf(u).prizeValue??1)>=2).length;
+  const attacker=fromCard('JTG/121',p.index);
+  const raw=damageAmount(state,attacker,q.active,count*60);
+  const hp=remainingHp(state,q.active);
+  const phantom=field(p).some(u=>candidateId(u)==='ASC/160'&&!missingEnergy(u,'RP',state));
+  return raw>=hp&&count>=2?phantom?160:260:count>=4?150:count>=3?70:0;
+}
+function dragapultSupporterValue(state,p,q,id){
+  const rule=cards[id].rule;
+  const lines=field(p).filter(u=>['ASC/158','ASC/159','ASC/160'].includes(candidateId(u)));
+  if(rule==="Lillie's Determination")return p.hand.length<=4?340:100;
+  if(rule==='Judge')return q.hand.length>=7&&q.deckId==='alakazam-clefairy'?480:q.hand.length>=7?280:90;
+  if(rule==='Crispin')return lines.some(u=>missingEnergy(u,'RP',state)>0)?330:50;
+  if(rule==="Rosa's Encouragement")return p.prizes.length>q.prizes.length&&p.discard.some(basicEnergy)&&lines.some(u=>candidateId(u)==='ASC/160'&&missingEnergy(u,'RP',state)>0)?430:15;
+  if(rule==="Boss's Orders"&&p.active&&q.active){
+    const active=standardGustValue(state,p,q,q.active);
+    const best=Math.max(0,...benched(q).map(u=>standardGustValue(state,p,q,u)));
+    return best>=350&&best>active+20?460:65;
+  }
+  return 70;
+}
 function dragapultBenchValue(state,p,q,id){
   const units=field(p);
   const lines=units.filter(u=>['ASC/158','ASC/159','ASC/160'].includes(candidateId(u))).length;
@@ -627,8 +650,8 @@ function dragapultBenchValue(state,p,q,id){
     return count===1&&darkAvailable&&damage>=4&&lines>=2?110:-20;
   }
   if(id==='ASC/16')return !units.some(u=>candidateId(u)===id)&&room>reserve&&state.turn<=3?85:-15;
-  if(id==='TEF/128')return !units.some(u=>['TEF/128','TEF/129','JTG/121'].includes(candidateId(u)))&&room>reserve?95:-20;
-  if(id==='POR/62')return !units.some(u=>candidateId(u)===id)&&room>reserve&&p.hand.length<=3?75:-25;
+  if(id==='TEF/128')return !units.some(u=>['TEF/128','TEF/129','JTG/121'].includes(candidateId(u)))&&room>reserve?Math.max(95,dudunsparceOpportunity(state,p,q)*.85):-20;
+  if(id==='POR/62')return !units.some(u=>candidateId(u)===id)&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter'&&dragapultSupporterValue(state,p,q,x)>=200)?115:-25;
   if(id==='ASC/142')return !units.some(u=>candidateId(u)===id)&&room>reserve&&state.turn>2&&p.hand.length<=3?70:-25;
   return -15;
 }
@@ -779,6 +802,7 @@ function chooseCard(state, player, opponent, id, strategy) {
   const c = cards[id];
   const fieldCards = field(player);
   const duplicates = player.hand.filter(card => card === id).length;
+  if(state.format==='standard'&&player.deckId==='dragapult-hammers'&&strategy!=='easy'&&c.kind==='Supporter')return dragapultSupporterValue(state,player,opponent,id)-duplicates*100;
   if(state.format==='standard'&&player.deckId==='basic-box'&&strategy!=='easy'&&c.kind==='Supporter')return boxSupporterValue(state,player,opponent,id)-duplicates*85;
   if(state.format==='standard'&&player.deckId==='slowking'&&strategy!=='easy'){
     const lines=fieldCards.filter(u=>['SCR/57','SCR/58'].includes(candidateId(u)));
@@ -995,6 +1019,9 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
     }else if(cid==='ASC/99'){
       const dark=unit.energy.some(e=>providesMiniEnergy(unit,e,'D'));
       points+=type==='Darkness'&&!dark?145+Math.min(30,field(player).reduce((n,u)=>n+u.damage,0)):-120;
+    }else if(cid==='JTG/121'||cid==='TEF/128'&&player.hand.includes('JTG/121')){
+      const opportunity=dudunsparceOpportunity(state,player,opponent);
+      points+=unit.energy.length===0&&opportunity>=150?opportunity-50:-150;
     }else if(cid==='ASC/16')points-=180;
     else points-=55;
   }
@@ -1262,6 +1289,7 @@ function actionValue(state, p, q, a, strategy) {
           if(primary&&others>=1)return 420;
           return -20;
         }
+        if(a.card==='JTG/121')return dudunsparceOpportunity(state,p,q)>=150?620:-20;
         if(a.card==='TEF/129')return 535;
       }
       if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'){
@@ -1282,6 +1310,7 @@ function actionValue(state, p, q, a, strategy) {
     case 'ability': {
       if(state.format==='standard'){
         if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&a.card==='ASC/159')return p.deck.length>=3?1450:p.deck.length===2?360:-20;
+        if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&a.card==='ASC/142')return p.deck.length>=4?1550:-20;
         if(strategy!=='easy'&&a.card==='ASC/159')return p.deck.length>=2?1450:p.deck.length?320:-20;
         if(p.deckId==='mega-lucario'&&strategy!=='easy'){
           if(a.card==='MEG/74')return p.deck.length>=4&&(state.attached||p.hand.filter(basicEnergy).length>=2||p.active&&candidateId(p.active)==='MEG/77'&&!missingEnergy(p.active,'F',state))?1350:220;
@@ -1712,6 +1741,16 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(prompt==='crispinAttach')return id?score(id,selected.find(e=>e!==id)):0;
       if(prompt==='crispinDestination')return option.destination==='field'?100:0;
       if(prompt==='accelerate'&&u&&context.energies?.length)return boxEnergyPairValue(state,p,q,u,context.energies[0],selected[0]);
+    }
+    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&context?.rosa){
+      const score=(u,e)=>missingEnergy(u,'RP',state)-missingEnergy({...u,energy:[...u.energy,e]},'RP',state);
+      if(prompt==='accelerate'&&u){
+        const pool=context.energies??[];
+        const gap=missingEnergy(u,'RP',state);
+        const after=Math.min(gap,...pool.flatMap((e,i)=>[missingEnergy({...u,energy:[...u.energy,e]},'RP',state),...pool.filter((_,j)=>i!==j).map(f=>missingEnergy({...u,energy:[...u.energy,e,f]},'RP',state))]));
+        return (gap-after)*100+(gap>0&&after===0?180:0)+(u===p.active?20:0);
+      }
+      if(prompt==='recoverEnergy'&&context.target)return id?score(context.target,id)*100-10:0;
     }
     if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&context?.crispin){
       const selected=context.selected??[];
