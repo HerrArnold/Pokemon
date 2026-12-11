@@ -892,6 +892,19 @@ function boxSupporterValue(state,p,q,id){
   if(rule==="Ciphermaniac's Codebreaking")return candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&!p.hand.some(energy)?340:75;
   return 60;
 }
+function alakazamRecoveryValue(state,p,q,id){
+  if(id==='MEE/13'){
+    const patch=p.hand.includes('PFL/94')&&benched(p).some(u=>alakazamPatchPlan(state,p,q,u)>100);
+    if(state.attached)return 0;
+    if(p.hand.some(energy))return 30;
+    const ready=field(p).some(u=>['MEG/54','TWM/80','MEG/55','MEG/56','JTG/56'].includes(candidateId(u))&&missingEnergy(u,candidateId(u)==='JTG/56'?'PC':'P',state)>0);
+    return ready?(patch&&p.discard.filter(x=>x===id).length===1?110:250):50;
+  }
+  if(!pokemon(id))return 0;
+  const value=alakazamSearchValue(state,p,q,id)??0;
+  const compatible=field(p).some(u=>nextStage(p,u)===id&&!p.hand.includes(id));
+  return value+(compatible?65:0);
+}
 function alakazamSearchValue(state,p,q,id){
   const units=field(p),copies=p.hand.filter(x=>x===id).length;
   const count=ids=>units.filter(u=>ids.includes(candidateId(u))).length;
@@ -1800,7 +1813,28 @@ function trainerValue(state, p, q, a, strategy) {
       if(rule==='Dawn')return needsAttacker||missingStage||candy?480:reset&&hand>=10?260:hand<=12?340:210;
       if(rule==='Hilda')return energyNeeded&&(missingStage||candy)?570:energyNeeded?505:missingStage||candy?440:hand<=10?290:reset?90:-10;
       if(rule==='Poké Pad')return needsEvolution||needsAttacker?370:room>0&&field(p).filter(u=>['Abra','Kadabra','Alakazam'].includes(cardOf(u).species)).length<2?320:-10;
-      if(rule==='Night Stretcher')return p.discard.some(id=>field(p).some(u=>nextStage(p,u)===id))?420: hand<12&&p.discard.some(id=>pokemon(id)||basicEnergy(id))?245:-10;
+      if(rule==='Night Stretcher'){
+        const best=Math.max(0,...p.discard.filter(id=>pokemon(id)||basicEnergy(id)).map(id=>alakazamRecoveryValue(state,p,q,id)));
+        return best>=220?550:best>=130?380:best>=80?240:-20;
+      }
+      if(rule==='Sacred Ash'){
+        const lost=p.discard.filter(pokemon);
+        const core=lost.filter(id=>['MEG/54','TWM/80','MEG/55','MEG/56','JTG/120','TEF/129'].includes(id));
+        const depleted=remainingPublicCopies(state,p,'MEG/56')===0&&!units.some(u=>candidateId(u)==='MEG/56')&&lost.includes('MEG/56');
+        if(!lost.length)return -20;
+        if(p.deck.length<=2)return 1400;
+        if(depleted||core.length>=4)return 580;
+        if(p.deck.length<=5&&lost.length>=2)return 650;
+        return core.length>=3&&p.deck.length<=12?340:-20;
+      }
+      if(rule==='Special Red Card'){
+        const n=q.hand.length;
+        const draw=Math.min(q.prizes.length,3);
+        if(n<=draw+1)return -20;
+        const target=q.deckId==='alakazam-clefairy';
+        const threat=target&&units.some(u=>remainingHp(state,u)<=n*20);
+        return (n-draw)*35+(threat?260:0)+(q.prizes.length<=2?80:0);
+      }
       if(rule==='Judge'||rule==="Professor's Research"||rule==="Lillie's Determination")return hand>=7?-50:285;
     }
     if(p.deckId==='basic-box'&&strategy!=='easy'&&rule==="Ciphermaniac's Codebreaking"&&p.active&&candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&p.deck.length>=4&&hand<=4&&!state.attached&&!p.hand.some(energy))return 1750;
@@ -2287,6 +2321,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     }
     if (prompt === 'discardAttached' || prompt === 'transferAttached') return cards[id].kind === 'Special Energy' ? 20 : 5;
     return 36 - chooseCard(state, p, q, id, strategy);
+  }
+  if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+    if(prompt==='recover'&&id)return alakazamRecoveryValue(state,p,q,id);
+    if(prompt==='recycle')return option.kind==='pass'?0:20+Math.max(0,alakazamSearchValue(state,p,q,id)??0)+(['MEG/54','TWM/80','MEG/55','MEG/56','JTG/120','TEF/129'].includes(id)?100:0);
   }
   if (prompt === 'recycle') return option.kind === 'pass' ? 4 : chooseCard(state, p, q, id, strategy) + 22;
   if (prompt === 'searchHand' || prompt === 'recover' || prompt === 'recon' || prompt === 'recoverEnergy') {
