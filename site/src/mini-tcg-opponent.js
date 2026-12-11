@@ -551,7 +551,7 @@ function slowkingBenchValue(state,p,q,id){
   const room=p.bench.filter(u=>!u).length;
   const reserve=Math.max(0,2-lines);
   if(id==='SCR/57')return lines<2?310:lines===2&&room>1?190:-20;
-  if(id==='SSP/76')return count(id)?-20:units.some(u=>candidateId(u)==='MEG/104')?lines===0?250:340:180;
+  if(id==='SSP/76')return count(id)?-20:units.some(u=>candidateId(u)==='MEG/104')?lines<2?250:340:180;
   if(id==='MEG/104')return !count(id)&&room>reserve?165:-20;
   if(id==='POR/62')return !count(id)&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?150:-20;
   if(id==='ASC/142')return !count(id)&&room>reserve&&p.hand.length<=4?120:-20;
