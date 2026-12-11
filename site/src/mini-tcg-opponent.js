@@ -198,6 +198,17 @@ function zoroarkGustValue(state,p,q,target){
  }
  return Math.min(raw,hp)*.4+denial*.2;
 }
+function lucarioGustValue(state,p,q,target){
+ const enemy={...q,active:target,bench:q.bench.map(v=>v===target?q.active:v)};
+ const board={...state,players:state.players.map(v=>v.index===q.index?enemy:v)};
+ const hp=remainingHp(board,target),raw=guaranteedAttackDamage(board,p,enemy,p.active);
+ const prize=boxAttackPrizes(board,target),denial=engineDenialValue(board,enemy,target);
+ if(raw>=hp){
+   if(prize>=p.prizes.length)return 10000;
+   return 250+prize*100+denial+boxPrizeRoute(board,p,enemy,target)+Math.min(100,target.energy.length*25);
+ }
+ return Math.min(raw,hp)*.4+denial*.2;
+}
 function standardGustValue(state,p,q,u){
   if(!p.active||!q.active)return -30;
   const target=u??q.active;
@@ -205,6 +216,7 @@ function standardGustValue(state,p,q,u){
   if(p.deckId==='hydrapple')return hydrappleGustValue(state,p,q,target);
   if(p.deckId==='mega-excadrill')return excadrillGustValue(state,p,q,target);
   if(p.deckId==='ns-zoroark')return zoroarkGustValue(state,p,q,target);
+  if(p.deckId==='mega-lucario')return lucarioGustValue(state,p,q,target);
   const hp=remainingHp(state,target),prizes=p.deckId==='basic-box'?boxAttackPrizes(state,target):(cardOf(target).prizeValue??1);
   const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
   if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(p.deckId==='basic-box'?boxPrizeRoute(state,p,q,target):prizeRouteValue(p,q,target));
@@ -2015,6 +2027,10 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&q.active&&!p.active.confused){
+        const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
+        if(raw>=remainingHp(state,q.active)&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 20000;
+      }
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&q.active&&!p.active.confused){
         const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
         if(raw>=remainingHp(state,q.active)&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 20000;
@@ -2090,6 +2106,7 @@ function trainerValue(state, p, q, a, strategy) {
     if(strategy!=='easy'&&['Boss\'s Orders','Counter Catcher'].includes(rule)&&p.active&&q.active){
       const current=standardGustValue(state,p,q,q.active);
       const best=Math.max(-Infinity,...benched(q).map(u=>standardGustValue(state,p,q,u)));
+      if(p.deckId==='mega-lucario'&&best>=10000&&current<10000)return 10000;
       if(best>=350&&best>current+20)return Math.min(950,420+best-current);
       if(p.deckId==='basic-box'&&current<350&&best>current+70&&benched(q).some(u=>wellspringTrapValue(state,p,q,u)>=140))return 460;
       if(current>=350)return -20;
