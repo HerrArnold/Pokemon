@@ -856,6 +856,19 @@ function hydrappleBenchValue(state,p,q,id){
  return -20;
 }
 
+function zoroarkSwitchValue(state,p,q,u,poison=false){
+ if(!p.active||!q.active||!u)return -100;
+ const next={...u,poison:poison||u.poison,turnEffects:[]};
+ const previous={...p.active,poison:false,confused:false,asleep:false,paralyzed:false,turnEffects:[]};
+ const own={...p,active:next,bench:p.bench.map(v=>v===u?previous:v)};
+ const board={...state,players:state.players.map(v=>v.index===p.index?own:v)};
+ const raw=guaranteedAttackDamage(board,own,q,next);
+ const before=guaranteedAttackDamage(state,p,q,p.active);
+ const hp=remainingHp(state,q.active);
+ if(raw>=hp&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 10000;
+ const danger=publicThreat(board,q,next)>=remainingHp(board,next)-(poison?10:0);
+ return Math.min(raw,hp)-Math.min(before,hp)+(raw>=hp&&before<hp?220:0)-(poison?10:0)-(danger?45:0)-(before>=hp&&raw<hp?220:0);
+}
 function zoroarkCopyValue(state,p,q,attacker,template,index,damageOnly=false){
  const attack=cardOf(template).attacks[index];
  if(!attack||!q.active)return 0;
@@ -1697,10 +1710,8 @@ function actionValue(state, p, q, a, strategy) {
           if(a.card==='ASC/142')return p.deck.length>=4?1080:-20;
           if(a.card==='TWM/95')return 430;
           if(a.card==='SFA/39') {
-            const ready=benched(p).filter(u=>cardOf(u).type==='Darkness'&&candidateId(u)!=='SFA/39'&&!missingEnergy(u,'DD',state));
-            const best=Math.max(0,...ready.map(u=>bestAttack(state,p,q,u,{moved:true})+(u.tool==='PRE/95'?40:0)));
-            const current=bestAttack(state,p,q,p.active);
-            return best>current+35?490:-30;
+            const best=Math.max(-100,...benched(p).filter(u=>cardOf(u).type==='Darkness'&&candidateId(u)!=='SFA/39').map(u=>zoroarkSwitchValue(state,p,q,u,true)));
+            return best>=10000?1900:best>45?500+Math.min(250,best):-30;
           }
         }
         if(p.deckId==='slowking'&&strategy!=='easy'){
@@ -2371,11 +2382,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       const future=evolution?cards[evolution].attacks.some(a=>a.cost.length>=2):false;
       return (before-after)*1.5+(u===q.active?65:0)+(future?35:0)+u.energy.length*3;
     }
-    if(p.deckId==='ns-zoroark'&&strategy!=='easy'&&prompt==='moveCountersFrom'&&u){
-      const heal=Math.min(30,u.damage),hp=remainingHp(state,u),threat=publicThreat(state,q,u);
-      return heal*2+(threat>=hp&&threat<hp+heal?150:0)+(u===p.active?30:0);
-    }
-    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'){
+    if(['ns-zoroark','dragapult-hammers'].includes(p.deckId)&&strategy!=='easy'){
       const score=(from,to)=>Math.max(-1000,...Array.from({length:Math.min(3,Math.floor(from.damage/10))},(_,i)=>adrenaTransferValue(state,p,q,from,to,(i+1)*10)));
       if(prompt==='moveCountersFrom'&&u)return Math.max(-1000,...field(q).map(v=>score(u,v)));
       if(prompt==='moveCountersTo'&&u&&context?.adrena)return score(context.from,u);
@@ -2530,6 +2537,9 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
     if (!u) return -1;
+    if(prompt==='switch'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&p.active&&q.active)
+      return zoroarkSwitchValue(state,p,q,u,Boolean(field(p).some(v=>candidateId(v)==='SFA/39')&&cardOf(u).type==='Darkness'));
+
     if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&q.active){
       const raw=guaranteedAttackDamage(state,p,q,u),hp=remainingHp(state,q.active);
       const price=boxAttackPrizes(state,u);
