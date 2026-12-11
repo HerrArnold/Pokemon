@@ -1003,7 +1003,7 @@ function slowkingBenchValue(state,p,q,id){
   if(id==='MEG/104')return !count(id)&&room>reserve?165:-20;
   if(id==='POR/62')return !count(id)&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?150:-20;
   if(id==='ASC/142')return !count(id)&&room>reserve&&p.hand.length<=4?120:-20;
-  if(id==='JTG/56')return !count(id)&&room>reserve&&field(q).some(u=>cardOf(u).type==='Dragon')?115:-20;
+  if(id==='JTG/56')return !count(id)&&room>reserve&&field(q).some(u=>cardOf(u).type==='Dragon')?290:-20;
   if(id==='TWM/95'){
     const plan=remainingPublicCopies(state,p,'POR/52')>0&&field(q).some(u=>remainingHp(state,u)>=180);
     return !count(id)&&room>reserve?(plan?170:85):-20;
@@ -1201,6 +1201,13 @@ function chooseCard(state, player, opponent, id, strategy) {
   if(state.format==='standard'&&player.deckId==='slowking'&&strategy!=='easy'){
     const lines=fieldCards.filter(u=>['SCR/57','SCR/58'].includes(candidateId(u)));
     const basics=lines.filter(u=>candidateId(u)==='SCR/57').length;
+    const copyUser=lines.find(u=>candidateId(u)==='SCR/58'&&academyCopyReady(state,{...player,active:u}));
+    if(copyUser&&opponent.active&&(state.stadium?.id==='SFA/54'||player.hand.includes('SFA/54'))&&!state.usedStadium?.has('SFA/54')&&pokemon(id)&&!c.ruleBox){
+      const projected={...player,active:copyUser};
+      const current=Math.max(0,...player.hand.map(x=>slowkingTemplateValue(state,projected,opponent,x)),slowkingTemplateValue(state,projected,opponent,player.knownTop?.[0]));
+      const value=slowkingTemplateValue(state,projected,opponent,id);
+      if(value>=160&&value>current+100)return 400+Math.min(300,value*.3);
+    }
     if(id==='SCR/58')return basics>duplicates?310-duplicates*40:55-duplicates*35;
     if(id==='SCR/57')return lines.length+duplicates<2?280-duplicates*30:lines.length+duplicates<3&&player.bench.filter(u=>!u).length>1?155-duplicates*25:35-duplicates*20;
     if(id==='MEE/13'||id==='POR/88'||id==='TWM/166'){
@@ -1365,7 +1372,10 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       const ready=field(player).some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,'PC',state));
       points+=cards[id].type==='Darkness'&&!unit.energy.some(e=>providesMiniEnergy(unit,e,'D'))?(damaged&&ready?245:ready?180:100):-180;
     }else if(cid==='JTG/56'&&field(opponent).some(u=>cardOf(u).type==='Dragon')){
-      points+=gap('PC')>0?90:-180;
+      const ready=missingEnergy(withEnergy,'PC',state)===0;
+      const ko=opponent.active&&bestAttack(state,player,opponent,withEnergy,{moved:true})>=remainingHp(state,opponent.active);
+      const mainReady=field(player).some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,'PC',state));
+      points+=gap('PC')>0?90+(ready&&ko&&!mainReady?240:0)+(!mainReady?45:0):-180;
     }else points-=180;
   }
   if(state.format==='standard'&&player.deckId==='basic-box'&&strategy!=='easy'){
@@ -2187,8 +2197,13 @@ function trainerValue(state, p, q, a, strategy) {
       const needBasic=room>0&&lines.length+p.hand.filter(id=>id==='SCR/57').length<2;
       const needEnergy=lines.some(u=>missingEnergy(u,'PC',state)>0);
       if(rule==="Ciphermaniac's Codebreaking"&&p.active&&candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&p.deck.length>=3&&(needEvolution||needBasic||needEnergy&&!p.hand.some(energy)))return 1800;
-      if(rule==='Poké Pad')return needEvolution?680:needBasic?620:280;
-      if(rule==='Ultra Ball')return needEvolution?610:needBasic?560:hand>=5?180:-15;
+      const copyUser=lines.find(u=>candidateId(u)==='SCR/58'&&academyCopyReady(state,{...p,active:u}));
+      const copyPlayer=copyUser?{...p,active:copyUser}:null;
+      const canPrepare=copyPlayer&&(state.stadium?.id==='SFA/54'||p.hand.includes('SFA/54'))&&!state.usedStadium?.has('SFA/54');
+      const current=canPrepare?Math.max(0,...p.hand.map(id=>slowkingTemplateValue(state,copyPlayer,q,id)),slowkingTemplateValue(state,copyPlayer,q,p.knownTop?.[0])):0;
+      const missingTemplate=canPrepare&&Object.keys(deckLists[p.deckId]).some(id=>pokemon(id)&&!cards[id].ruleBox&&remainingPublicCopies(state,p,id)>p.hand.filter(x=>x===id).length&&slowkingTemplateValue(state,copyPlayer,q,id)>=Math.max(160,current+100));
+      if(rule==='Poké Pad')return missingTemplate?740:needEvolution?680:needBasic?620:280;
+      if(rule==='Ultra Ball')return missingTemplate?710:needEvolution?610:needBasic?560:hand>=5?180:-15;
       if(rule==='Night Stretcher'){
         const academy=state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54');
         const ready=academyCopyReady(state,p);
@@ -2197,7 +2212,7 @@ function trainerValue(state, p, q, a, strategy) {
         if(ready&&academy&&recovered>=160&&recovered>current+40)return 1650;
         return needEvolution&&p.discard.includes('SCR/58')?710:needBasic&&p.discard.includes('SCR/57')?650:needEnergy&&!state.attached&&!p.hand.some(energy)&&p.discard.some(basicEnergy)?600:-10;
       }
-      if(rule==='Wondrous Patch')return benched(p).some(u=>['SCR/57','SCR/58'].includes(candidateId(u))&&missingEnergy(u,'PC',state)>0)&&p.discard.includes('MEE/13')?660: -15;
+      if(rule==='Wondrous Patch')return benched(p).some(u=>['SCR/57','SCR/58','JTG/56'].includes(candidateId(u))&&missingEnergy(u,'PC',state)>0)&&p.discard.includes('MEE/13')?660: -15;
       if(rule==='Crispin'&&needEnergy&&!state.attached)return 510;
       if(rule==="Ciphermaniac's Codebreaking"&&academyCopyReady(state,p)){
         const prepared=slowkingTemplateValue(state,p,q,p.knownTop?.[0]);
@@ -2362,6 +2377,11 @@ function trainerValue(state, p, q, a, strategy) {
       return -3;
     }
     case 'Switch':
+      if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&p.active&&q.active){
+        const current=slowkingPreparedValue(state,p,q,p.active);
+        const best=Math.max(0,...benched(p).map(u=>slowkingPreparedValue(state,p,q,u)));
+        if(best>=160&&best>current+100&&hasMiniTurnEffect(p.active,'retreatLock',state.turn))return 800;
+      }
       if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&p.active&&q.active){
         const value=Math.max(-1000,...benched(p).map(u=>lucarioRotationValue(state,p,q,u)));
         return value>=10000?1800:value>45?460+Math.min(160,value*.4):-20;
