@@ -1,0 +1,28 @@
+name: Slowking diagnostic gauntlet K
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/slowking-diagnostics.yml'
+jobs:
+  diagnosis:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['0-3','1-3','2-3','3-4','3-5','3-6','3-7']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Smoke test and collect diagnostics
+        run: |
+          node scripts/slowking-diagnostics.mjs 2 "${{ matrix.pair }}" > smoke.json
+          node scripts/slowking-diagnostics.mjs 400 "${{ matrix.pair }}" > diagnostic-${{ matrix.pair }}.json
+          node --input-type=module -e 'import fs from "node:fs";const d=JSON.parse(fs.readFileSync(process.argv[1]));console.log("SLOWKING_K_SUMMARY "+JSON.stringify(d.rows.map(({games,coverage,...r})=>({...r,gameCount:games.length}))));' diagnostic-${{ matrix.pair }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diagnostic-${{ matrix.pair }}
+          path: diagnostic-${{ matrix.pair }}.json
+          if-no-files-found: error
