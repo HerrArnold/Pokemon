@@ -1,0 +1,44 @@
+name: Lucario staged policy comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/mega-lucario-policy-comparison.yml'
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            ref: 85342905473d431cfbb1436f37fe19fd5344a044
+          - variant: baseline
+            ref: 6e313f84b4c66ba01cbec725b5974b4dc02be23d
+          - variant: baseline
+            ref: c713a29f03d5559ce33233036e29a8d3204977af
+          - variant: baseline
+            ref: d29d5c45ed0c7e353d32a4dd61511b064a930fac
+          - variant: baseline
+            ref: a4ec99b4d1c69e609435de8af73e0289509f9648
+          - variant: baseline
+            ref: b0fe886f40ff703c5bcf97c0ce17c36283844bf4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run comparison group
+        run: |
+          if [ "${{ matrix.ref }}" != current ]; then
+            sed -i "s/const baselineRef = '[^']*'/const baselineRef = '${{ matrix.ref }}'/" scripts/slowking-policy-comparison.mjs
+          fi
+          node scripts/slowking-policy-comparison.mjs 200 "" ${{ matrix.variant }} mega-lucario > mega-lucario-${{ matrix.ref }}.json
+          node --input-type=module -e 'import fs from "node:fs";const d=JSON.parse(fs.readFileSync(process.argv[1]));const rows=d.rows.map(r=>{const i=r.decks.indexOf("mega-lucario");return {opponent:r.decks[1-i],wins:r.wins[i],losses:r.wins[1-i],ties:r.ties,games:r.games.length,byFirst:r.byFirst,reasons:r.reasons}});console.log("LUCARIO_SUMMARY "+JSON.stringify({variant:d.variant,ref:process.argv[2],total:d.total,rows}));' mega-lucario-${{ matrix.ref }}.json ${{ matrix.ref }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mega-lucario-${{ matrix.ref }}
+          path: mega-lucario-${{ matrix.ref }}.json
+          if-no-files-found: error
