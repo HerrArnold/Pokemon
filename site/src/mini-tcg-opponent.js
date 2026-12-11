@@ -571,7 +571,7 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
       if (!index && bench.length < 3 && player.deck.length) bonus = bench.length === 0 ? 57 : 29;
       break;
   }
-  if(damageOnly&&id==='MEG/56')return base;
+  if(id==='MEG/56')return alakazamCounterDamage(state,player,target);
   if(id==='TWM/112')options={ignoreWeakness:true,ignoreResistance:true,ignoreTargetEffects:true};
   return damageAmount(state, unit, target, base, options) + (damageOnly?0:bonus-penalty);
 }
@@ -805,6 +805,19 @@ function basicBoxBenchValue(state,p,q,id){
   return -20;
 }
 
+function alakazamCounterDamage(state,p,target){
+  if(!target||hasMiniTurnEffect(target,'attackProtection',state.turn)||target.energy.includes('TEF/161')||(cardOf(target).type==='Fighting'&&target.energy.includes('POR/87')))return 0;
+  return p.hand.length*20;
+}
+function clefairyOpportunity(state,p,q){
+  const targets=field(q);
+  const dragon=targets.some(u=>cardOf(u).type==='Dragon');
+  const protectedTarget=targets.some(u=>u.energy.includes('TEF/161')||(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87'))||hasMiniTurnEffect(u,'attackProtection',state.turn));
+  const ready=field(p).some(u=>candidateId(u)==='MEG/56'&&!missingEnergy(u,'P',state));
+  const patch=p.hand.includes('PFL/94')&&p.discard.includes('MEE/13');
+  const insufficient=q.active&&alakazamCounterDamage(state,p,q.active)<remainingHp(state,q.active);
+  return (dragon?110:0)+(protectedTarget?110:0)+(!ready?45:0)+(insufficient?35:0)+(patch?45:0)+(p.hand.includes('JTG/151')?25:0);
+}
 function alakazamBenchValue(state,p,q,id){
   const units=field(p);
   const lines=units.filter(u=>['Abra','Kadabra','Alakazam'].includes(cardOf(u).species)).length;
@@ -813,7 +826,7 @@ function alakazamBenchValue(state,p,q,id){
   const reserve=Math.max(0,2-lines)+Math.max(0,1-draw);
   if(['MEG/54','TWM/80'].includes(id))return lines<2?180-lines*15:lines===2&&room>1?90:-20;
   if(id==='JTG/120')return draw===0?155:draw===1&&room>Math.max(0,2-lines)?110:-20;
-  if(id==='JTG/56')return !units.some(u=>candidateId(u)===id)&&room>reserve&&field(q).some(u=>cardOf(u).type==='Dragon')?175:-20;
+  if(id==='JTG/56'){const n=units.filter(u=>candidateId(u)===id).length;const value=clefairyOpportunity(state,p,q);return room>reserve&&n===0&&value>=75?Math.min(190,value+20):room>reserve+1&&n===1&&value>=220?110:-20;}
   if(id==='SFA/40')return !units.some(u=>candidateId(u)===id)&&room>reserve&&state.turn>0?45:-20;
   if(id==='ASC/142')return !units.some(u=>candidateId(u)===id)&&room>reserve&&p.hand.length<=4?70:-20;
   return -20;
@@ -1038,7 +1051,7 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       if(id==='POR/88'&&gap('P')>0)points+=25;
     }else if(cid==='JTG/56'){
       const dragons=field(opponent).some(u=>cardOf(u).type==='Dragon');
-      if(gap('PC')>0)points+=dragons?145:30;
+      if(gap('PC')>0)points+=Math.min(175,25+clefairyOpportunity(state,player,opponent)*.65);
       else points-=250;
       if(dragons&&opponent.active&&cardOf(opponent.active).type==='Dragon'&&missingEnergy(withEnergy,'PC',state)===0)points+=80;
     }else if(cid==='JTG/121'){
@@ -1539,8 +1552,8 @@ function actionValue(state, p, q, a, strategy) {
         const hp=remainingHp(state,q.active);
         const ready=!p.active.confused&&!p.active.asleep&&!p.active.paralyzed;
         if(after>=hp&&(!ready||current<hp))return 470;
-        if(ready&&current>=hp&&after>=hp&&(cardOf(p.active).prizeValue??1)<(cardOf(a.target).prizeValue??1))return -20;
-        if(after>=hp&&current>=hp&&(cardOf(a.target).prizeValue??1)<(cardOf(p.active).prizeValue??1))return 420;
+        if(ready&&current>=hp&&after>=hp&&boxAttackPrizes(state,p.active)<boxAttackPrizes(state,a.target))return -20;
+        if(after>=hp&&current>=hp&&boxAttackPrizes(state,a.target)<boxAttackPrizes(state,p.active))return 420;
       }
       const blocked = hasMiniTurnEffect(p.active, 'attackLock', state.turn) || p.active.confused;
       const cost = a.payment.length;
@@ -1678,6 +1691,12 @@ function trainerValue(state, p, q, a, strategy) {
       if(rule==="Lillie's Determination"||rule==='Judge')return hand<=3?360:hand<=5?220:-20;
     }
     if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+      if(rule==='Wondrous Patch'){
+        if(!p.discard.includes('MEE/13'))return -20;
+        const targets=benched(p).filter(u=>cardOf(u).type==='Psychic'&&['MEG/54','TWM/80','MEG/55','MEG/56','JTG/56'].includes(candidateId(u)));
+        const value=Math.max(0,...targets.map(u=>attachmentValue(state,p,q,u,'MEE/13',strategy)));
+        return value>80?350+Math.min(230,value): -20;
+      }
       const needsEvolution=field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)));
       const needsAttacker=!field(p).some(u=>['MEG/54','TWM/80','MEG/55','MEG/56'].includes(candidateId(u)));
       if(rule==='Ultra Ball')return needsEvolution||needsAttacker?320:-15;
@@ -2214,10 +2233,10 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
     let score = choiceValue(state, p, q, decision.prompt, option, strategy, decision.context);
     if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&decision.prompt==='action'&&p.active&&q.active&&candidateId(p.active)==='MEG/56'&&!p.active.asleep&&!p.active.paralyzed&&!p.active.confused&&!missingEnergy(p.active,'P',state)&&decision.options.some(a=>a.kind==='attack'&&a.card==='MEG/56')){
       const hp=remainingHp(state,q.active);
-      const damage=damageAmount(state,p.active,q.active,p.hand.length*20);
+      const damage=alakazamCounterDamage(state,p,q.active);
       if(damage>=hp){
         if(option.kind==='attack'&&option.card==='MEG/56')score=Math.max(score, (cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:480);
-        else if(['bench','attach','tool','stadium'].includes(option.kind)&&damageAmount(state,p.active,q.active,Math.max(0,p.hand.length-1)*20)<hp)score=-30;
+        else if(['bench','attach','tool','stadium'].includes(option.kind)&&Math.max(0,damage-20)<hp)score=-30;
         else if(option.kind==='play'&&['Ultra Ball','Judge',"Professor's Research","Lillie's Determination"].includes(cards[option.card]?.rule))score=-30;
       }
     }
