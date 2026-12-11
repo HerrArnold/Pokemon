@@ -2189,7 +2189,14 @@ function trainerValue(state, p, q, a, strategy) {
       if(rule==="Ciphermaniac's Codebreaking"&&p.active&&candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&p.deck.length>=3&&(needEvolution||needBasic||needEnergy&&!p.hand.some(energy)))return 1800;
       if(rule==='Poké Pad')return needEvolution?680:needBasic?620:280;
       if(rule==='Ultra Ball')return needEvolution?610:needBasic?560:hand>=5?180:-15;
-      if(rule==='Night Stretcher')return needEvolution&&p.discard.includes('SCR/58')?710:needBasic&&p.discard.includes('SCR/57')?650:needEnergy&&!state.attached&&!p.hand.some(energy)&&p.discard.some(basicEnergy)?600: -10;
+      if(rule==='Night Stretcher'){
+        const academy=state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54');
+        const ready=academyCopyReady(state,p);
+        const current=Math.max(0,slowkingTemplateValue(state,p,q,p.knownTop?.[0]),...p.hand.map(id=>slowkingTemplateValue(state,p,q,id)));
+        const recovered=Math.max(0,...p.discard.filter(id=>pokemon(id)&&!cards[id].ruleBox).map(id=>slowkingTemplateValue(state,p,q,id)));
+        if(ready&&academy&&recovered>=160&&recovered>current+40)return 1650;
+        return needEvolution&&p.discard.includes('SCR/58')?710:needBasic&&p.discard.includes('SCR/57')?650:needEnergy&&!state.attached&&!p.hand.some(energy)&&p.discard.some(basicEnergy)?600:-10;
+      }
       if(rule==='Wondrous Patch')return benched(p).some(u=>['SCR/57','SCR/58'].includes(candidateId(u))&&missingEnergy(u,'PC',state)>0)&&p.discard.includes('MEE/13')?660: -15;
       if(rule==='Crispin'&&needEnergy&&!state.attached)return 510;
       if(rule==="Ciphermaniac's Codebreaking"&&academyCopyReady(state,p)){
@@ -2815,6 +2822,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(prompt==='recycle')return option.kind==='pass'?0:20+Math.max(0,alakazamSearchValue(state,p,q,id)??0)+(['MEG/54','TWM/80','MEG/55','MEG/56','JTG/120','TEF/129'].includes(id)?100:0);
   }
   if (prompt === 'recycle') return option.kind === 'pass' ? 4 : chooseCard(state, p, q, id, strategy) + 22;
+  if(prompt==='recover'&&state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&id&&academyCopyReady(state,p)&&state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54')){
+    const current=Math.max(0,slowkingTemplateValue(state,p,q,p.knownTop?.[0]),...p.hand.map(x=>slowkingTemplateValue(state,p,q,x)));
+    const recovered=slowkingTemplateValue(state,p,q,id);
+    if(recovered>=160&&recovered>current+40)return 1000+recovered;
+  }
   if (prompt === 'searchHand' || prompt === 'recover' || prompt === 'recon' || prompt === 'recoverEnergy') {
     return option.kind === 'pass' ? 0 : chooseCard(state, p, q, id, strategy);
   }
