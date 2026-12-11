@@ -1,0 +1,44 @@
+name: Alakazam staged policy comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/alakazam-policy-comparison.yml'
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            ref: 2d2bbe01979e3557d89fbdc98a4c62d169058334
+          - variant: baseline
+            ref: 0123bb52557788179b90df1adcdcdf886f94abc6
+          - variant: baseline
+            ref: 5ebc609878d1d2561ec5df7420cea8a43ad4a877
+          - variant: baseline
+            ref: 15491e7300873772d4e17fc4b73fdacb299ffa02
+          - variant: baseline
+            ref: 53e0789bc9da2d3eaf3d6b7e3c743a2ffeb6f146
+          - variant: baseline
+            ref: e72702eeef6274c92e4d9fa21036e5b3e857fd61
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run comparison group
+        run: |
+          if [ "${{ matrix.ref }}" != current ]; then
+            sed -i "s/const baselineRef = '[^']*'/const baselineRef = '${{ matrix.ref }}'/" scripts/slowking-policy-comparison.mjs
+          fi
+          node scripts/slowking-policy-comparison.mjs 200 "" ${{ matrix.variant }} alakazam-clefairy > alakazam-clefairy-${{ matrix.ref }}.json
+          node --input-type=module -e 'import fs from "node:fs";const d=JSON.parse(fs.readFileSync(process.argv[1]));const rows=d.rows.map(r=>{const i=r.decks.indexOf("alakazam-clefairy");return {opponent:r.decks[1-i],wins:r.wins[i],losses:r.wins[1-i],ties:r.ties,games:r.games.length,byFirst:r.byFirst,reasons:r.reasons}});console.log("ALAKAZAM_SUMMARY "+JSON.stringify({variant:d.variant,ref:process.argv[2],total:d.total,rows}));' alakazam-clefairy-${{ matrix.ref }}.json ${{ matrix.ref }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alakazam-clefairy-${{ matrix.ref }}
+          path: alakazam-clefairy-${{ matrix.ref }}.json
+          if-no-files-found: error
