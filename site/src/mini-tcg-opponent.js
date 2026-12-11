@@ -1283,21 +1283,33 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
     const cid=candidateId(unit);
     const n=unit.energy.filter(e=>providesMiniEnergy(unit,e,'M')).length;
     const isActive=active(state,unit);
+    const hp=opponent.active?remainingHp(state,opponent.active):Infinity;
     const safe=!opponent.active||publicThreat(state,opponent,unit)<remainingHp(state,unit);
+    const currentKO=isActive&&unready>=hp;
+    const newKO=isActive&&newlyReady>=hp&&!currentKO;
     if(cid==='PBL/65'){
+      const threshold=opponent.active&&damageAmount(state,unit,opponent.active,200)<hp&&damageAmount(state,unit,opponent.active,330)>=hp;
       if(n<3)points+=100+(isActive?45:0);
-      else if(n<5)points+=65+(isActive?25:0)+(n===4&&isActive?180:0);
-      else points-=85;
-      if(isActive&&opponent.active&&newlyReady>=remainingHp(state,opponent.active)&&unready<remainingHp(state,opponent.active))points+=120;
-      if(!safe&&newlyReady<=unready)points-=100;
+      else if(n<5)points+=threshold?100+(isActive?40:0)+(n===4&&isActive?160:0):safe?15:-75;
+      else points-=110;
+      if(currentKO)points-=140;
+      if(newKO)points+=180;
+      if(!safe&&!newKO)points-=85;
     }else if(cid==='PBL/46'){
-      points+=n<3?65: n<5?30:-80;
-      if(!safe)points-=75;
+      points+=n<3?85:n<5&&safe?30:-85;
+      if(!safe&&!newKO)points-=75;
     }else if(cid==='CRI/61'){
-      points+=n<1&&isActive?90:n<4?35:-65;
-    }else if(['TEF/113','TEF/114','BLK/67','ASC/142','DRI/10'].includes(cid)){
-      const immediateKO=isActive&&opponent.active&&newlyReady>=remainingHp(state,opponent.active)&&unready<remainingHp(state,opponent.active);
-      if(!immediateKO)points-=isActive?45:100;
+      points+=n<1?85:n<4?90:-100;
+      if(currentKO)points-=120;
+      if(newKO)points+=150;
+      if(!safe&&!newKO)points-=70;
+    }else if(cid==='TEF/114'){
+      const reserve=player.hand.includes('CRI/61')&&field(player).filter(v=>candidateId(v)==='TEF/114').length>=3;
+      points+=reserve&&safe&&n<4?55:-100;
+      if(newKO)points+=200;
+    }else if(['TEF/113','BLK/67','ASC/142','DRI/10'].includes(cid)){
+      if(!newKO)points-=isActive?45:100;
+      if(!isActive&&n===0&&opponent.deckId==='basic-box'&&field(opponent).some(v=>candidateId(v)==='TWM/64'))points+=35;
     }
   }
   if (id === 'WHT/86' && (!active(state, unit) || newlyReady <= unready || state.turn === 1)) points -= 115;
@@ -1564,6 +1576,14 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'ability': {
       if(state.format==='standard'){
+        if(p.deckId==='mega-excadrill'&&strategy!=='easy'){
+          if(a.card==='BLK/67')return excadrillEvolutionNeed(state,p)>0?1850:60;
+          if(a.card==='TEF/114'){
+            const expected=estimatedDeckHits(p,Math.min(4,p.deck.length),id=>id==='MEE/16');
+            return expected>0?1350+Math.min(250,expected*100):-20;
+          }
+          if(a.card==='ASC/142')return p.deck.length>=4?1750:-20;
+        }
         if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&a.card==='ASC/159')return p.deck.length>=3?1450:p.deck.length===2?360:-20;
         if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&a.card==='ASC/142')return p.deck.length>=4?1550:-20;
         if(strategy!=='easy'&&a.card==='ASC/159')return p.deck.length>=2?1450:p.deck.length?320:-20;
