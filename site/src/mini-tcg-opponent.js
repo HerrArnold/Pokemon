@@ -804,9 +804,12 @@ function slowkingCopyScore(state,p,q,id,index){
   const a=p.active,t=q.active;
   const score=(u,n)=>{const d=damageAmount(state,a,u,n);return Math.min(d,remainingHp(state,u))+(d>=remainingHp(state,u)?110*(cardOf(u).prizeValue??1):0);};
   const bench=benched(q);
-  const counters=state.stadium?.id==='PFL/85'?0:Math.max(0,...bench.map(u=>Math.min(50,remainingHp(state,u))+(remainingHp(state,u)<=50?100*(cardOf(u).prizeValue??1):0)));
-  if(id==='SFA/47')return field(q).map(u=>score(u,110)).sort((x,y)=>y-x).slice(0,3).reduce((x,y)=>x+y,0)-65;
-  if(id==='DRI/78'&&index===1)return Math.max(0,...bench.filter(u=>cardOf(u).ruleBox&&(cardOf(u).prizeValue??1)>=2).map(u=>score(u,210)))-65;
+  const counters=state.stadium?.id==='PFL/85'?0:Math.max(0,...bench.filter(u=>!hasMiniTurnEffect(u,'attackProtection',state.turn)&&!u.energy.includes('TEF/161')&&!(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87'))).map(u=>Math.min(50,remainingHp(state,u))+(remainingHp(state,u)<=50?100*(cardOf(u).prizeValue??1):0)));
+  // Losing all attached energy matters less when a replacement Slowking is ready.
+  const backup=benched(p).some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,cardOf(u).attacks[0].cost,state));
+  const reloadPenalty=backup?35:65+Math.max(0,a.energy.length-2)*20;
+  if(id==='SFA/47')return field(q).map(u=>score(u,110)).sort((x,y)=>y-x).slice(0,3).reduce((x,y)=>x+y,0)-reloadPenalty;
+  if(id==='DRI/78'&&index===1)return Math.max(0,...bench.filter(u=>cardOf(u).ruleBox&&(cardOf(u).prizeValue??1)>=2).map(u=>score(u,210)))-reloadPenalty;
   if(id==='PBL/41')return score(t,100)+counters;
   if(id==='POR/52'&&index===1)return score(t,100)+55-(remainingHp(state,a)<=70?180:45);
   if(id==='CRI/61'&&index===1)return score(t,a.energy.filter(e=>providesMiniEnergy(a,e,'M')).length>=3?300:150);
