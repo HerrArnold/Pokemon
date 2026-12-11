@@ -35,11 +35,14 @@ for(let i=0;i<decks.length;i++)for(let j=i+1;j<decks.length;j++){
  for(let n=0;n<perPair;n++){
   const first=n%2,seed=(0x5eeda11+Math.imul(i*8+j+1,0x9e3779b1)+Math.imul(Math.floor(n/2)+1,0x85ebca6b))>>>0;
   const m=createMiniTcgMatch(ids,{format:'standard',first,random:random(seed)});
-  let steps=0;const recent=[];
+  let steps=0;const recent=[],trace=[];
+  const slow=ids.indexOf('slowking');
+  const snapshot=()=>{const p=m.state.players[slow],q=m.state.players[1-slow];const unit=u=>u?{stack:[...u.stack],energy:[...u.energy],damage:u.damage}:null;return {turn:m.state.turn,active:unit(p.active),bench:p.bench.filter(Boolean).map(unit),hand:[...p.hand],knownTop:[...(p.knownTop??[])],deckSize:p.deck.length,prizes:p.prizes.length,enemyActive:unit(q.active),enemyBench:q.bench.filter(Boolean).map(unit),enemyHandSize:q.hand.length,enemyPrizes:q.prizes.length,stadium:m.state.stadium?.id};};
   while(m.decision){
    if(++steps>4000)throw Error('Decision limit '+JSON.stringify({ids,first,seed,recent}));
    const d=m.decision,index=(variant==='baseline'&&ids[d.player]==='slowking'?baseline:chooseMiniTcgAction)(m.state,d,'pro'),a=d.options[index];
    assert.ok(Number.isInteger(index)&&a,'Invalid decision');
+   if(d.player===slow&&n<10)trace.push({before:snapshot(),prompt:d.prompt,chosen:index,options:d.options.map(o=>({kind:o.kind,card:o.card,attackIndex:o.attackIndex,target:o.target?.stack?.at(-1),targetId:o.target?.id,index:o.index}))});
    recent.push([m.state.turn,d.player,d.prompt,a.kind,a.card]);if(recent.length>12)recent.shift();
    if(d.prompt==='action'){
     const key=[a.kind,a.card??'',a.attackIndex??''].join('/');
@@ -53,7 +56,7 @@ for(let i=0;i<decks.length;i++)for(let j=i+1;j<decks.length;j++){
   if(winner===null){row.ties++;row.byFirst[first].ties++;}
   else {assert.ok(winner===0||winner===1);row.wins[winner]++;row.byFirst[first].wins[winner]++;}
   row.reasons[reason]=(row.reasons[reason]??0)+1;
-  row.games.push({seed,first,winner,reason,turns:m.state.turn,steps,prizes:m.state.players.map(p=>p.prizes.length)});
+  row.games.push({seed,first,winner,reason,turns:m.state.turn,steps,prizes:m.state.players.map(p=>p.prizes.length),...(n<10?{trace}: {})});
  }
  rows.push(row);
 }
