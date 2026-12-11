@@ -355,7 +355,14 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
       break;
     case 'TWM/64':
       if(index===0&&!damageOnly)bonus+=wellspringTrapValue(state,{...player,active:unit},opponent,target)*.65;
-      if(index===1&&unit.energy.length>=3&&benched(opponent).some(u=>damageAmount(state,unit,u,120)>=remainingHp(state,u)))bonus=65;
+      if(index===1&&!damageOnly&&unit.energy.length>=3){
+        const hp=remainingHp(state,target),direct=damageAmount(state,unit,target,100);
+        const activePrizes=direct>=hp?(cardOf(target).prizeValue??1):0;
+        const benchPrizes=Math.max(0,...benched(opponent).map(u=>remainingHp(state,u)>0&&damageAmount(state,unit,u,120)>=remainingHp(state,u)?(cardOf(u).prizeValue??1):0));
+        if(activePrizes+benchPrizes>=player.prizes.length)bonus+=10000;
+        else if(benchPrizes)bonus+=85+60*benchPrizes+activePrizes*45;
+        else if(!activePrizes&&wellspringTrapValue(state,{...player,active:unit},opponent,target)>=140)penalty+=85;
+      }
       break;
     case 'MEG/77': if(index===0)bonus+=Math.min(3,player.discard.filter(e=>basicEnergy(e)&&cards[e].type==='Fighting').length,bench.reduce((n,u)=>n+(['MEG/76','MEG/77'].includes(candidateId(u))?missingEnergy(u,'FF',state):0),0))*35;break;
     case 'MEG/75': base=bench.some(u=>candidateId(u)==='MEG/74')?70:0;options={ignoreWeakness:true,ignoreResistance:true};break;
@@ -1211,6 +1218,7 @@ function actionValue(state, p, q, a, strategy) {
         const hp=remainingHp(state,q.active);
         const currentPrize=cardOf(p.active).prizeValue??1,targetPrize=cardOf(a.target).prizeValue??1;
         const blocked=p.active.confused||p.active.asleep||p.active.paralyzed;
+        if(!blocked&&candidateId(p.active)==='TWM/64'&&wellspringTrapValue(state,p,q,q.active)>=140&&guaranteedAttackDamage(state,p,q,a.target)<hp)return -35;
         if(after>=hp&&(current<hp||blocked))return 475-a.payment.length*20;
         if(after>=hp&&current>=hp&&targetPrize<currentPrize)return 440-a.payment.length*20;
         if(current>=hp&&after>=hp&&targetPrize>currentPrize&&!blocked)return -20;
