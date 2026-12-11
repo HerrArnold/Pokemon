@@ -1,6 +1,6 @@
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
-import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, energyUnits, missingEnergy, pokemon, providesMiniEnergy, remainingHp } from './mini-tcg-match.js';
+import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, energyUnits, missingEnergy, pokemon, providesMiniEnergy, remainingHp, retreatCost } from './mini-tcg-match.js';
 
 import { hasMiniTurnEffect, miniAttackLocked } from './mini-tcg-turn-effects.js';
 
