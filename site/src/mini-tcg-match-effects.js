@@ -147,9 +147,9 @@ export const trainers = {
     yield* finishSearch(r,found);
   }),
   "Rosa's Encouragement": effect(r => r.p.prizes.length > r.q.prizes.length && r.p.discard.some(r.basicEnergy) && r.field(r.p).some(u=>r.cardOf(u).stage===2), function* (r) {
-    const {target} = yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>r.cardOf(u).stage===2));
+    const {target} = yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>r.cardOf(u).stage===2),false,{rosa:true,energies:r.p.discard.filter(r.basicEnergy)});
     for(let i=0;i<2;i++){
-      const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',r.basicEnergy,i>0);
+      const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',r.basicEnergy,i>0,{rosa:true,target,remaining:2-i});
       if(!pick) break;
       r.attach(target,r.remove(r.p.discard,pick.index),'discard');
     }
