@@ -1,0 +1,44 @@
+name: Hydrapple staged policy comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/hydrapple-policy-comparison.yml'
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            ref: e72702eeef6274c92e4d9fa21036e5b3e857fd61
+          - variant: baseline
+            ref: 740403e0194ef0bfb191429d3aae55c39e7ce3ba
+          - variant: baseline
+            ref: 22cf812ef7dd3d3d0db22dbe38a095026bad525f
+          - variant: baseline
+            ref: 5154c1eaf7e09d138f24236f3ff3a3cb710dd69b
+          - variant: baseline
+            ref: 717cb97564ef7f72c4cbdd2c5a911f56751c5e7c
+          - variant: baseline
+            ref: 6890b5b5f45c514ab065c995d563199dad4bea1d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run comparison group
+        run: |
+          if [ "${{ matrix.ref }}" != current ]; then
+            sed -i "s/const baselineRef = '[^']*'/const baselineRef = '${{ matrix.ref }}'/" scripts/slowking-policy-comparison.mjs
+          fi
+          node scripts/slowking-policy-comparison.mjs 200 "" ${{ matrix.variant }} hydrapple > hydrapple-${{ matrix.ref }}.json
+          node --input-type=module -e 'import fs from "node:fs";const d=JSON.parse(fs.readFileSync(process.argv[1]));const rows=d.rows.map(r=>{const i=r.decks.indexOf("hydrapple");return {opponent:r.decks[1-i],wins:r.wins[i],losses:r.wins[1-i],ties:r.ties,games:r.games.length,byFirst:r.byFirst,reasons:r.reasons}});console.log("HYDRAPPLE_SUMMARY "+JSON.stringify({variant:d.variant,ref:process.argv[2],total:d.total,rows}));' hydrapple-${{ matrix.ref }}.json ${{ matrix.ref }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hydrapple-${{ matrix.ref }}
+          path: hydrapple-${{ matrix.ref }}.json
+          if-no-files-found: error
