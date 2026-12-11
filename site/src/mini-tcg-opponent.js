@@ -349,8 +349,10 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
       else {
         const n=field(player).reduce((sum,u)=>sum+u.energy.filter(basicEnergy).length,0);
         const hp=remainingHp(state,target);
-        base=70*Math.min(n,Math.ceil(hp/70));
-        penalty=Math.min(n,Math.ceil(hp/70))*8;
+        const needed=Array.from({length:n},(_,i)=>i+1).find(k=>damageAmount(state,unit,target,k*70)>=hp);
+        const spend=needed??Math.min(n,Math.max(0,n-2));
+        base=70*spend;
+        penalty=spend*(needed?8:18);
       }
       break;
     case 'TWM/64':
@@ -1445,11 +1447,21 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       const loss=(from,i)=>{
         if(!basicEnergy(from.energy[i]))return 10000;
         const stripped={...from,energy:from.energy.filter((_,j)=>i!==j)};
-        return Math.max(0,bestAttack(state,p,q,from)-bestAttack(state,p,q,stripped))+(from===context.attacker?80:0)-(candidateId(from)==='TWM/25'&&from.energy.length>3?40:0);
+        const cid=candidateId(from),e=from.energy[i],type=cards[e].type;
+        const cost={'TEF/123':'LF','TWM/25':'GGG','MEG/104':'CCC','JTG/56':'PC','TWM/64':'WCC','TEF/25':'GGC','SSP/111':'FC','SSP/76':'PPC','SSP/56':'WWC'}[cid];
+        const gap=cost?missingEnergy(stripped,cost,state)-missingEnergy(from,cost,state):0;
+        const copies=field(p).reduce((n,v)=>n+v.energy.filter(x=>cards[x].type===type).length,0);
+        const rare=type!=='Grass'&&copies===1?55:0;
+        return Math.max(0,bestAttack(state,p,q,from)-bestAttack(state,p,q,stripped))+(from===context.attacker?80:0)+gap*75+rare-(cid==='TWM/25'&&from.energy.length>3?40:0);
       };
       if(prompt==='discardEnergyTarget'){
-        if(option.kind==='pass')return enough?10000:-10000;
-        return u?500-Math.min(...u.energy.map((_,i)=>loss(u,i))):-1000;
+        const left=field(p).reduce((n,v)=>n+v.energy.filter(basicEnergy).length,0);
+        const possible=damageAmount(state,context.attacker,context.target,(context.count+left)*70)>=remainingHp(state,context.target);
+        const retaliation=publicThreat(state,q,context.attacker)>=remainingHp(state,context.attacker);
+        const next=damageAmount(state,context.attacker,context.target,(context.count+1)*70);
+        const useful=next>damageAmount(state,context.attacker,context.target,context.count*70);
+        if(option.kind==='pass')return enough||!useful||(!possible&&context.count>0&&left<=2)?10000:-10000;
+        return u?500-Math.min(...u.energy.map((_,i)=>loss(u,i)))+(retaliation&&u===context.attacker?130:0):-1000;
       }
       if(prompt==='discardAttached')return -loss(context.from,option.index);
     }
