@@ -179,6 +179,19 @@ export function matchupAdjustment(state,p,q,option,score){
   return delta;
 }
 export function standardPublicThreat(state,opponent,target){
+  const active=opponent.active;
+  if(!active)return 0;
+  let max=activePublicThreat(state,opponent,target);
+  const canSwitch=matchupHas(state,opponent,c=>['Switch','Switch Cart','Escape Rope'].includes(c?.rule));
+  const freePivot=field(opponent).some(u=>candidateId(u)==='SSP/76')&&cardOf(active).stage===0;
+  const canRetreat=!active.asleep&&!active.paralyzed&&!hasMiniTurnEffect(active,'retreatLock',state.turn+1)&&(retreatCost(active,state)<=active.energy.length||freePivot);
+  if(canSwitch||canRetreat)for(const u of benched(opponent)){
+    const projected={...opponent,active:u,bench:opponent.bench.map(v=>v===u?active:v)};
+    max=Math.max(max,activePublicThreat(state,projected,target));
+  }
+  return max;
+}
+function activePublicThreat(state,opponent,target){
   const source=opponent.active;
   if(!source||source.asleep||source.paralyzed)return 0;
   const board={...state,turn:state.turn+1,players:state.players.map(p=>p.index===target.owner?{...p,active:target}:p)};
@@ -203,6 +216,11 @@ export function standardPublicThreat(state,opponent,target){
         if(candidate===source&&miniAttackLocked(u,i,board.turn)||missingEnergy(u,attack.cost,board))continue;
         let raw=attack.damage,opts={};
         if(cid==='MEG/56'){max=Math.max(max,20*(opponent.hand.length+3));continue;}
+        if(cid==='SCR/58'&&i===0){
+          const possible=Object.keys(deckLists[opponent.deckId]??{}).filter(id=>pokemon(id)&&!cards[id].ruleBox&&id!=='SCR/58'&&remaining(id));
+          if(!matchupHas(state,opponent,c=>c?.rule==='Ciphermaniac\'s Codebreaking'||c?.rule==='Academy at Night')&&state.stadium?.id!=='SFA/54')continue;
+          raw=Math.max(0,...possible.flatMap(id=>cards[id].attacks.map(a=>id==='SFA/47'?110:id==='DRI/78'?0:a.damage)));
+        }
         if(cid==='ASC/160'&&i===1)raw=200;
         if(cid==='MEG/75'){if(!benched(opponent).some(v=>candidateId(v)==='MEG/74'))continue;opts={ignoreWeakness:true,ignoreResistance:true};}
         if(cid==='TWM/112')opts={ignoreWeakness:true,ignoreResistance:true,ignoreTargetEffects:true};
@@ -923,6 +941,7 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'ability': {
       if(state.format==='standard'){
+        if(strategy!=='easy'&&a.card==='ASC/159')return p.deck.length>=2?1450:p.deck.length?320:-20;
         if(p.deckId==='mega-lucario'&&strategy!=='easy'){
           if(a.card==='MEG/74')return p.deck.length>=4&&(state.attached||p.hand.filter(basicEnergy).length>=2||p.active&&candidateId(p.active)==='MEG/77'&&!missingEnergy(p.active,'F',state))?1350:220;
           if(a.card==='ASC/142')return p.deck.length>=4?1300:-20;
