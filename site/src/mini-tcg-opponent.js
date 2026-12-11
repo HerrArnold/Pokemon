@@ -1376,7 +1376,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     }
     if(prompt==='searchTop'&&p.deckId==='slowking'&&strategy!=='easy'&&academyCopyReady(state,p))return id?slowkingTemplateValue(state,p,q,id):-10;
     if(prompt==='topDeck'){
-      if(p.deckId==='slowking'&&strategy!=='easy'&&academyCopyReady(state,p)&&p.hand.some(x=>academyCopyValue(x)>=60))
+      if(p.deckId==='slowking'&&strategy!=='easy'&&academyCopyReady(state,p)&&p.hand.some(x=>slowkingTemplateValue(state,p,q,x)>=60))
         return id?slowkingTemplateValue(state,p,q,id):-10;
       return id?Math.max(academyCopyReady(state,p)?academyCopyValue(id)+10:0,academyProtectValue(state,p,q,id),1):-5;
     }
