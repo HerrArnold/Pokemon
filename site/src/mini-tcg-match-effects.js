@@ -527,8 +527,8 @@ export const attacks = {
     }
   }, function* (r, a, t, n) {
     const eligible = a.energy.filter(id => r.providesEnergy(a, id, 'M'));
-    const use = eligible.length >= 3 && (yield* r.choose(r.p, 'metalHammer', [{ kind: 'confirm' }], { optional: true }));
-    if (use) for (let i = 0; i < 3; i++) {
+    const use = yield* r.choose(r.p, 'metalHammer', [{ kind: 'confirm' }], { optional: true });
+    if (use) for (let i = 0; i < Math.min(3, eligible.length); i++) {
       const pick = yield* r.choose(r.p, 'discardAttached', a.energy.flatMap((card,index) => r.providesEnergy(a,card,'M') ? [{kind:'card',card,index,zone:'attached'}] : []));
       r.discardAttached(a,[r.remove(a.energy,pick.index)]);
     }
