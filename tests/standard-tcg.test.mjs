@@ -175,3 +175,14 @@ test('Slowking Academy does not replace a prepared winning Kyurem attack',()=>{
  const options=[{kind:'useStadium',card:'SFA/54'},{kind:'attack',card:'SCR/58',attackIndex:0,attack:cards['SCR/58'].attacks[0]}];
  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},'pro'),1);
 });
+
+test('Slowking charges a reserve instead of overcharging its ready active attacker',()=>{
+ const {state,p,q,unit}=slowkingPolicyBoard();
+ const reserve=unit(0,'SCR/58',0,['MEE/13']);
+ p.bench=[reserve];
+ p.hand=['MEE/13'];
+ q.hand=Array(8).fill('MEE/13');
+ q.active.energy=['MEE/13'];
+ const options=[{kind:'attach',card:'MEE/13',target:p.active},{kind:'attach',card:'MEE/13',target:reserve}];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},'pro'),1);
+});
