@@ -1669,11 +1669,22 @@ function actionValue(state, p, q, a, strategy) {
       const after = bestAttack(state, p, q, a.target, { moved: true });
       if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&q.active){
         const hp=remainingHp(state,q.active),payment=a.payment.length;
-        const lost=payment*(field(p).some(u=>candidateId(u)==='MEG/10')?60:30);
-        const adjusted=after-(candidateId(a.target)==='SCR/14'?lost:0);
-        if(adjusted>=hp&&current<hp)return 495-payment*30;
-        if(current>=hp&&adjusted<hp)return -30;
-        if(adjusted>current+90&&candidateId(a.target)==='SCR/14')return 400-payment*30;
+        const retreated={...p.active,energy:p.active.energy.filter((_,i)=>!a.payment.includes(i))};
+        const projected={...p,active:a.target,bench:p.bench.map(v=>v===a.target?retreated:v)};
+        const board={...state,players:state.players.map(v=>v.index===p.index?projected:v)};
+        const adjusted=guaranteedAttackDamage(board,projected,q,a.target);
+        const raw=guaranteedAttackDamage(state,p,q,p.active);
+        const blocked=p.active.confused||p.active.asleep||p.active.paralyzed;
+        const lost=p.active.energy.length-retreated.energy.length;
+        const prize=boxAttackPrizes(state,p.active),nextPrize=boxAttackPrizes(state,a.target);
+        const engine=candidateId(a.target)==='MEG/10'&&field(p).filter(v=>candidateId(v)==='MEG/10').length===1;
+        const danger=publicThreat(board,q,a.target)>=remainingHp(board,a.target);
+        if(adjusted>=hp&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 1800;
+        if(adjusted>=hp&&(raw<hp||blocked))return 510-lost*25-(engine&&danger?80:0);
+        if(raw>=hp&&adjusted<hp&&!blocked)return -40;
+        if(raw>=hp&&adjusted>=hp&&nextPrize<prize&&!engine)return 440-lost*35;
+        if(raw>=hp&&adjusted>=hp&&engine&&danger)return -30;
+        if(adjusted>raw+90&&candidateId(a.target)==='SCR/14')return 400-lost*30;
       }
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&q.active){
         const prepared=slowkingPreparedValue(state,p,q,a.target);
@@ -1713,6 +1724,10 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&q.active&&!p.active.confused){
+        const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
+        if(raw>=remainingHp(state,q.active)&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 20000;
+      }
       if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'&&a.card==='ASC/160'&&a.attackIndex===1&&!p.active.confused){
         const raw=damageAmount(state,p.active,q.active,a.attack.damage);
         const ko=raw>=remainingHp(state,q.active);
@@ -2393,7 +2408,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&u){
     const hp=remainingHp(state,u),threat=publicThreat(state,q,u),heal=Math.min(30,u.damage);
-    return attachmentValue(state,p,q,u,'MEE/9',strategy)+heal*2+(threat>=hp&&threat<hp+heal?160:0);
+    const next=publicThreat(state,q,{...u,damage:Math.max(0,u.damage-heal)});
+    const saved=heal>0&&threat>=hp&&next<hp+heal;
+    const engine=candidateId(u)==='MEG/10'||candidateId(u)==='SCR/14';
+    const phantom=nextTurnDragapult(state,q)&&u!==p.active&&hp<=60&&hp+heal>60;
+    return attachmentValue(state,p,q,u,'MEE/9',strategy)+heal*.8+(saved?170+boxAttackPrizes(state,u)*55+(engine?65:0):0)+(phantom?120:0);
   }
   if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&u){
     const cid=candidateId(u);
