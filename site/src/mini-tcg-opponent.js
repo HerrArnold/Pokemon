@@ -1046,8 +1046,14 @@ function actionValue(state, p, q, a, strategy) {
       return 410;
     case 'useStadium':
       if (a.card === 'SFA/54') {
-        const copy=academyCopyReady(state,p)?Math.max(0,...p.hand.map(academyCopyValue)):0;
-        if(copy>=60)return p.deckId==='slowking'?1250:240;
+        const ready=academyCopyReady(state,p);
+        const copy=ready?Math.max(0,...p.hand.map(academyCopyValue)):0;
+        if(p.deckId==='slowking'&&strategy!=='easy'&&ready&&q.active){
+          const prepared=slowkingTemplateValue(state,p,q,p.knownTop?.[0]);
+          const proposed=Math.max(0,...p.hand.map(id=>slowkingTemplateValue(state,p,q,id)));
+          if(proposed>=60&&proposed>prepared)return 1250;
+          if(prepared>=60)return -5;
+        }else if(copy>=60)return p.deckId==='slowking'?1250:240;
         const protect=Math.max(0,...p.hand.map(id=>academyProtectValue(state,p,q,id)));
         const ahead=boardAdvantage(state,p,q)>25;
         const stagnating=(state.turn-(state.lastProgressTurn??0))>=6;
