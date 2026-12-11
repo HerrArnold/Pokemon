@@ -887,10 +887,33 @@ function boxSupporterValue(state,p,q,id){
   if(rule==="Ciphermaniac's Codebreaking")return candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&!p.hand.some(energy)?340:75;
   return 60;
 }
+function alakazamSearchValue(state,p,q,id){
+  const units=field(p),copies=p.hand.filter(x=>x===id).length;
+  const count=ids=>units.filter(u=>ids.includes(candidateId(u))).length;
+  const eligible=u=>u.putOnTurn===undefined||u.putOnTurn<state.turn;
+  const abra=units.filter(u=>['MEG/54','TWM/80'].includes(candidateId(u)));
+  const kadabra=units.filter(u=>candidateId(u)==='MEG/55');
+  if(id==='MEG/55')return 90+Math.max(0,abra.length-copies)*105+(abra.some(eligible)&&!copies?80:0)-copies*45;
+  if(id==='MEG/56')return 70+Math.max(0,kadabra.length-copies)*110+(kadabra.some(eligible)&&!copies?80:0)+(p.hand.includes('MEG/125')&&abra.some(eligible)&&!copies?160:0)-copies*40;
+  if(id==='TEF/129')return 65+Math.max(0,count(['JTG/120'])-copies)*120+(p.hand.length<8?30:0)-copies*45;
+  if(id==='JTG/121')return Math.max(10,...units.filter(u=>candidateId(u)==='JTG/120').map(u=>alakazamDudunsparcePlan(state,p,q,u)*.45))-copies*100;
+  if(basic(id))return Math.max(15,alakazamBenchValue(state,p,q,id)+50)-copies*65;
+  if(energy(id)){
+    const values=units.map(u=>attachmentValue(state,p,q,u,id,'pro'));
+    const best=Math.max(0,...values);
+    const spare=p.hand.filter(energy).length;
+    return 35+Math.min(180,best*.6)+(id==='POR/88'&&p.bench.some(v=>!v)?55:0)+(id==='TEF/161'&&q.deckId==='dragapult-hammers'?30:0)+(id==='SSP/191'&&p.deck.length>=5?35:0)-spare*50-copies*15;
+  }
+  return null;
+}
 function chooseCard(state, player, opponent, id, strategy) {
   const c = cards[id];
   const fieldCards = field(player);
   const duplicates = player.hand.filter(card => card === id).length;
+  if(state.format==='standard'&&player.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+    const v=alakazamSearchValue(state,player,opponent,id);
+    if(v!==null)return v;
+  }
   if(state.format==='standard'&&player.deckId==='dragapult-hammers'&&strategy!=='easy'&&c.kind==='Supporter')return dragapultSupporterValue(state,player,opponent,id)-duplicates*100;
   if(state.format==='standard'&&player.deckId==='basic-box'&&strategy!=='easy'&&c.kind==='Supporter')return boxSupporterValue(state,player,opponent,id)-duplicates*85;
   if(state.format==='standard'&&player.deckId==='slowking'&&strategy!=='easy'){
@@ -2273,6 +2296,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return Math.max(10, ...sources.map(id => attachmentValue(state, p, q, u, id, strategy))) + 8;
   }
   if (prompt === 'rareCandyTarget') {
+    if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&u){
+      const evolved={...u,stack:[...u.stack,'MEG/56']};
+      const ready=!missingEnergy(evolved,'P',state);
+      return (ready?120:0)+(u===p.active&&ready?160:0)+(publicThreat(state,q,u)>=remainingHp(state,u)&&publicThreat(state,q,evolved)<remainingHp(state,evolved)?100:0);
+    }
     const stage = nextStage(p, u);
     const evolution = stage && nextStage(p, fromCard(stage, p.index));
     return unitValue(state, p, q, u, strategy) + (evolution && strategy === 'pro' && !holdEvolution(state, p, q, { target: u, card: evolution }) ? 90 : 0);
