@@ -1641,6 +1641,24 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   if ((prompt === 'recoverEnergy' || prompt === 'transferAttached') && context?.target && option.kind !== 'pass') {
     return 30 + attachmentValue(state, p, q, context.target, id, strategy);
   }
+  if(prompt==='discard'&&state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&id){
+    const count=p.hand.filter(x=>x===id).length;
+    const lines=field(p).filter(u=>['SCR/57','SCR/58'].includes(candidateId(u)));
+    if(id==='SCR/58'&&lines.some(u=>candidateId(u)==='SCR/57')&&count<=1)return -300;
+    if(id==='SCR/57'&&lines.length<2&&count<=1)return -280;
+    if(id==='SFA/54'&&count===1&&state.stadium?.id!=='SFA/54')return -180;
+    if(energy(id)&&!state.attached&&p.hand.filter(energy).length===1)return -230;
+    if(id==='MEE/13'&&(state.attached||p.hand.filter(energy).length>1)&&p.hand.includes('PFL/94')&&benched(p).some(u=>['SCR/57','SCR/58'].includes(candidateId(u))&&missingEnergy(u,'PC',state)>0)&&!p.discard.includes(id))return 180;
+    if(count===1){
+      if(id==='CRI/61')return -190;
+      if(id==='POR/52'&&['hydrapple','mega-excadrill','basic-box'].includes(q.deckId))return -170;
+      if(id==='SFA/47'&&['dragapult-hammers','alakazam-clefairy','ns-zoroark','hydrapple'].includes(q.deckId))return -175;
+      if(id==='DRI/78'&&q.deckId==='basic-box')return -145;
+      if(id==='PBL/41'&&['mega-excadrill','dragapult-hammers'].includes(q.deckId))return -130;
+      if(id==='MEE/15'&&field(p).some(u=>candidateId(u)==='TWM/95'&&!u.energy.some(e=>providesMiniEnergy(u,e,'D'))))return -140;
+    }
+    if(count>1&&['SFA/47','SFA/54','SCR/58'].includes(id))return 75;
+  }
   if(prompt==='discard'&&state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&id){
     if(basicEnergy(id)&&cards[id].type==='Fighting'&&(p.hand.filter(x=>x===id).length>=2||state.attached))return 150;
     if(['MEG/76','MEG/77','MEG/74','MEG/75','POR/87'].includes(id)&&p.hand.filter(x=>x===id).length===1)return -100;
