@@ -598,9 +598,9 @@ function* apply(r, action) {
             const owner = state.players[holder.owner];
             const opponent = state.players[attacker.owner];
             if (!field(opponent).includes(attacker) || !attacker.energy.length || !benched(opponent).length) continue;
-            const picked = yield* choose(owner, 'transferAttached', attacker.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})), {source:'TWM/150'});
+            const picked = yield* choose(owner, 'transferAttached', attacker.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})), {source:'TWM/150',from:attacker});
             if (!picked) continue;
-            const destination = yield* choose(owner, 'accelerate', benched(opponent).map(unit=>unitChoice(unit)), {source:'TWM/150'});
+            const destination = yield* choose(owner, 'accelerate', benched(opponent).map(unit=>unitChoice(unit)), {source:'TWM/150',from:attacker,index:picked.index,energy:attacker.energy[picked.index]});
             if (destination) r.attach(destination.target, remove(attacker.energy,picked.index), 'field');
           }
         } finally {
