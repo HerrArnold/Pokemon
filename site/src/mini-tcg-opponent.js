@@ -446,7 +446,7 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
     case 'SSP/111': base=20*field(player).filter(u=>cardOf(u).stage===0).length;break;
     case 'SCR/58': if(index===0){base=0;bonus=player.hand.some(x=>pokemon(x)&&cards[x].stage>=1&&!cards[x].ruleBox)?100:35;}break;
     case 'TWM/25': base=30+30*(unit.energy.flatMap(e=>[...energyUnits(unit,e,state)]).length+(target.energy??[]).flatMap(e=>[...energyUnits(target,e,state)]).length);break;
-    case 'MEG/12': if(index===0&&player.deckId==='hydrapple')bonus=state.turn<=4?105:player.hand.length<4?65:15;break;
+    case 'MEG/12': if(index===0&&player.deckId==='hydrapple'&&!damageOnly)bonus=Math.min(3,hydrappleSetupNeed(state,player))*(state.turn<=4?48:32);break;
     case 'TWM/18': base=20*bench.length;break;
     case 'SCR/14': base=30+30*field(player).reduce((n,u)=>n+u.energy.flatMap(x=>[...energyUnits(u,x,state)]).filter(x=>x==='G').length,0);break;
     case 'JTG/98': {
@@ -713,14 +713,41 @@ function lucarioBenchValue(state,p,q,id){
  return -20;
 }
 
+function hydrappleSetupNeed(state,p){
+ const units=field(p),hand=p.hand;
+ const lines=[['TWM/17','TWM/18','SCR/14'],['ASC/8','MEG/9','MEG/10']];
+ let need=0;
+ for(const line of lines){
+  const present=units.filter(u=>line.includes(candidateId(u)));
+  if(!present.length){if(!hand.includes(line[0])&&remainingPublicCopies(state,p,line[0])>0)need+=1;continue;}
+  const stage=Math.max(...present.map(u=>line.indexOf(candidateId(u))));
+  for(const id of line.slice(stage+1))if(!hand.includes(id)&&remainingPublicCopies(state,p,id)>0)need+=1;
+ }
+ if(!units.some(u=>candidateId(u)==='TWM/25')&&!hand.includes('TWM/25')&&remainingPublicCopies(state,p,'TWM/25')>0)need+=1;
+ if(state.stadium?.id!=='MEG/117'&&!hand.includes('MEG/117')&&remainingPublicCopies(state,p,'MEG/117')>0&&units.some(u=>['TWM/17','TWM/18','ASC/8','MEG/9'].includes(candidateId(u))))need+=1;
+ return need;
+}
+function hydrappleForestValue(state,p,q){
+ const basics=field(p).filter(u=>['TWM/17','TWM/18','ASC/8','MEG/9'].includes(candidateId(u)));
+ const chain=u=>({ 'TWM/17':['TWM/18','SCR/14'],'TWM/18':['SCR/14'],'ASC/8':['MEG/9','MEG/10'],'MEG/9':['MEG/10']}[candidateId(u)]??[]);
+ const gain=basics.map(u=>{
+  const ids=chain(u);let n=0;
+  for(const id of ids){if(!p.hand.includes(id))break;n++;}
+  const alreadyLegal=u.putOnTurn<state.turn&&u.evolvedTurn!==state.turn?1:0;
+  return Math.max(0,n-alreadyLegal)+(n&&nextTurnDragapult(state,q)&&remainingHp(state,u)<=60?1:0);
+ });
+ if(gain.some(n=>n>0))return 1550+Math.max(...gain)*60;
+ if(state.stadium?.owner===q.index&&state.stadium.id!=='MEG/117')return 430;
+ return -20;
+}
 function hydrappleBenchValue(state,p,q,id){
  const units=field(p),count=ids=>units.filter(u=>ids.includes(candidateId(u))).length;
  const apples=count(['TWM/17','TWM/18','SCR/14']),leaves=count(['ASC/8','MEG/9','MEG/10']),oger=count(['TWM/25']);
  const room=p.bench.filter(u=>!u).length,reserve=Number(!apples)+Number(!leaves)+Number(!oger);
- if(id==='TWM/17')return !apples?205:apples===1&&room>reserve+1?150:-20;
- if(id==='ASC/8')return !leaves?210:leaves===1&&room>reserve+1?140:-20;
+ if(id==='TWM/17')return !apples?205:apples===1&&room>reserve+1?(nextTurnDragapult(state,q)&&!p.hand.includes('TWM/18')&&state.stadium?.id!=='MEG/117'?60:150):-20;
+ if(id==='ASC/8')return !leaves?225:leaves===1&&room>reserve+1?field(p).some(u=>candidateId(u)==='MEG/10')?85:155:-20;
  if(id==='TWM/25')return !oger?220:oger===1&&room>reserve?180:oger===2&&room>reserve+1?95:-20;
- if(id==='MEG/12')return !count([id])&&room>reserve&&state.turn<=2?110:-20;
+ if(id==='MEG/12')return !count([id])&&room>reserve&&state.turn<=2&&hydrappleSetupNeed(state,p)>=3&&!p.hand.includes('MEG/117')?100:-20;
  if(id==='POR/62')return !count([id])&&room>reserve&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?125:-20;
  if(id==='ASC/142')return !count([id])&&room>reserve&&p.hand.length<=4?115:-20;
  return -20;
@@ -1571,7 +1598,7 @@ function actionValue(state, p, q, a, strategy) {
         if(ownRoom&&ownBasics&&!ownAdrena)return 90;
         return enemyRoom||ownAdrena?390:-10;
       }
-      if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&a.card==='MEG/117')return field(p).some(u=>nextStage(p,u)&&p.hand.includes(nextStage(p,u)))?1600:field(p).some(u=>cardOf(u).stage<2&&['Applin','Dipplin','Chikorita','Bayleef'].includes(cardOf(u).species))?550:-20;
+      if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&a.card==='MEG/117')return hydrappleForestValue(state,p,q);
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
         if(a.card==='JTG/152')return p.active&&cardOf(p.active).species.startsWith("N's ")&&benched(p).length?465:state.stadium&&state.stadium.owner!==p.index?310:-10;
         if(a.card==='DRI/180')return field(q).some(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability)?460:-20;
@@ -2129,7 +2156,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if (prompt === 'starter') {
     if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy')return ({'MEG/75':220,'MEG/76':205,'TEF/128':150,'MEG/74':120}[id]??30);
-    if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy')return ({'TWM/25':220,'MEG/12':195,'ASC/8':100,'TWM/17':95}[id]??30);
+    if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'){const setup=hydrappleSetupNeed(state,p);return ({'TWM/25':p.hand.includes('MEE/9')?240:205,'MEG/12':setup>=3&&p.hand.includes('MEE/9')?230:150,'ASC/8':110,'TWM/17':90}[id]??30);}
     if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
       if(id==='ASC/16')return 220;
       if(id==='JTG/97')return 200;
