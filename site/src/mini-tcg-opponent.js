@@ -1021,7 +1021,8 @@ function actionValue(state, p, q, a, strategy) {
         if(a.card==='SSP/56'){
           const hostile=state.stadium&&state.stadium.owner!==p.index&&state.stadium.id!=='SCR/131';
           const useful=hostile&&(!p.hand.includes('SCR/131')||state.playedStadium);
-          return useful?490:emergencyBench(state,p,q)?330:-25;
+          const watchtower=state.stadium?.id==='DRI/180'&&field(p).some(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability);
+          return watchtower&&(!p.hand.includes('SCR/131')||state.playedStadium)?1750:useful?490:emergencyBench(state,p,q)?330:-25;
         }
         const value=basicBoxBenchValue(state,p,q,a.card);
         return value>0?240+value:emergencyBench(state,p,q)?330:-10;
@@ -1121,7 +1122,7 @@ function actionValue(state, p, q, a, strategy) {
         }
         if(p.deckId==='basic-box'&&strategy!=='easy'){
           if(a.card==='MEG/104')return p.deck.length>=3?(p.knownTop?.length>=2?1950:1500):-10;
-          if(a.card==='TWM/25')return p.deck.length>=2?1850:-10;
+          if(a.card==='TWM/25')return p.deck.length>=2?(p.hand.includes('TEF/145')&&p.active&&candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn?1850:1450):-10;
           if(a.card==='ASC/142')return p.deck.length>=4?1900:-10;
         }
         if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
@@ -1610,8 +1611,8 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       return 20;
     }
     if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'){
-      if(id==='MEG/104')return 220;
-      if(id==='TWM/25')return 185;
+      if(id==='MEG/104')return q.deckId==='mega-lucario'?165:220;
+      if(id==='TWM/25')return q.deckId==='mega-lucario'?235:185;
       if(id==='SSP/76')return 160;
       if(id==='TEF/123')return 130;
       if(id==='POR/62')return 100;
