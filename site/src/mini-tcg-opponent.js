@@ -175,6 +175,7 @@ function standardGustValue(state,p,q,u){
   if(!p.active||!q.active)return -30;
   const target=u??q.active;
   if(p.deckId==='dragapult-hammers')return dragapultGustValue(state,p,q,target);
+  if(p.deckId==='hydrapple')return hydrappleGustValue(state,p,q,target);
   const hp=remainingHp(state,target),prizes=p.deckId==='basic-box'?boxAttackPrizes(state,target):(cardOf(target).prizeValue??1);
   const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
   if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(p.deckId==='basic-box'?boxPrizeRoute(state,p,q,target):prizeRouteValue(p,q,target));
@@ -713,6 +714,24 @@ function lucarioBenchValue(state,p,q,id){
  return -20;
 }
 
+function hydrappleGustValue(state,p,q,target){
+ if(!p.active||!q.active||!target)return -20;
+ const opponent={...q,active:target,bench:q.bench.map(v=>v===target?q.active:v)};
+ const board={...state,players:state.players.map(v=>v.index===q.index?opponent:v)};
+ const hp=remainingHp(board,target);
+ const raw=guaranteedAttackDamage(board,p,opponent,p.active);
+ const prize=boxAttackPrizes(board,target);
+ if(raw>=hp&&prize>=p.prizes.length)return 10000;
+ if(raw<hp)return Math.min(raw,hp)*.25;
+ const denial=engineDenialValue(board,opponent,target);
+ const energyLost=target.energy.reduce((n,e)=>n+energyUnits(target,e,board).length,0);
+ const main=['SCR/14','ASC/160','MEG/56','PBL/65','JTG/98','MEG/77','SCR/58'].includes(candidateId(target));
+ const next=publicThreat(board,opponent,p.active);
+ const rest={...opponent,active:null,bench:opponent.bench.filter(Boolean)};
+ const otherThreat=Math.max(0,...rest.bench.map(v=>activePublicThreat(board,{...rest,active:v},p.active)));
+ const protection=next>=remainingHp(board,p.active)&&otherThreat<remainingHp(board,p.active)?90:0;
+ return 250+prize*100+denial+Math.min(110,energyLost*22)+(main?35:0)+protection+Math.min(45,prizeRouteValue(p,opponent,target));
+}
 function hydrappleAttachmentPlan(state,p,q,u,id){
  if(!q.active||!u||!id)return 0;
  const charged={...u,energy:[...u.energy,id]};
@@ -729,7 +748,12 @@ function hydrappleAttachmentPlan(state,p,q,u,id){
  const upcoming=field(p).some(v=>candidateId(v)==='SCR/14');
  const activeBonus=before<hp&&after>=hp?200:0;
  const reserve=cid==='MEG/10'&&gap>0?25:0;
- return gap*65+activeBonus+Math.max(0,after-before)*.55+(safe?55:-65)+(upcoming?gain*20:0)+reserve-(u.energy.length*9);
+ const gust=matchupHas(state,q,c=>c?.rule==="Boss's Orders"||c?.rule==='Counter Catcher');
+ const fragile=nextTurnDragapult(state,q)&&u!==p.active&&remainingHp(state,u)<=60;
+ const lock=field(q).some(v=>candidateId(v)==='TWM/64')&&gust;
+ const pivot=lock&&u!==p.active&&u.energy.length===0&&retreatCost(u,state)>0?40:0;
+ const monopoly=gust&&u.energy.length>=2&&threat>=remainingHp(state,u)?65:0;
+ return gap*65+activeBonus+Math.max(0,after-before)*.55+(safe?55:-65)+(upcoming?gain*20:0)+reserve-(u.energy.length*9)+pivot-monopoly-(fragile?100:0);
 }
 function hydrappleSearchValue(state,p,q,id){
  const units=field(p),copies=p.hand.filter(x=>x===id).length;
@@ -1870,6 +1894,12 @@ function trainerValue(state, p, q, a, strategy) {
       const readyEvolution=p.hand.some(id=>pokemon(id)&&units.some(u=>nextStage(p,u)===id));
       const missing=Object.keys(deckLists[p.deckId]??{}).filter(id=>pokemon(id)&&remainingPublicCopies(state,p,id)>p.hand.filter(x=>x===id).length);
       const searchValue=Math.max(0,...missing.map(id=>hydrappleSearchValue(state,p,q,id)??0));
+      if(rule==="Boss's Orders"){
+        const current=hydrappleGustValue(state,p,q,q.active);
+        const best=Math.max(0,...benched(q).map(u=>hydrappleGustValue(state,p,q,u)));
+        if(best>=10000&&current<10000)return 10000;
+        return best>=350&&best>current+65?Math.min(700,350+(best-current)*.6):-20;
+      }
       if(rule==='Bug Catching Set')return need>0||energies<engines+Number(!state.attached)?780:480;
       if(rule==='Ultra Ball')return hand>=2&&searchValue>=170&&(needsEvolution||needsBasic)?Math.min(680,350+searchValue*.6):-20;
       if(rule==='Night Stretcher'){
