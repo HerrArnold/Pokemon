@@ -272,6 +272,21 @@ export function matchupAdjustment(state,p,q,option,score){
   if(option.kind==='play'&&cards[option.card]?.rule==='Switch'&&wellspring&&gust&&p.hand.filter(x=>cards[x]?.rule==='Switch').length===1&&score>0&&!p.active.asleep&&!p.active.paralyzed&&!hasMiniTurnEffect(p.active,'retreatLock',state.turn))delta-=80;
   if(option.kind==='play'&&score>0&&reset&&p.prizes.length<=3&&['Ultra Ball','Poké Pad','Buddy-Buddy Poffin','Fighting Gong','Bug Catching Set'].includes(cards[option.card]?.rule))delta+=35;
   if(option.kind==='stadium'&&option.card==='SSP/177'&&['hydrapple','dragapult-hammers','alakazam-clefairy'].includes(q.deckId)&&field(q).some(u=>cardOf(u).stage===2))delta+=75;
+  if(p.deckId==='mega-lucario'&&score>0){
+    if(option.kind==='bench'){
+      const c=cards[option.card];
+      if(q.deckId==='basic-box'&&wellspring&&gust&&option.card==='POR/62'&&benched(p).length>=2)delta-=70;
+      if(q.deckId==='dragapult-hammers'&&phantom&&c.hp<=60&&benched(p).length>=2)delta-=35;
+      if(option.card==='TWM/112'&&field(q).some(u=>cardOf(u).ability&&cardOf(u).ruleBox)&&['basic-box','hydrapple','mega-excadrill'].includes(q.deckId))delta+=45;
+    }
+    if(option.kind==='attach'&&option.target){
+      const u=option.target,charged={...u,energy:[...u.energy,option.card]};
+      const raw=guaranteedAttackDamage(state,p,q,charged),before=guaranteedAttackDamage(state,p,q,u);
+      if(raw>=remainingHp(state,q.active)&&before<remainingHp(state,q.active)&&boxAttackPrizes(state,u)===1&&['alakazam-clefairy','slowking','dragapult-hammers'].includes(q.deckId))delta+=85;
+      if(q.deckId==='hydrapple'&&before>=remainingHp(state,q.active)&&raw>=remainingHp(state,q.active))delta-=45;
+    }
+    if(option.kind==='play'&&cards[option.card]?.rule==='Judge'&&q.deckId==='alakazam-clefairy'&&q.hand.length>=6)delta+=65;
+  }
   return delta;
 }
 export function standardPublicThreat(state,opponent,target){
