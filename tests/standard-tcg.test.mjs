@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STANDARD_TCG_DECKS } from '../site/src/standard-tcg-decks.js';
 import { MINI_DECK_CARDS as cards } from '../site/src/mini-tcg-catalog.js';
-import { trainers } from '../site/src/mini-tcg-match-effects.js';
+import { trainers, attacks } from '../site/src/mini-tcg-match-effects.js';
 import { createMiniTcgMatch, basic, field, energyUnits, missingEnergy, attackDamage } from '../site/src/mini-tcg-match.js';
 
 const expand = d => Object.entries(d.cards).flatMap(([id,n])=>Array(n).fill(id));
@@ -206,4 +206,35 @@ test('Slowking prefers a legal attack to passing with an unconfused attacker',()
  const {state,p,q}=slowkingPolicyBoard();
  const options=[{kind:'end'},{kind:'attack',card:'SCR/58',attackIndex:0,attack:cards['SCR/58'].attacks[0]}];
  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},'pro'),1);
+});
+
+for(const count of [0,1,2,3,4]){
+ test('Metallic Hammer boost with '+count+' Metal energy discards up to three',()=>{
+  const a={energy:['MEE/13',...Array(count).fill('metal')]},t={damage:0};
+  const discarded=[];
+  const r={
+   providesEnergy:(_u,id,type)=>id==='metal'&&type==='M',
+   choose:function*(_p,prompt,options){assert.ok(options.length);return options[0];},
+   remove:(arr,i)=>arr.splice(i,1)[0],
+   discardAttached:(_u,ids)=>discarded.push(...ids),
+   deal:(_a,target,n)=>{target.damage+=n;}
+  };
+  for(const _ of attacks['CRI/61'][1](r,a,t,150)){}
+  assert.equal(t.damage,300);
+  assert.equal(discarded.length,Math.min(count,3));
+  assert.ok(a.energy.includes('MEE/13'));
+ });
+}
+test('Metallic Hammer may decline boost and preserve Metal energy',()=>{
+ const a={energy:['metal']},t={damage:0};
+ const r={providesEnergy:()=>true,choose:function*(){return null;},deal:(_a,target,n)=>{target.damage+=n;}};
+ for(const _ of attacks['CRI/61'][1](r,a,t,150)){}
+ assert.equal(t.damage,150);
+ assert.deepEqual(a.energy,['metal']);
+});
+test('Slowking chooses boosted Metallic Hammer without Metal energy',()=>{
+ const {state,p,q,unit}=slowkingPolicyBoard();
+ q.active=unit(1,'MEG/104');
+ const options=[{kind:'pass'},{kind:'confirm'}];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'metalHammer',options},'pro'),1);
 });
