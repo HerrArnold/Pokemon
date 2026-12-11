@@ -134,12 +134,33 @@ function wellspringTrapValue(state,p,q,target){
   const benchThreat=benched(q).some(u=>u!==target&&u.energy.length>=2);
   return Math.min(230,90+(benchThreat?60:0)+cardOf(target).retreat*15+(threat===0?25:0));
 }
+function boxAttackPrizes(state,u){
+  return Math.max(0,(cardOf(u).prizeValue??1)-Number(candidateId(u)==='JTG/56'&&u.tool==='JTG/151'&&state.stadium?.id!=='TWM/153'));
+}
+// Prefer reachable prize routes over merely high printed prize values.
+function boxPrizeRoute(state,p,q,target){
+  const gained=boxAttackPrizes(state,target),left=p.prizes.length-gained;
+  if(left<=0)return 10000;
+  const attackers=field(p).filter(u=>!u.asleep&&!u.paralyzed&&!u.confused);
+  const remaining=field(q).filter(u=>u!==target);
+  const routes=remaining.map(t=>{
+    const enemy={...q,active:t};
+    const power=Math.max(0,...attackers.map(u=>guaranteedAttackDamage(state,p,enemy,u)));
+    return {prizes:boxAttackPrizes(state,t),ready:power>=remainingHp(state,t)};
+  });
+  const turns=new Map([[0,0]]);
+  for(const route of routes)for(const [n,cost] of [...turns]){
+    const next=Math.min(left,n+route.prizes);
+    turns.set(next,Math.min(turns.get(next)??Infinity,cost+(route.ready?1:2)));
+  }
+  return turns.has(left)?Math.max(0,100-25*turns.get(left)):0;
+}
 function standardGustValue(state,p,q,u){
   if(!p.active||!q.active)return -30;
   const target=u??q.active;
-  const hp=remainingHp(state,target),prizes=cardOf(target).prizeValue??1;
+  const hp=remainingHp(state,target),prizes=p.deckId==='basic-box'?boxAttackPrizes(state,target):(cardOf(target).prizeValue??1);
   const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
-  if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+prizeRouteValue(p,q,target);
+  if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(p.deckId==='basic-box'?boxPrizeRoute(state,p,q,target):prizeRouteValue(p,q,target));
   return Math.min(power,hp)*.4+engineDenialValue(state,q,target)*.2+wellspringTrapValue(state,p,q,target);
 }
 function matchupAttackerValue(state,p,q,u){
@@ -1335,6 +1356,17 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'attack': {
       let estimated = attackValue(state, p, p.active, a.attack, a.attackIndex, q);
+      if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&q.active&&!p.active.confused){
+        const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
+        const gained=raw>=remainingHp(state,q.active)?boxAttackPrizes(state,q.active):0;
+        if(gained>=p.prizes.length)return 20000;
+        if(a.card==='TWM/64'&&a.attackIndex===1&&p.active.energy.length>=3){
+          const benchGain=Math.max(0,...benched(q).map(u=>remainingHp(state,u)>0&&damageAmount(state,p.active,u,120)>=remainingHp(state,u)?boxAttackPrizes(state,u):0));
+          if(gained+benchGain>=p.prizes.length)return 20000;
+          if(benchGain)return 410+90*(gained+benchGain);
+        }
+        if(gained)return 420+gained*55+Math.min(80,engineDenialValue(state,q,q.active)*.35)+boxPrizeRoute(state,p,q,q.active)*.4;
+      }
       if(state.format==='standard'&&strategy!=='easy'&&p.deckId==='mega-lucario'&&a.card==='MEG/77'){
         const hp=remainingHp(state,q.active),raw=damageAmount(state,p.active,q.active,a.attack.damage);
         const future=Math.min(3,p.discard.filter(e=>basicEnergy(e)&&cards[e].type==='Fighting').length,benched(p).reduce((n,u)=>n+(['MEG/76','MEG/77'].includes(candidateId(u))?missingEnergy(u,'FF',state):0),0));
