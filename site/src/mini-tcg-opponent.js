@@ -870,6 +870,20 @@ function hydrappleBenchValue(state,p,q,id){
  return -20;
 }
 
+function lucarioRotationValue(state,p,q,u,payment=[]){
+ if(!p.active||!q.active||!u)return -1000;
+ const next={...u,movedTurn:state.turn,turnEffects:[]};
+ const previous={...p.active,energy:p.active.energy.filter((_,i)=>!payment.includes(i)),poison:false,confused:false,asleep:false,paralyzed:false,turnEffects:[]};
+ const own={...p,active:next,bench:p.bench.map(v=>v===u?previous:v)};
+ const board={...state,players:state.players.map(v=>v.index===p.index?own:v)};
+ const before=guaranteedAttackDamage(state,p,q,p.active),raw=guaranteedAttackDamage(board,own,q,next),hp=remainingHp(state,q.active);
+ const price=boxAttackPrizes(state,p.active),nextPrice=boxAttackPrizes(board,next);
+ if(raw>=hp&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 10000;
+ if(before>=hp&&raw<hp)return -250;
+ const danger=publicThreat(board,q,next)>=remainingHp(board,next);
+ const exposed=publicThreat(state,q,p.active)>=remainingHp(state,p.active);
+ return Math.min(raw,hp)-Math.min(before,hp)+(raw>=hp&&before<hp?220:0)+(raw>=hp&&before>=hp?(price-nextPrice)*75:0)+(exposed&&price>nextPrice&&raw>0?45:0)-(danger?nextPrice*25:0)-payment.length*35;
+}
 function zoroarkSwitchValue(state,p,q,u,poison=false){
  if(!p.active||!q.active||!u)return -100;
  const next={...u,poison:poison||u.poison,turnEffects:[]};
@@ -1919,6 +1933,12 @@ function actionValue(state, p, q, a, strategy) {
     case 'retreat': {
       const current = bestAttack(state, p, q, p.active);
       const after = bestAttack(state, p, q, a.target, { moved: true });
+      if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&q.active){
+        const value=lucarioRotationValue(state,p,q,a.target,a.payment);
+        if(value>=10000)return 1800;
+        if(value>45)return 460+Math.min(160,value*.4);
+        if(value<0)return -30;
+      }
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&q.active){
         const value=zoroarkSwitchValue(state,p,q,a.target,false);
         if(value>=10000)return 1800;
@@ -2295,7 +2315,12 @@ function trainerValue(state, p, q, a, strategy) {
       if (power > 0 && power < hp && power + 60 >= hp) return 250;
       return -3;
     }
-    case 'Switch': return bestAttack(state, p, q, p.active) + 25 < Math.max(0, ...benched(p).map(u => bestAttack(state, p, q, u, { moved: true }))) || hasMiniTurnEffect(p.active, 'attackLock', state.turn) ? 240 : -4;
+    case 'Switch':
+      if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&p.active&&q.active){
+        const value=Math.max(-1000,...benched(p).map(u=>lucarioRotationValue(state,p,q,u)));
+        return value>=10000?1800:value>45?460+Math.min(160,value*.4):-20;
+      }
+      return bestAttack(state, p, q, p.active) + 25 < Math.max(0, ...benched(p).map(u => bestAttack(state, p, q, u, { moved: true }))) || hasMiniTurnEffect(p.active, 'attackLock', state.turn) ? 240 : -4;
     case "Boss's Orders": {
       const power = bestAttack(state, p, q, p.active);
       if (power < remainingHp(state, q.active) && benched(q).some(u => remainingHp(state, u) <= power)) return strategy === 'easy' ? 181 : 306;
@@ -2585,6 +2610,14 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
     if (!u) return -1;
+    if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&q.active){
+      if(prompt==='switch'&&p.active)return lucarioRotationValue(state,p,q,u);
+      const own={...p,active:u,bench:p.bench.map(v=>v===u?null:v)};
+      const board={...state,players:state.players.map(v=>v.index===p.index?own:v)};
+      const raw=guaranteedAttackDamage(board,own,q,u),hp=remainingHp(board,q.active);
+      const price=boxAttackPrizes(board,u),danger=publicThreat(board,q,u)>=remainingHp(board,u);
+      return unitValue(board,own,q,u,strategy)+Math.min(raw,hp)*.7+(raw>=hp?340+(3-price)*65:0)-(danger?price*45:0);
+    }
     if(prompt==='promote'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&q.active){
       const own={...p,active:u,bench:p.bench.map(v=>v===u?null:v)};
       const board={...state,players:state.players.map(v=>v.index===p.index?own:v)};
