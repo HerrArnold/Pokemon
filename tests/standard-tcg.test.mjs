@@ -138,3 +138,20 @@ test('Slowking counters take the final prize over nonlethal damage',()=>{
  q.bench=[open,knockout];
  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',context:{counterDamage:50},options:[{target:open},{target:knockout}]},'pro'),1);
 });
+
+test('Slowking copies Kyurem for a multi-prize win rather than single damage',()=>{
+ const {state,p,q,unit}=slowkingPolicyBoard();
+ p.prizes=['x','y'];
+ q.active=unit(1,'MEG/56');
+ q.bench=[unit(1,'MEG/54'),unit(1,'MEG/54')];
+ const options=[{card:'PBL/41',attackIndex:0},{card:'SFA/47',attackIndex:0}];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'copyAttack',options},'pro'),1);
+});
+test('Slowking copied bench attack avoids Tera damage immunity',()=>{
+ const {state,p,q,unit}=slowkingPolicyBoard();
+ const protectedUnit=unit(1,'ASC/160',cards['ASC/160'].hp-10);
+ const open=unit(1,'MEG/56');
+ q.bench=[protectedUnit,open];
+ const options=[{target:protectedUnit},{target:open}];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'snipe',context:{copyDamage:110,attacker:p.active},options},'pro'),1);
+});
