@@ -890,8 +890,13 @@ function slowkingCopyScore(state,p,q,id,index){
     const poison=Math.min(20,Math.max(0,hp-direct));
     const followup=ownBrain?30:0;
     const nextHp=hp-direct-poison-followup;
-    const nextHit=damageAmount(state,a,t,100);
-    const twoTurnKo=ownBrain&&nextHp>0&&nextHp<=nextHit+10&&self>70+risk;
+    // Only count follow-up templates actually in hand and a usable preparation route.
+    const canPrepare=state.stadium?.id==='SFA/54'||p.hand.includes('SFA/54')||p.hand.includes('TEF/145');
+    const metalReady=canPrepare&&p.hand.includes('CRI/61');
+    const epitaffReady=canPrepare&&p.hand.includes('PBL/41');
+    const kyuremReady=canPrepare&&p.hand.includes('SFA/47');
+    const nextHit=Math.max(metalReady?damageAmount(state,a,t,300):0,epitaffReady?damageAmount(state,a,t,100):0,kyuremReady?damageAmount(state,a,t,110):0);
+    const twoTurnKo=nextHp>0&&nextHp<=nextHit&&self>70+risk;
     const nextPrize=twoTurnKo?55*(cardOf(t).prizeValue??1)*lock:0;
     return base+poison+followup+nextPrize+lock*(Math.min(150,threat)+65)-(self<=70+risk?130:35)-risk;
   }
