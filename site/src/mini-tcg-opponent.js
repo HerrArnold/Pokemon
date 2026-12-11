@@ -488,8 +488,8 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
       if(index===0&&player.deck.length&&player.deckId==='mega-excadrill'){
         const room=player.bench.filter(u=>!u).length;
         const engines=field(player).filter(u=>['TEF/113','TEF/114'].includes(candidateId(u))).length;
-        bonus=Math.min(room,2,Math.max(0,2-engines))*42;
-        if(room&& !field(player).some(u=>candidateId(u)==='BLK/67'))bonus+=18;
+        bonus=damageOnly?0:Math.min(room,2,Math.max(0,3-engines),remainingPublicCopies(state,player,'TEF/113'))*48;
+        if(!damageOnly&&room&&!field(player).some(u=>candidateId(u)==='BLK/67')&&remainingPublicCopies(state,player,'BLK/67')>0)bonus+=25;
       }
       break;
     case 'PBL/65':
@@ -610,6 +610,24 @@ function unitValue(state, player, opponent, unit, strategy) {
 
 // Reserve bench slots for the energy engine and an attacker before optional support.
 // Only public board information is used; search candidates come from legal options.
+function excadrillEvolutionNeed(state,p){
+ const units=field(p);
+ return ['TEF/114','PBL/65','CRI/61'].reduce((n,id)=>{
+  const compatible=units.filter(u=>nextStage(p,u)===id).length;
+  const hand=p.hand.filter(x=>x===id).length;
+  return n+Math.max(0,Math.min(compatible-hand,remainingPublicCopies(state,p,id)-hand));
+ },0);
+}
+function excadrillSearchValue(state,p,q,id){
+ const copies=p.hand.filter(x=>x===id).length;
+ if(['TEF/114','PBL/65','CRI/61'].includes(id)){
+  const targets=field(p).filter(u=>nextStage(p,u)===id);
+  const engines=field(p).filter(u=>candidateId(u)==='TEF/114').length;
+  return Math.max(10,60+Math.max(0,targets.length-copies)*(id==='TEF/114'?220:id==='PBL/65'?180:engines>=2?115:35)-copies*100);
+ }
+ if(basic(id))return Math.max(10,excadrillBenchValue(state,p,q,id)+40)-copies*90;
+ return null;
+}
 function excadrillBenchValue(state,p,q,id) {
   const units=field(p);
   const engine=units.filter(u=>['TEF/113','TEF/114'].includes(candidateId(u))).length;
@@ -617,13 +635,13 @@ function excadrillBenchValue(state,p,q,id) {
   const genesect=units.some(u=>candidateId(u)==='BLK/67');
   const room=p.bench.filter(u=>!u).length;
   const reserve=Math.max(0,2-engine)+Number(!attackers);
-  if(id==='TEF/113')return engine===0?180:engine===1?145:engine===2&&room>1?46:-20;
+  if(id==='TEF/113')return engine===0?230:engine===1?205:engine===2&&room>Number(!attackers)+Number(!genesect)?135:-20;
   if(id==='PBL/46')return attackers===0?170:attackers===1&&room>Math.max(0,2-engine)?95:-15;
-  if(id==='BLK/67')return genesect?-30:room>reserve?130:25;
+  if(id==='BLK/67')return genesect?-30:room>reserve?130+Math.min(90,excadrillEvolutionNeed(state,p)*45):25;
   if(id==='DRI/10'){
     const dragapult=field(q).some(u=>['ASC/158','ASC/159','ASC/160'].includes(candidateId(u)));
     // Shaymin prevents attack damage, not Dragapult's placed damage counters.
-    const benchDamage=!dragapult&&field(q).some(u=>['ASC/142'].includes(candidateId(u)));
+    const benchDamage=field(q).some(u=>['ASC/142','TWM/64'].includes(candidateId(u)))||(!dragapult&&remainingPublicCopies(state,q,'TWM/64')>0);
     return !units.some(u=>candidateId(u)===id)&&room>reserve&&benchDamage?105:-25;
   }
   if(id==='ASC/142')return !units.some(u=>candidateId(u)===id)&&room>reserve&&p.hand.length<=3?72:-20;
@@ -1020,6 +1038,10 @@ function chooseCard(state, player, opponent, id, strategy) {
   const c = cards[id];
   const fieldCards = field(player);
   const duplicates = player.hand.filter(card => card === id).length;
+  if(state.format==='standard'&&player.deckId==='mega-excadrill'&&strategy!=='easy'){
+    const v=excadrillSearchValue(state,player,opponent,id);
+    if(v!==null)return v;
+  }
   if(state.format==='standard'&&player.deckId==='hydrapple'&&strategy!=='easy'){
     const v=hydrappleSearchValue(state,player,opponent,id);
     if(v!==null)return v;
@@ -2263,6 +2285,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     return attackValue(state, q, u, option.attack, option.attackIndex, p) / (missing + 1);
   }
   if (prompt === 'starter') {
+    if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'){
+      const ready=p.hand.includes('MEE/16');
+      const engines=p.hand.filter(x=>x==='TEF/113').length;
+      return ({'PBL/46':ready&&engines<2?250:200,'TEF/113':115,'BLK/67':90,'DRI/10':50,'ASC/142':40}[id]??20);
+    }
     if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy')return ({'MEG/75':220,'MEG/76':205,'TEF/128':150,'MEG/74':120}[id]??30);
     if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'){const setup=hydrappleSetupNeed(state,p);return ({'TWM/25':p.hand.includes('MEE/9')?240:205,'MEG/12':setup>=3&&p.hand.includes('MEE/9')?230:150,'ASC/8':110,'TWM/17':90}[id]??30);}
     if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
