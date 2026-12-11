@@ -1888,10 +1888,34 @@ function trainerValue(state, p, q, a, strategy) {
   }
 }
 
+// Evaluate the opponent's entire next-turn board after a mandatory Fan transfer.
+function fanTransferValue(state,p,q,from,index,to){
+  const e=from?.energy[index];
+  if(!e||!to)return -1000;
+  const source={...from,energy:from.energy.filter((_,i)=>i!==index)};
+  const dest={...to,energy:[...to.energy,e]};
+  const projected={...q,active:q.active===from?source:q.active,bench:q.bench.map(v=>v===to?dest:v===from?source:v)};
+  const survivors=field(p).filter(v=>remainingHp(state,v)>0);
+  if(!survivors.length)return 0;
+  const target=survivors.includes(p.active)?p.active:survivors.reduce((a,b)=>remainingHp(state,a)>=remainingHp(state,b)?a:b);
+  const board={...state,players:state.players.map(v=>v.index===q.index?projected:v.index===p.index?{...p,active:target}:v)};
+  const next=standardPublicThreat(board,projected,target);
+  const current=guaranteedAttackDamage(board,projected,{...p,active:target},source);
+  const recipient=planningPower(board,projected,{...p,active:target},dest);
+  const readyBefore=missingEnergy(from,cardOf(from).attacks[0]?.cost??'C',state);
+  const readyAfter=missingEnergy(source,cardOf(source).attacks[0]?.cost??'C',state);
+  const engine=candidateId(to);
+  const extra=(['ASC/99','TWM/95'].includes(engine)&&cards[e]?.type==='Darkness'&&!to.energy.some(x=>cards[x]?.type==='Darkness')?180:0)+(engine==='TWM/25'&&cards[e]?.type==='Grass'?65:0);
+  return -next-current*.35-recipient*.65-extra+(readyAfter-readyBefore)*18+(remainingHp(state,to)<=0?100:0);
+}
 function choiceValue(state, p, q, prompt, option, strategy, context) {
   const u = option.target;
   const id = option.card;
   if (prompt === 'action') return actionValue(state, p, q, option, strategy);
+  if(state.format==='standard'&&strategy!=='easy'&&context?.source==='TWM/150'&&context.from){
+    if(prompt==='transferAttached')return Math.max(-1000,...benched(q).map(v=>fanTransferValue(state,p,q,context.from,option.index,v)));
+    if(prompt==='accelerate'&&u)return fanTransferValue(state,p,q,context.from,context.index,u);
+  }
   if(state.format==='standard'){
     if(p.deckId==='basic-box'&&strategy!=='easy'&&context?.crispin){
       const selected=context.selected??[];
