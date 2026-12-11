@@ -217,6 +217,17 @@ function standardGustValue(state,p,q,u){
   if(p.deckId==='mega-excadrill')return excadrillGustValue(state,p,q,target);
   if(p.deckId==='ns-zoroark')return zoroarkGustValue(state,p,q,target);
   if(p.deckId==='mega-lucario')return lucarioGustValue(state,p,q,target);
+  if(p.deckId==='slowking'&&academyCopyReady(state,p)){
+    // Project the actual active/bench swap: Flower Curtain works even while Shaymin is Active.
+    const enemy=target===q.active?q:{...q,active:target,bench:q.bench.map(v=>v===target?q.active:v)};
+    const board={...state,players:state.players.map(v=>v.index===q.index?enemy:v)};
+    const prepared=slowkingPreparedValue(board,p,enemy,p.active);
+    const shaymin=candidateId(target)==='DRI/10';
+    const direct=damageAmount(board,p.active,target,110);
+    const kyurem= p.knownTop?.[0]==='SFA/47'||(state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54')&&p.hand.includes('SFA/47'));
+    const unlock=shaymin&&kyurem&&direct>=remainingHp(board,target)?90:0;
+    return prepared>=10000?10000:prepared+unlock;
+  }
   const hp=remainingHp(state,target),prizes=p.deckId==='basic-box'?boxAttackPrizes(state,target):(cardOf(target).prizeValue??1);
   const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
   if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(p.deckId==='basic-box'?boxPrizeRoute(state,p,q,target):prizeRouteValue(p,q,target));
