@@ -337,6 +337,30 @@ function planningPower(state, p, q, unit) {
   }));
 }
 
+// Item lock buys setup time only if the opposing list still has relevant items.
+function dragapultItemLockValue(state,p,q){
+  const relevant=Object.keys(deckLists[q.deckId]??{}).filter(id=>cards[id]?.kind==='Item'&&remainingPublicCopies(state,q,id)>0);
+  const search=relevant.some(id=>['Ultra Ball','Buddy-Buddy Poffin','Poké Pad','Rare Candy','Precious Trolley','Bug Catching Set','Fighting Gong'].includes(cards[id].rule));
+  const acceleration=relevant.some(id=>['Energy Switch',"N's PP Up",'Wondrous Patch','Glass Trumpet'].includes(cards[id].rule));
+  const developing=field(q).some(u=>cardOf(u).stage===0&&nextStage(q,u));
+  const ownReady=field(p).some(u=>candidateId(u)==='ASC/160'&&!missingEnergy(u,'RP',state));
+  if(!relevant.length)return 0;
+  return Math.min(150,20+(search?(developing?65:25):0)+(acceleration?35:0)+(state.turn<=4?30:0)-(ownReady?20:0));
+}
+// Estimate how much an energy removal actually changes the next-turn attack.
+function dragapultHammerValue(state,p,q,u,index){
+  if(!p.active||!u?.energy[index])return -1000;
+  const after={...u,energy:u.energy.filter((_,i)=>i!==index)};
+  const project=v=>({...q,active:v,bench:q.bench.map(x=>x===u?q.active:x)});
+  const beforeThreat=activePublicThreat(state,project(u),p.active);
+  const afterThreat=activePublicThreat(state,project(after),p.active);
+  const hp=remainingHp(state,p.active);
+  const current=Math.max(0,guaranteedAttackDamage(state,q,p,u)-guaranteedAttackDamage(state,q,p,after));
+  const recovery=matchupHas(state,q,c=>['Energy Switch',"N's PP Up",'Crispin'].includes(c?.rule))||field(q).some(v=>['TEF/114','MEG/10','MEG/77'].includes(candidateId(v)));
+  const dark=cards[u.energy[index]]?.type==='Darkness'&&['ASC/99','TWM/95'].includes(candidateId(u));
+  const lastType=u.energy.filter(e=>cards[e]?.type===cards[u.energy[index]]?.type).length===1;
+  return Math.max(0,beforeThreat-afterThreat)*(recovery ? .55 : 1.1)+current*.45+(beforeThreat>=hp&&afterThreat<hp?160:0)+(dark?125:0)+(lastType?20:0)+(u===q.active?25:0)+(cards[u.energy[index]]?.kind==='Special Energy'?30:0);
+}
 function attackValue(state, player, unit, attack, index, opponent, damageOnly=false) {
   const target = opponent.active;
   if (!target) return 0;
@@ -347,7 +371,7 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
   let penalty = 0;
   let options = {};
   switch (id) {
-    case 'ASC/16': if(index===0&&player.deckId==='dragapult-hammers')bonus+=state.turn<=4?85:25;break;
+    case 'ASC/16': if(index===0&&player.deckId==='dragapult-hammers')bonus+=dragapultItemLockValue(state,player,opponent);break;
     case 'ASC/160': if(index===1)bonus+=Math.min(60,benched(opponent).length*30);break;
     case 'SSP/111': base=20*field(player).filter(u=>cardOf(u).stage===0).length;break;
     case 'SCR/58': if(index===0){base=0;bonus=player.hand.some(x=>pokemon(x)&&cards[x].stage>=1&&!cards[x].ruleBox)?100:35;}break;
@@ -1472,6 +1496,10 @@ function trainerValue(state, p, q, a, strategy) {
       const score=Math.max(-1000,...field(p).flatMap(from=>from.energy.map((_,i)=>boxBestTransfer(state,p,q,from,i))));
       return score>40?300+Math.min(230,score):-20;
     }
+    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&rule==='Crushing Hammer'){
+      const value=Math.max(0,...field(q).flatMap(u=>u.energy.map((_,i)=>dragapultHammerValue(state,p,q,u,i))));
+      return value>=120?420+Math.min(150,value*.3):value>=45?290:40;
+    }
     switch(rule){
       case 'Buddy-Buddy Poffin': case 'Precious Trolley': return room>=2?390:room?260:-5;
       case 'Cyrano': return hand<7?350:150;
@@ -1570,6 +1598,10 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(prompt==='crispinAttach')return id?value(id):-1;
       if(prompt==='searchHand'&&id&&basicEnergy(id))return 30+value(id)-(p.hand.filter(x=>x===id).length*35);
       if(prompt==='crispinDestination')return option.destination==='field'?100:0;
+    }
+    if(p.deckId==='dragapult-hammers'&&strategy!=='easy'){
+      if(prompt==='discardEnergyTarget'&&u&&u.owner===q.index)return Math.max(-1000,...u.energy.map((_,i)=>dragapultHammerValue(state,p,q,u,i)));
+      if(prompt==='discardAttached'&&context?.hammer&&context.target)return dragapultHammerValue(state,p,q,context.target,option.index);
     }
     if(prompt==='discardAttached'&&context?.hammer&&context.target&&strategy!=='easy'){
       const target=context.target;
