@@ -1173,9 +1173,19 @@ function actionValue(state, p, q, a, strategy) {
         if(a.card==='ASC/159')return 585;
         if(a.card==='ASC/160'){
           const others=field(p).filter(u=>u!==a.target&&candidateId(u)==='ASC/159').length;
+          const evolved={...a.target,stack:[...a.target.stack,a.card]};
           const ready=missingEnergy(a.target,'RP',state)===0;
-          if(active(state,a.target)||ready)return 560;
-          return others>=1?335:-10;
+          const primary=active(state,a.target);
+          const existing=field(p).some(u=>u!==a.target&&candidateId(u)==='ASC/160'&&!missingEnergy(u,'RP',state));
+          const hp=remainingHp(state,a.target);
+          const danger=publicThreat(state,q,a.target);
+          const survives=publicThreat(state,q,evolved)<remainingHp(state,evolved);
+          if(danger>=hp&&survives)return 680;
+          if(primary&&(ready||!missingEnergy(a.target,'C',state)))return 620;
+          if(ready&&!existing)return 590;
+          if(ready&&others>=2)return 440;
+          if(primary&&others>=1)return 420;
+          return -20;
         }
         if(a.card==='TEF/129')return 535;
       }
@@ -1196,6 +1206,7 @@ function actionValue(state, p, q, a, strategy) {
     }
     case 'ability': {
       if(state.format==='standard'){
+        if(p.deckId==='dragapult-hammers'&&strategy!=='easy'&&a.card==='ASC/159')return p.deck.length>=3?1450:p.deck.length===2?360:-20;
         if(strategy!=='easy'&&a.card==='ASC/159')return p.deck.length>=2?1450:p.deck.length?320:-20;
         if(p.deckId==='mega-lucario'&&strategy!=='easy'){
           if(a.card==='MEG/74')return p.deck.length>=4&&(state.attached||p.hand.filter(basicEnergy).length>=2||p.active&&candidateId(p.active)==='MEG/77'&&!missingEnergy(p.active,'F',state))?1350:220;
