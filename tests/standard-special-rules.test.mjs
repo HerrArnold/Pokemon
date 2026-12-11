@@ -1557,3 +1557,50 @@ test('Basic Box keeps a fully funded winning Latias attack ahead of unrelated dr
  const state=board(p,q),options=[{kind:'ability',card:'TWM/25',target:engine},{kind:'attack',card:'SSP/76',attackIndex:0,attack:{cost:'PPC',damage:200}}];
  for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
 });
+
+test('Dragapult plans two bench knockouts within the actual remaining Phantom Dive budget',()=>{
+ const p=player(0,u('ASC/160',0,{energy:['MEE/2','MEE/5']}));p.deckId='dragapult-hammers';p.prizes.length=2;
+ const a=u('ASC/158',1,{damage:40}),b=u('ASC/158',1,{damage:40}),c=u('MEG/104',1,{damage:250});
+ const q=player(1,u('MEG/104',1),[a,b,c]);q.deckId='basic-box';
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  a.damage=40;b.damage=40;c.damage=250;
+  for(let remaining=6;remaining>0;remaining--){
+   const options=[c,a,b].map(target=>({kind:'target',target}));
+   const chosen=options[chooseMiniTcgAction(state,{player:0,prompt:'spreadCounter',options,context:{phantomDive:true,remaining}},strategy)].target;
+   assert.notEqual(chosen,c);chosen.damage+=10;
+  }
+  assert.equal(a.damage,70);assert.equal(b.damage,70);
+ }
+});
+test('Dragapult removes Battle Cage before attempting bench counters',()=>{
+ const p=player(0,u('ASC/160',0,{energy:['MEE/2','MEE/5']}));p.deckId='dragapult-hammers';
+ const q=player(1,u('MEG/56',1),[u('MEG/54',1)]);q.deckId='alakazam-clefairy';
+ const state=board(p,q,'PFL/85');state.stadium.owner=1;
+ const options=[{kind:'end'},{kind:'stadium',card:'MEG/127'}];
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+});
+test('Dragapult Rosa recovers missing Fire rather than excess Psychic',()=>{
+ const main=u('ASC/160',0,{energy:['MEE/5']});
+ const p=player(0,main);p.deckId='dragapult-hammers';
+ const q=player(1,u('MEG/104',1));q.deckId='basic-box';
+ const state=board(p,q),options=['MEE/5','MEE/2','MEE/7'].map(card=>({kind:'card',card}));
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'recoverEnergy',options,context:{rosa:true,target:main,remaining:2}},strategy),1);
+});
+test('Dragapult Crispin chooses energy recipient that can complete Phantom Dive now',()=>{
+ const main=u('ASC/160',0,{energy:[]}),reserve=u('ASC/158',0),monkey=u('ASC/99',0);
+ const p=player(0,main,[reserve,monkey]);p.deckId='dragapult-hammers';
+ const q=player(1,u('MEG/104',1));q.deckId='basic-box';
+ const state=board(p,q),options=[reserve,monkey,main].map(target=>({kind:'target',target}));
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'accelerate',options,context:{crispin:true,energies:['MEE/2'],selected:['MEE/5']}},strategy),2);
+});
+test('Dragapult evolves Dudunsparce ex for profitable one-energy attack against crowded ex board',()=>{
+ const main=u('ASC/160',0),d=u('TEF/128',0);
+ const p=player(0,main,[d]);p.deckId='dragapult-hammers';
+ const q=player(1,u('MEG/104',1,{damage:150}),[u('TWM/25',1),u('SSP/76',1),u('JTG/56',1)]);q.deckId='basic-box';
+ const state=board(p,q),options=[{kind:'end'},{kind:'evolve',card:'JTG/121',target:d}];
+ for(const strategy of ['tempo','pro']){
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+  const old=q.bench;q.bench=[];assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),0);q.bench=old;
+ }
+});
