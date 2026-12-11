@@ -366,10 +366,10 @@ export const abilities = {
     r.field(r.p).some(u => u.damage >= 10) && r.field(r.q).length > 0, function* (r) {
     const from = yield* r.pickUnits(r.p, 'moveCountersFrom', r.field(r.p).filter(u => u.damage >= 10));
     if (!from) return;
-    const to = yield* r.pickUnits(r.p, 'moveCountersTo', r.field(r.q));
+    const to = yield* r.pickUnits(r.p, 'moveCountersTo', r.field(r.q),false,{adrena:true,from:from.target,available:Math.min(30,from.target.damage)});
     if (!to) return;
     const max = Math.min(3, Math.floor(from.target.damage / 10));
-    const pick = yield* r.choose(r.p, 'moveCounterCount', Array.from({ length: max }, (_, i) => ({ kind: 'counterCount', number: i + 1 })), { force: true });
+    const pick = yield* r.choose(r.p, 'moveCounterCount', Array.from({ length: max }, (_, i) => ({ kind: 'counterCount', number: i + 1 })), { force: true, context:{adrena:true,from:from.target,to:to.target} });
     if (r.placeCounters(to.target, pick.number * 10)) from.target.damage -= pick.number * 10;
   }),
   'POR/62': { ...effect(r => deckHasCards(r) && r.p.lastDitchTurn !== r.state.turn, function* (r) {
