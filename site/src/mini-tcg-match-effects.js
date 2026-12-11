@@ -330,7 +330,7 @@ export const abilities = {
     yield* take(r,'hand','discard',any,1,id=>r.p.discard.push(id));r.draw(r.p,2);
   }),
   'SFA/39': effect(r=>r.p.subjugatingChainsTurn!==r.state.turn&&r.benched(r.p).some(u=>r.cardOf(u).type==='Darkness'&&r.cardOf(u).species!=='Pecharunt'),function* (r){
-    const pick=yield* r.pickUnits(r.p,'switch',r.benched(r.p).filter(u=>r.cardOf(u).type==='Darkness'&&r.cardOf(u).species!=='Pecharunt'));
+    const pick=yield* r.pickUnits(r.p,'switch',r.benched(r.p).filter(u=>r.cardOf(u).type==='Darkness'&&r.cardOf(u).species!=='Pecharunt'),false,{poisonSwitch:true});
     r.p.subjugatingChainsTurn=r.state.turn;r.switch(r.p,pick.target);r.inflict(pick.target,'poison');
   }),
   'MEG/104': effect((r,u)=>r.p.active===u&&r.p.runErrandTurn!==r.state.turn&&deckHasCards(r),function* (r){
