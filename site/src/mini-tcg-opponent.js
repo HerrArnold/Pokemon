@@ -835,6 +835,23 @@ function clefairyOpportunity(state,p,q){
   const insufficient=q.active&&alakazamCounterDamage(state,p,q.active)<remainingHp(state,q.active);
   return (dragon?110:0)+(protectedTarget?110:0)+(!ready?45:0)+(insufficient?35:0)+(patch?45:0)+(p.hand.includes('JTG/151')?25:0);
 }
+function alakazamDudunsparcePlan(state,p,q,u){
+  if(!q.active)return 0;
+  const evolved=candidateId(u)==='JTG/121'?u:{...u,stack:[...u.stack,'JTG/121']};
+  const hp=remainingHp(state,q.active);
+  const variants=[evolved];
+  if(!state.attached)for(const e of p.hand.filter(energy))variants.push({...evolved,energy:[...evolved.energy,e]});
+  const power=Math.max(...variants.map(v=>guaranteedAttackDamage(state,p,q,v)));
+  const count=field(q).filter(v=>cardOf(v).ruleBox&&(cardOf(v).prizeValue??1)>=2).length;
+  const alternative=Math.max(0,...field(p).filter(v=>v!==u).map(v=>guaranteedAttackDamage(state,p,q,v)));
+  const prizes=boxAttackPrizes(state,q.active);
+  const drawNeed=p.hand.length<8&&p.deck.length>=4;
+  if(power>=hp&&prizes>=p.prizes.length)return 900;
+  if(power>=hp&&alternative<hp)return 650+(count>=3?30:0);
+  if(power>=hp&&alternative>=hp)return 120;
+  if(count>=4&&alternative<hp&&power>=180&&!drawNeed)return 380;
+  return 0;
+}
 function alakazamBenchValue(state,p,q,id){
   const units=field(p);
   const lines=units.filter(u=>['Abra','Kadabra','Alakazam'].includes(cardOf(u).species)).length;
@@ -1074,9 +1091,11 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       }
       else points-=250;
       if(dragons&&opponent.active&&cardOf(opponent.active).type==='Dragon'&&missingEnergy(withEnergy,'PC',state)===0)points+=80;
-    }else if(cid==='JTG/121'){
-      if(gap('C')>0)points+=45;
-      else if(gap('CCC')===0)points-=250;
+    }else if(cid==='JTG/121'||cid==='JTG/120'&&player.hand.includes('JTG/121')){
+      const plan=alakazamDudunsparcePlan(state,player,opponent,unit);
+      if(gap('C')>0)points+=plan>=650?160:plan>=380?80:15;
+      else if(gap('CCC')>0&&cid==='JTG/121'&&newlyReady>=remainingHp(state,opponent.active)&&unready<remainingHp(state,opponent.active))points+=100;
+      else points-=250;
     }else{
       const immediateKO=isActive&&opponent.active&&newlyReady>=remainingHp(state,opponent.active)&&unready<remainingHp(state,opponent.active);
       if(!immediateKO)points-=220;
@@ -1347,7 +1366,8 @@ function actionValue(state, p, q, a, strategy) {
       if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
         if(a.card==='MEG/55')return 585;
         if(a.card==='MEG/56')return 575;
-        if(a.card==='TEF/129')return 550;
+        if(a.card==='JTG/121')return alakazamDudunsparcePlan(state,p,q,a.target)>=380?alakazamDudunsparcePlan(state,p,q,a.target):-20;
+        if(a.card==='TEF/129')return p.hand.includes('JTG/121')&&alakazamDudunsparcePlan(state,p,q,a.target)>=650?100:550;
       }
       if(state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'){
         if(a.card==='ASC/159')return 585;
