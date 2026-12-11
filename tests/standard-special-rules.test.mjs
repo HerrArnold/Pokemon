@@ -1533,3 +1533,27 @@ test('Basic Box AI removes threatened damaged mega from shrinking bench before e
  const state=board(p,q),options=p.bench.map(target=>({kind:'target',target}));
  for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'benchReduction',options},strategy),0);
 });
+
+test('Basic Box Clefairy enables Latias to knock out a full HP Dragapult',()=>{
+ const main=u('SSP/76',0,{energy:['MEE/13','MEE/13','MEE/9']}),fairy=u('JTG/56',0);
+ const p=player(0,main,[fairy]);p.deckId='basic-box';p.prizes.length=2;
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q);
+ assert.equal(attackDamage(state,main,q.active,200).total,400);
+ p.bench=[];
+ assert.equal(attackDamage(state,main,q.active,200).total,200);
+});
+test('Basic Box Crispin chooses an immediately useful energy recipient',()=>{
+ const main=u('SSP/76',0,{energy:['MEE/13','MEE/9']}),engine=u('TWM/25',0);
+ const p=player(0,main,[engine,u('JTG/56',0)]);p.deckId='basic-box';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q),options=[engine,main].map(target=>({kind:'target',target}));
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'accelerate',options,context:{crispin:true,energies:['MEE/13'],selected:['MEE/14']}},strategy),1);
+});
+test('Basic Box keeps a fully funded winning Latias attack ahead of unrelated draw',()=>{
+ const main=u('SSP/76',0,{energy:['MEE/13','MEE/13','MEE/9']}),engine=u('TWM/25',0);
+ const p=player(0,main,[engine,u('JTG/56',0)]);p.deckId='basic-box';p.prizes.length=2;p.deck=Array(12).fill('MEE/9');
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q),options=[{kind:'ability',card:'TWM/25',target:engine},{kind:'attack',card:'SSP/76',attackIndex:0,attack:{cost:'PPC',damage:200}}];
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+});
