@@ -1120,9 +1120,9 @@ function actionValue(state, p, q, a, strategy) {
           if(a.card==='ASC/142')return p.deck.length>=4?1950:-10;
         }
         if(p.deckId==='basic-box'&&strategy!=='easy'){
-          if(a.card==='MEG/104')return p.deck.length>=3?1500:-10;
-          if(a.card==='TWM/25')return p.deck.length>=2?1450:-10;
-          if(a.card==='ASC/142')return p.deck.length>=4?1480:-10;
+          if(a.card==='MEG/104')return p.deck.length>=3?(p.knownTop?.length>=2?1950:1500):-10;
+          if(a.card==='TWM/25')return p.deck.length>=2?1850:-10;
+          if(a.card==='ASC/142')return p.deck.length>=4?1900:-10;
         }
         if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
           if(a.card==='TEF/129'){
@@ -1370,6 +1370,7 @@ function trainerValue(state, p, q, a, strategy) {
       if(rule==='Night Stretcher')return p.discard.some(id=>field(p).some(u=>nextStage(p,u)===id))?420: hand<12&&p.discard.some(id=>pokemon(id)||basicEnergy(id))?245:-10;
       if(rule==='Judge'||rule==="Professor's Research"||rule==="Lillie's Determination")return hand>=7?-50:285;
     }
+    if(p.deckId==='basic-box'&&strategy!=='easy'&&rule==="Ciphermaniac's Codebreaking"&&p.active&&candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&p.deck.length>=4&&hand<=4&&!state.attached&&!p.hand.some(energy))return 1750;
     if(p.deckId==='basic-box'&&strategy!=='easy'&&rule==='Energy Switch'){
       const score=Math.max(-1000,...field(p).flatMap(from=>from.energy.map((_,i)=>boxBestTransfer(state,p,q,from,i))));
       return score>40?300+Math.min(230,score):-20;
@@ -1563,6 +1564,18 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       }
       if(p.deckId==='slowking'&&strategy!=='easy')return slowkingCopyScore(state,p,q,id,option.attackIndex??0);
       return option.attack?.damage??-1;
+    }
+    if(prompt==='searchTop'&&p.deckId==='basic-box'&&strategy!=='easy'&&id){
+      const units=field(p);
+      if(energy(id)){
+        const useful=Math.max(0,...units.map(u=>attachmentValue(state,p,q,u,id,strategy)));
+        const grass=cards[id].type==='Grass'&&units.some(u=>candidateId(u)==='TWM/25');
+        return useful+(grass?100:0)+(!state.attached&&!p.hand.some(energy)?120:0);
+      }
+      if(basic(id))return Math.max(0,basicBoxBenchValue(state,p,q,id))+30;
+      if(cards[id].rule==='Energy Switch')return units.some(u=>u.energy.length>=2)?180:30;
+      if(cards[id].rule==='Area Zero Underdepths')return state.stadium?.id!=='SCR/131'&&units.some(u=>cardOf(u).tera)?170:15;
+      return chooseCard(state,p,q,id,strategy);
     }
     if(prompt==='searchTop'&&p.deckId==='slowking'&&strategy!=='easy'&&academyCopyReady(state,p))return id?slowkingTemplateValue(state,p,q,id):-10;
     if(prompt==='topDeck'){
