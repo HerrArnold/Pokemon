@@ -118,13 +118,29 @@ function prizeRouteValue(p,q,target){
  const need=left-prize;
  return reachable.has(need)?45:available.some(n=>n>=need)?25:0;
 }
+// Evaluate a public-board retreat-lock opportunity independently of raw damage.
+function wellspringTrapValue(state,p,q,target){
+  if(p.deckId!=='basic-box'||!p.active||candidateId(p.active)!=='TWM/64'||!target||missingEnergy(p.active,'C',state))return 0;
+  if(p.active.asleep||p.active.paralyzed||p.active.confused||miniAttackLocked(p.active,0,state.turn))return 0;
+  if(hasMiniTurnEffect(target,'attackProtection',state.turn)||target.energy.includes('TEF/161')||(cardOf(target).type==='Fighting'&&target.energy.includes('POR/87')))return 0;
+  if(matchupHas(state,q,c=>['Switch','Switch Cart','Escape Rope','Wally\'s Compassion'].includes(c?.rule)))return 0;
+  if(field(q).some(u=>candidateId(u)==='SFA/39'))return 0;
+  const evolution=nextStage(q,target);
+  if(evolution&&remainingPublicCopies(state,q,evolution)>0)return 0;
+  if(cardOf(target).stage===0&&matchupHas(state,q,c=>c?.rule==='Rare Candy')&&evolution)return 0;
+  const threat=activePublicThreat(state,{...q,active:target},p.active);
+  if(threat>=60||threat>=remainingHp(state,p.active))return 0;
+  if(remainingHp(state,target)<=damageAmount(state,p.active,target,20))return 0;
+  const benchThreat=benched(q).some(u=>u!==target&&u.energy.length>=2);
+  return Math.min(230,90+(benchThreat?60:0)+cardOf(target).retreat*15+(threat===0?25:0));
+}
 function standardGustValue(state,p,q,u){
   if(!p.active||!q.active)return -30;
   const target=u??q.active;
   const hp=remainingHp(state,target),prizes=cardOf(target).prizeValue??1;
   const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
   if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+prizeRouteValue(p,q,target);
-  return Math.min(power,hp)*.4+engineDenialValue(state,q,target)*.2;
+  return Math.min(power,hp)*.4+engineDenialValue(state,q,target)*.2+wellspringTrapValue(state,p,q,target);
 }
 function matchupAttackerValue(state,p,q,u){
   if(!u||!q.active)return 0;
@@ -338,6 +354,7 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
       }
       break;
     case 'TWM/64':
+      if(index===0&&!damageOnly)bonus+=wellspringTrapValue(state,{...player,active:unit},opponent,target)*.65;
       if(index===1&&unit.energy.length>=3&&benched(opponent).some(u=>damageAmount(state,unit,u,120)>=remainingHp(state,u)))bonus=65;
       break;
     case 'MEG/77': if(index===0)bonus+=Math.min(3,player.discard.filter(e=>basicEnergy(e)&&cards[e].type==='Fighting').length,bench.reduce((n,u)=>n+(['MEG/76','MEG/77'].includes(candidateId(u))?missingEnergy(u,'FF',state):0),0))*35;break;
@@ -1255,6 +1272,7 @@ function trainerValue(state, p, q, a, strategy) {
       const current=standardGustValue(state,p,q,q.active);
       const best=Math.max(-Infinity,...benched(q).map(u=>standardGustValue(state,p,q,u)));
       if(best>=350&&best>current+20)return Math.min(950,420+best-current);
+      if(p.deckId==='basic-box'&&current<350&&best>current+70&&benched(q).some(u=>wellspringTrapValue(state,p,q,u)>=140))return 460;
       if(current>=350)return -20;
     }
     const room=p.bench.filter(u=>!u).length;
