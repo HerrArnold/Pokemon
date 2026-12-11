@@ -2031,11 +2031,14 @@ function actionValue(state, p, q, a, strategy) {
         if(gained)return 420+gained*55+Math.min(80,engineDenialValue(state,q,q.active)*.35)+boxPrizeRoute(state,p,q,q.active)*.4;
       }
       if(state.format==='standard'&&strategy!=='easy'&&p.deckId==='mega-lucario'&&a.card==='MEG/77'){
-        const hp=remainingHp(state,q.active),raw=damageAmount(state,p.active,q.active,a.attack.damage);
-        const future=Math.min(3,p.discard.filter(e=>basicEnergy(e)&&cards[e].type==='Fighting').length,benched(p).reduce((n,u)=>n+(['MEG/76','MEG/77'].includes(candidateId(u))?missingEnergy(u,'FF',state):0),0));
-        if(raw>=hp)return 330+((cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:0)+(a.attackIndex===0?60+future*20:0);
+        const hp=remainingHp(state,q.active),raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
+        const backups=benched(p).filter(u=>['MEG/76','MEG/77','MEG/75','MEG/72','MEG/73','TWM/112'].includes(candidateId(u)));
+        const future=Math.min(3,p.discard.filter(e=>basicEnergy(e)&&cards[e].type==='Fighting').length,backups.reduce((n,u)=>n+missingEnergy(u,['MEG/76','MEG/77'].includes(candidateId(u))?'FF':candidateId(u)==='MEG/75'?'F':candidateId(u)==='TWM/112'?'FCC':'FFF',state),0));
+        const backupReady=backups.some(u=>bestAttack(state,p,q,u,{moved:true})>=hp);
+        const lockCost=backupReady?15:65;
+        if(raw>=hp)return 330+(boxAttackPrizes(state,q.active)>=p.prizes.length?10000:0)+(a.attackIndex===0?60+future*20:-lockCost*.25);
         if(a.attackIndex===0)return 150+future*38;
-        return 250;
+        return 250-lockCost;
       }
       if(state.format==='standard'&&strategy!=='easy'&&a.card==='PBL/65'&&a.attackIndex===0&&q.deck.length<=2)return 10000;
       if(state.format==='standard'&&strategy!=='easy'&&a.card==='PBL/65'){
@@ -2122,7 +2125,7 @@ function trainerValue(state, p, q, a, strategy) {
         if(!u||!t||cardOf(u).type!=='Fighting')return -20;
         const hp=remainingHp(state,t),before=Math.max(0,...cardOf(u).attacks.map((attack,i)=>!missingEnergy(u,attack.cost,state)&&!miniAttackLocked(u,i,state.turn)?damageAmount(state,u,t,attack.damage,candidateId(u)==='TWM/112'?{ignoreWeakness:true,ignoreResistance:true,ignoreTargetEffects:true}:candidateId(u)==='MEG/75'?{ignoreWeakness:true,ignoreResistance:true}:{}):0));
         const boosts=p.hand.filter(id=>cards[id].rule==='Premium Power Pro').length;
-        return before<hp&&before>0&&before+boosts*30*(cardOf(t).weakness==='Fighting'&&!['TWM/112','MEG/75'].includes(candidateId(u))?2:1)>=hp?520:-20;
+        return !u.asleep&&!u.paralyzed&&!u.confused&&before<hp&&before>0&&before+boosts*30*(cardOf(t).weakness==='Fighting'&&!['TWM/112','MEG/75'].includes(candidateId(u))?2:1)>=hp?520:-20;
       }
     }
     if(p.deckId==='slowking'&&strategy!=='easy'){
