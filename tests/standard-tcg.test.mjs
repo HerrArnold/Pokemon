@@ -155,3 +155,23 @@ test('Slowking copied bench attack avoids Tera damage immunity',()=>{
  const options=[{target:protectedUnit},{target:open}];
  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'snipe',context:{copyDamage:110,attacker:p.active},options},'pro'),1);
 });
+
+test('Slowking Academy selects a winning copy template over ordinary damage',()=>{
+ const {state,p,q,unit}=slowkingPolicyBoard();
+ p.prizes=['x','y'];
+ p.hand=['PBL/41','SFA/47'];
+ q.bench=[unit(1,'MEG/54'),unit(1,'MEG/54')];
+ state.stadium={id:'SFA/54',owner:0};
+ const options=p.hand.map(card=>({card}));
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'topDeck',options},'pro'),1);
+});
+test('Slowking Academy does not replace a prepared winning Kyurem attack',()=>{
+ const {state,p,q,unit}=slowkingPolicyBoard();
+ p.prizes=['x','y'];
+ p.hand=['PBL/41'];
+ p.knownTop=['SFA/47'];
+ q.bench=[unit(1,'MEG/54'),unit(1,'MEG/54')];
+ state.stadium={id:'SFA/54',owner:0};
+ const options=[{kind:'useStadium',card:'SFA/54'},{kind:'attack',card:'SCR/58',attackIndex:0,attack:cards['SCR/58'].attacks[0]}];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},'pro'),1);
+});
