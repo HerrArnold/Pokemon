@@ -819,7 +819,7 @@ function alakazamPatchPlan(state,p,q,u){
   const after=Math.max(...options.map(v=>guaranteedAttackDamage(state,p,q,v)));
   const hp=remainingHp(state,q.active);
   const current=guaranteedAttackDamage(state,p,q,p.active);
-  const retreatReady=!p.retreated&&!p.active.asleep&&!p.active.paralyzed&&!hasMiniTurnEffect(p.active,'retreatLock',state.turn)&&p.active.energy.reduce((n,e)=>n+energyUnits(p.active,e,state).length,0)>=retreatCost(p.active,state);
+  const retreatReady=!state.retreated&&!p.active.asleep&&!p.active.paralyzed&&!hasMiniTurnEffect(p.active,'retreatLock',state.turn)&&!hasMiniTurnEffect(p,'retreatLock',state.turn)&&p.active.energy.reduce((n,e)=>n+energyUnits(p.active,e,state).length,0)>=retreatCost(p.active,state);
   const cost=candidateId(u)==='JTG/56'?'PC':'P';
   const gap=missingEnergy(u,cost,state)-missingEnergy(patched,cost,state);
   if(!gap)return -100;
@@ -1440,12 +1440,23 @@ function actionValue(state, p, q, a, strategy) {
           if(a.card==='ASC/142')return p.deck.length>=4?1900:-10;
         }
         if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
+          const hp=q.active?remainingHp(state,q.active):0;
+          const hand=p.hand.length;
+          const current=guaranteedAttackDamage(state,p,q,p.active);
+          const counterKO=q.active&&alakazamCounterDamage(state,p,q.active)>=hp;
+          const winning=current>=hp&&hp>0&&p.prizes.length<=(candidateId(p.active)==='MEG/56'?(cardOf(q.active).prizeValue??1):boxAttackPrizes(state,q.active));
+          if(a.card==='MEG/55'||a.card==='MEG/56'){
+            if(p.deck.length<2||winning)return -20;
+            return p.deck.length>=3?1250:current<hp?580:90;
+          }
           if(a.card==='TEF/129'){
             if(a.target===p.active&&!benched(p).length)return -20;
-            if(p.deck.length<4)return -20;
-            return 540;
+            if(p.deck.length<3||winning)return -20;
+            if(a.target===p.active&&current>=hp)return -20;
+            if(a.target.energy.length&&a.target!==p.active&&retreatCost(p.active,state)>p.active.energy.reduce((n,e)=>n+energyUnits(p.active,e,state).length,0)&&!counterKO)return 210;
+            return p.deck.length>=5?1050:current<hp?650:120;
           }
-          if(a.card==='ASC/142')return p.deck.length>=4?545:-20;
+          if(a.card==='ASC/142')return p.deck.length>=4&&!winning?1150:-20;
         }
         if(a.card==='TEF/129')return a.target===p.active&&benched(p).length===0?-10:p.hand.length<7?350:130;
         if(a.card==='SFA/39')return p.active.poison?-10:bestAttack(state,p,q,p.active)<40?250:-5;
