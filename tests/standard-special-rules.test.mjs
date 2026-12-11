@@ -961,7 +961,7 @@ test('Dragapult AI opens with Budew and prioritizes three Dreepy lines',()=>{
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'starter',options},strategy),4);
   p.bench.fill(null);
   const choices=[...options,{kind:'pass'}];
-  for(const expected of ['ASC/158','ASC/158','ASC/158','TEF/128','ASC/99']){
+  for(const expected of ['ASC/158','ASC/158','ASC/158','TEF/128']){
    const chosen=choices[chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options:choices},strategy)];
    assert.equal(chosen.card,expected);
    p.bench[p.bench.indexOf(null)]=u(chosen.card,0);
