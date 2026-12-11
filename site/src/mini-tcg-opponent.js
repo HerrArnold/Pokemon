@@ -1451,7 +1451,7 @@ function actionValue(state, p, q, a, strategy) {
           }
           if(a.card==='TEF/129'){
             if(a.target===p.active&&!benched(p).length)return -20;
-            if(p.deck.length<3||winning)return -20;
+            if(p.deck.length<4||winning)return -20;
             if(a.target===p.active&&current>=hp)return -20;
             if(a.target.energy.length&&a.target!==p.active&&retreatCost(p.active,state)>p.active.energy.reduce((n,e)=>n+energyUnits(p.active,e,state).length,0)&&!counterKO)return 210;
             return p.deck.length>=5?1050:current<hp?650:120;
@@ -1751,8 +1751,21 @@ function trainerValue(state, p, q, a, strategy) {
       const needsEvolution=field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)));
       const needsAttacker=!field(p).some(u=>['MEG/54','TWM/80','MEG/55','MEG/56'].includes(candidateId(u)));
       if(rule==='Ultra Ball')return needsEvolution||needsAttacker?320:-15;
-      if(rule==='Dawn')return needsEvolution||needsAttacker?460:hand<=12?330:180;
-      if(rule==='Hilda')return needsEvolution||!p.hand.some(energy)?425:hand<=10?290:-10;
+      if(rule==='Rare Candy'){
+        const targets=field(p).filter(u=>['MEG/54','TWM/80'].includes(candidateId(u))&&u.putOnTurn<state.turn);
+        if(!targets.length||!p.hand.includes('MEG/56'))return -20;
+        const urgent=targets.some(u=>u===p.active&&!missingEnergy(u,'P',state)&&q.active&&alakazamCounterDamage(state,p,q.active)>=remainingHp(state,q.active)+40);
+        const exposed=targets.some(u=>publicThreat(state,q,u)>=remainingHp(state,u)&&publicThreat(state,q,{...u,stack:[...u.stack,'MEG/56']})<remainingHp(state,{...u,stack:[...u.stack,'MEG/56']}));
+        return urgent||exposed?690:!p.hand.includes('MEG/55')?510: -20;
+      }
+      const units=field(p);
+      const available=id=>remainingPublicCopies(state,p,id)>p.hand.filter(c=>c===id).length;
+      const missingStage=units.some(u=>['MEG/54','TWM/80'].includes(candidateId(u))&&available('MEG/55')&&!p.hand.includes('MEG/55'))||units.some(u=>candidateId(u)==='MEG/55'&&available('MEG/56')&&!p.hand.includes('MEG/56'))||units.some(u=>candidateId(u)==='JTG/120'&&available('TEF/129')&&!p.hand.includes('TEF/129'));
+      const energyNeeded=!state.attached&&!p.hand.some(energy)&&units.some(u=>['MEG/54','TWM/80','MEG/55','MEG/56','JTG/56','JTG/121'].includes(candidateId(u))&&missingEnergy(u,candidateId(u)==='JTG/56'?'PC':candidateId(u)==='JTG/121'?'C':'P',state)>0);
+      const reset=matchupHas(state,q,c=>['Judge','Iono','Special Red Card','Unfair Stamp'].includes(c?.rule));
+      const candy=units.some(u=>['MEG/54','TWM/80'].includes(candidateId(u))&&u.putOnTurn<state.turn&&p.hand.includes('MEG/125')&&!p.hand.includes('MEG/56')&&available('MEG/56'));
+      if(rule==='Dawn')return needsAttacker||missingStage||candy?480:reset&&hand>=10?260:hand<=12?340:210;
+      if(rule==='Hilda')return energyNeeded&&(missingStage||candy)?570:energyNeeded?505:missingStage||candy?440:hand<=10?290:reset?90:-10;
       if(rule==='Poké Pad')return needsEvolution||needsAttacker?370:room>0&&field(p).filter(u=>['Abra','Kadabra','Alakazam'].includes(cardOf(u).species)).length<2?320:-10;
       if(rule==='Night Stretcher')return p.discard.some(id=>field(p).some(u=>nextStage(p,u)===id))?420: hand<12&&p.discard.some(id=>pokemon(id)||basicEnergy(id))?245:-10;
       if(rule==='Judge'||rule==="Professor's Research"||rule==="Lillie's Determination")return hand>=7?-50:285;
