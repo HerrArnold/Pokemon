@@ -856,12 +856,41 @@ function hydrappleBenchValue(state,p,q,id){
  return -20;
 }
 
+function zoroarkDiscardValue(state,p,q,id){
+ const units=field(p),copies=p.hand.filter(x=>x===id).length;
+ const lines=units.filter(u=>['JTG/97','JTG/98'].includes(candidateId(u)));
+ const basics=lines.filter(u=>candidateId(u)==='JTG/97').length;
+ const ready=lines.filter(u=>!missingEnergy(u,'DD',state)).length;
+ const pp=p.hand.filter(x=>x==='JTG/153').length;
+ const targets=benched(p).filter(u=>['JTG/97','JTG/98'].includes(candidateId(u))&&missingEnergy(u,'DD',state)>0);
+ if(id==='MEE/15'){
+   const discard=p.discard.filter(x=>x===id).length;
+   if(!state.attached&&copies<=1&&ready<lines.length)return -220;
+   if(targets.length&&pp>discard&&(copies>=2||state.attached))return 260;
+   return copies>=3?120:copies>=2&&state.attached?80:-50;
+ }
+ if(id==='JTG/98')return copies>basics&&lines.length>=2?85:-190;
+ if(id==='JTG/97')return lines.length>=3?100:lines.length+copies>3?55:-170;
+ if(id==='ASC/155'||id==='TWM/95')return units.some(u=>candidateId(u)===id)&&copies>=1?100:copies>1?85:-160;
+ if(id==='JTG/153')return targets.length&&pp<=2?-140:pp>2?85:-35;
+ if(cards[id]?.kind==='Supporter'&&copies>1)return 110;
+ if(id==='TEF/144'&&lines.length>=2&&state.turn>3)return 105;
+ return null;
+}
+function zoroarkSearchValue(state,p,q,id){
+ const lines=field(p).filter(u=>['JTG/97','JTG/98'].includes(candidateId(u)));
+ const copies=p.hand.filter(x=>x===id).length;
+ if(id==='JTG/98')return Math.max(10,80+Math.max(0,lines.filter(u=>candidateId(u)==='JTG/97').length-copies)*200-copies*90);
+ if(basic(id))return Math.max(5,zoroarkBenchValue(state,p,q,id)+45)-copies*100;
+ if(id==='MEE/15')return !state.attached&&!p.hand.includes(id)&&lines.some(u=>missingEnergy(u,'DD',state)>0)?240:30-copies*15;
+ return null;
+}
 function zoroarkBenchValue(state,p,q,id){
   const units=field(p),count=x=>units.filter(u=>candidateId(u)===x).length;
   const lines=count('JTG/97')+count('JTG/98');
   const room=p.bench.filter(u=>!u).length;
   const reserve=Math.max(0,2-lines)+Number(!count('ASC/155'));
-  if(id==='JTG/97')return lines<2?200:lines===2&&room>1?155:-20;
+  if(id==='JTG/97')return lines<2?245:lines===2&&room>reserve+1?155:-20;
   if(id==='ASC/155')return !count(id)?195:count(id)===1&&room>reserve+1?60:-20;
   if(id==='TWM/95')return !count(id)&&room>reserve?150:-20;
   if(id==='SFA/39')return !count(id)&&room>reserve&&q.prizes.length<=4?165:-20;
@@ -1058,6 +1087,10 @@ function chooseCard(state, player, opponent, id, strategy) {
   const c = cards[id];
   const fieldCards = field(player);
   const duplicates = player.hand.filter(card => card === id).length;
+  if(state.format==='standard'&&player.deckId==='ns-zoroark'&&strategy!=='easy'){
+    const v=zoroarkSearchValue(state,player,opponent,id);
+    if(v!==null)return v;
+  }
   if(state.format==='standard'&&player.deckId==='mega-excadrill'&&strategy!=='easy'){
     const v=excadrillSearchValue(state,player,opponent,id);
     if(v!==null)return v;
@@ -1627,7 +1660,11 @@ function actionValue(state, p, q, a, strategy) {
           if(a.card==='ASC/142')return p.deck.length>=4?1700:-20;
         }
         if(p.deckId==='ns-zoroark'&&strategy!=='easy'){
-          if(a.card==='JTG/98')return p.deck.length>=3&&p.hand.length>0?(p.hand.length<=5?1100:570):-20;
+          if(a.card==='JTG/98'){
+            if(p.deck.length<3||!p.hand.length)return -20;
+            const best=Math.max(...p.hand.map(id=>zoroarkDiscardValue(state,p,q,id)??(36-chooseCard(state,p,q,id,strategy))));
+            return best>=100?1550:p.hand.length<=4?1100:best>=0?850:best>=-100?350:-20;
+          }
           if(a.card==='ASC/142')return p.deck.length>=4?1080:-20;
           if(a.card==='TWM/95')return 430;
           if(a.card==='SFA/39') {
@@ -2590,13 +2627,8 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(id==='ASC/196'&&copies===1)return -80;
   }
   if(prompt==='discard'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&id){
-    if(basicEnergy(id)&&cards[id].type==='Darkness'){
-      const count=p.hand.filter(x=>x===id).length;
-      if(p.hand.includes('JTG/153')&&(count>=2||state.attached)&&!p.discard.some(basicEnergy))return 240;
-      if(count>=3)return 100;
-      if(count===1&&!state.attached)return -100;
-    }
-    if(['JTG/97','JTG/98','ASC/155','JTG/153'].includes(id)&&p.hand.filter(x=>x===id).length===1)return -80;
+    const v=zoroarkDiscardValue(state,p,q,id);
+    if(v!==null)return v;
   }
   if (prompt === 'discard' || prompt === 'bottom' || prompt === 'discardAttached' || prompt === 'transferAttached') {
     if (option.kind === 'pass') return prompt === 'bottom' && p.deck.length <= 8 && p.deckId === 'bug-out' ? 0 : 11;
