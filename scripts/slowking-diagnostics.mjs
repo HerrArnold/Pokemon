@@ -63,7 +63,17 @@ for(let i=0;i<decks.length;i++)for(let j=i+1;j<decks.length;j++){
       if(pendingCopy)pendingCopy.id=id;
     }
    }
-   try{m.dispatch(index);if(!m.decision||m.decision.prompt==='action')verify(m.state);}
+   try{
+     m.dispatch(index);
+     if(pendingCopy&&(!m.decision||m.decision.prompt==='action'||m.state.turn!==pendingCopy.turn)){
+       const gain=Math.max(0,pendingCopy.prizes-m.state.players[slow].prizes.length);
+       const id=pendingCopy.id??'unresolved';
+       bump('copyResolved:'+id);bump('copyPrizes:'+id,gain);
+       bump('copyPrizeCount:'+id+':'+gain);
+       pendingCopy=null;
+     }
+     if(!m.decision||m.decision.prompt==='action')verify(m.state);
+   }
    catch(e){throw Error(JSON.stringify({ids,first,seed,recent}),{cause:e});}
   }
   for(const t of turns.values()){bump('actionTurns');if(!t.attack)bump('noAttackTurns');}
