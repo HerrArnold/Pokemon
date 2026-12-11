@@ -723,6 +723,22 @@ function bestAttack(state, player, opponent, unit, { includeUnready = false, mov
   }));
 }
 
+// Score a direct attachment plus one legal manual attachment, or a Grass
+// attachment via an available Teal Mask and Energy Switch.
+function boxEnergyPairValue(state,p,q,u,first,second){
+  if(!first||!q.active)return 0;
+  const charged={...u,energy:[...u.energy,first]};
+  const before=guaranteedAttackDamage(state,p,q,u);
+  const hp=remainingHp(state,q.active);
+  const candidates=[charged];
+  const manual=!state.attached?[...p.hand.filter(energy),...(second?[second]:[])]:[];
+  for(const e of manual)candidates.push({...charged,energy:[...charged.energy,e]});
+  if(p.hand.some(id=>cards[id]?.rule==='Energy Switch')&&field(p).some(v=>v!==u&&candidateId(v)==='TWM/25'&&v.energy.includes('MEE/9'))){
+    for(const e of candidates.slice())candidates.push({...e,energy:[...e.energy,'MEE/9']});
+  }
+  const power=Math.max(...candidates.map(v=>guaranteedAttackDamage(state,p,q,v)));
+  return attachmentValue(state,p,q,u,first,'pro')+Math.max(0,Math.min(power,hp)-Math.min(before,hp))*.7+(power>=hp&&before<hp?180:0);
+}
 function boxTransferValue(state,p,q,from,index,to){
   const id=from.energy[index];
   if(!id||!basicEnergy(id)||from===to)return -1000;
@@ -1497,6 +1513,18 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   const id = option.card;
   if (prompt === 'action') return actionValue(state, p, q, option, strategy);
   if(state.format==='standard'){
+    if(p.deckId==='basic-box'&&strategy!=='easy'&&context?.crispin){
+      const selected=context.selected??[];
+      const score=(a,b)=>Math.max(0,...field(p).map(v=>boxEnergyPairValue(state,p,q,v,a,b)));
+      const types=Object.keys(deckLists[p.deckId]??{}).filter(e=>basicEnergy(e)&&remainingPublicCopies(state,p,e)>0);
+      if(prompt==='searchHand'&&id){
+        const partners=selected.length?selected:types.filter(e=>cards[e].type!==cards[id].type);
+        return 10+Math.max(score(id),...partners.map(e=>Math.max(score(id,e),score(e,id))));
+      }
+      if(prompt==='crispinAttach')return id?score(id,selected.find(e=>e!==id)):0;
+      if(prompt==='crispinDestination')return option.destination==='field'?100:0;
+      if(prompt==='accelerate'&&u&&context.energies?.length)return boxEnergyPairValue(state,p,q,u,context.energies[0],selected[0]);
+    }
     if(p.deckId==='dragapult-hammers'&&strategy!=='easy'){
       const value=e=>Math.max(0,...field(p).map(v=>attachmentValue(state,p,q,v,e,strategy)));
       if(prompt==='crispinAttach')return id?value(id):-1;
