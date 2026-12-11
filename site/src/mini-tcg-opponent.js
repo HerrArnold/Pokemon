@@ -649,10 +649,32 @@ function alakazamBenchValue(state,p,q,id){
   return -20;
 }
 
+function boxSupporterValue(state,p,q,id){
+  if(!p.active||!q.active)return 50;
+  const units=field(p),rule=cards[id].rule;
+  if(rule==="Boss's Orders"){
+    const current=standardGustValue(state,p,q,q.active);
+    const best=Math.max(0,...benched(q).map(u=>standardGustValue(state,p,q,u)));
+    return best>current+40&&best>=350?440:best>current+70?190:35;
+  }
+  if(rule==='Crispin'){
+    const types=Object.keys(deckLists[p.deckId]??{}).filter(e=>basicEnergy(e)&&remainingPublicCopies(state,p,e)>0);
+    const gain=Math.max(0,...units.flatMap(u=>types.map(e=>attachmentValue(state,p,q,u,e,'pro'))));
+    return 120+Math.min(240,gain)+(state.attached?0:35);
+  }
+  if(rule==='Cyrano'){
+    const missing=['TWM/25','SSP/76','MEG/104'].filter(x=>!units.some(u=>candidateId(u)===x)&&!p.hand.includes(x)).length;
+    return 90+missing*95+(p.bench.some(u=>!u)?30:0);
+  }
+  if(rule==='Judge')return q.deckId==='alakazam-clefairy'&&q.hand.length>=7?420:q.hand.length>=7&&p.hand.length<=4?290:80;
+  if(rule==="Ciphermaniac's Codebreaking")return candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&!p.hand.some(energy)?340:75;
+  return 60;
+}
 function chooseCard(state, player, opponent, id, strategy) {
   const c = cards[id];
   const fieldCards = field(player);
   const duplicates = player.hand.filter(card => card === id).length;
+  if(state.format==='standard'&&player.deckId==='basic-box'&&strategy!=='easy'&&c.kind==='Supporter')return boxSupporterValue(state,player,opponent,id)-duplicates*85;
   if(state.format==='standard'&&player.deckId==='slowking'&&strategy!=='easy'){
     const lines=fieldCards.filter(u=>['SCR/57','SCR/58'].includes(candidateId(u)));
     const basics=lines.filter(u=>candidateId(u)==='SCR/57').length;
