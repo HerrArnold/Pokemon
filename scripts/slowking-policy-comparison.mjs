@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, unlinkSync } from 'node:fs';
 const baselinePath = new URL('../site/src/.slowking-baseline.mjs', import.meta.url);
-const baselineRef = 'b038fdece420c142d89dd2c80b6ec2878e7c580c';
+// Compare immediately pre-fix policy against corrected policy on the same corrected engine.
+const baselineRef = '940f163a620d167a4345e87229cf6fc954a4bfe5';
 // Second optimization phase: retain original paired seeds and opponent policy.
 writeFileSync(baselinePath,execFileSync('git',['show',baselineRef+':site/src/mini-tcg-opponent.js']));
 const {chooseMiniTcgAction: baseline}=await import(baselinePath.href);
