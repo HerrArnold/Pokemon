@@ -577,7 +577,12 @@ function basicBoxBenchValue(state,p,q,id){
   if(id==='SSP/111')return !count(id)&&room>reserve&&weak('Fighting')?170:-20;
   if(id==='TEF/25')return !count(id)&&room>reserve&&weak('Grass')?160:-20;
   if(id==='TEF/123')return !count(id)&&room>reserve?125:-20;
-  if(id==='TWM/64')return !count(id)&&room>reserve?110:-20;
+  if(id==='TWM/64'){
+    const trap=enemy.some(u=>cardOf(u).retreat>=2&&!nextStage(q,u)&&cardOf(u).attacks.every(a=>missingEnergy(u,a.cost,state)>1));
+    const small=enemy.filter(u=>remainingHp(state,u)<=120).length;
+    const switchOut=matchupHas(state,q,c=>['Switch','Switch Cart','Escape Rope'].includes(c?.rule));
+    return !count(id)&&room>reserve?(small>=2?215:trap&&!switchOut?190:110):-20;
+  }
   if(id==='SSP/56')return !count(id)&&room>reserve&&enemy.some(u=>u.tool||u.energy.some(e=>cards[e]?.kind==='Special Energy'))?100:-20;
   if(id==='ASC/142')return !count(id)&&room>reserve&&p.hand.length<=4?110:-20;
   return -20;
@@ -737,11 +742,12 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
     const cost=costs[cid];
     if(cost&&gap(cost)>0){
       points+=45+(ready(cost)?65:0)+(isActive?20:0);
-      if(cid==='MEG/104')points+=65;
+      if(cid==='MEG/104')points+=opponent.deckId==='mega-lucario'?5:65;
       if(cid==='TWM/25'&&cards[id].type==='Grass')points-=65;
       if(cid==='JTG/56'&&field(opponent).some(u=>cardOf(u).type==='Dragon'))points+=85;
       if(opponent.active&&cardOf(opponent.active).weakness===cardOf(unit).type)points+=70;
       if(cid==='TEF/123')points+=30;
+      if(cid==='TWM/64'&&unit.energy.length===0&&opponent.active&&cardOf(opponent.active).retreat>=2&&!nextStage(opponent,opponent.active)&&cardOf(opponent.active).attacks.every(a=>missingEnergy(opponent.active,a.cost,state)>1)&&!matchupHas(state,opponent,c=>['Switch','Switch Cart','Escape Rope'].includes(c?.rule)))points+=95;
     }else if(cid==='TWM/25'&&cards[id].type==='Grass')points+=10;
     else points-=170;
     if(cards[id].type==='Grass'&&cid!=='TWM/25'&&player.deck.length>1&&field(player).some(u=>candidateId(u)==='TWM/25')&&player.hand.filter(e=>basicEnergy(e)&&cards[e].type==='Grass').length===1)points-=40;
