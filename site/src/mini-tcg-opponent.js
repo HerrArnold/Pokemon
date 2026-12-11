@@ -1561,7 +1561,9 @@ function actionValue(state, p, q, a, strategy) {
         if(gained>=p.prizes.length)return 20000;
         const spread=phantomCounterPlan(state,{...p,prizes:p.prizes.slice(gained)},q,6);
         if(spread>=10000)return 20000;
-        if(ko||spread>=200)return 380+gained*65+Math.min(200,spread*.45);
+        // Do not let a non-winning attack jump ahead of setup, draw or disruption.
+        // Joint counter planning remains active during the actual attack.
+        estimated+=Math.min(25,Math.max(0,spread)*.06);
       }
       if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&q.active&&!p.active.confused){
         const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
