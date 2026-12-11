@@ -149,7 +149,7 @@ function matchupAttackerValue(state,p,q,u){
   const cid=candidateId(u),prize=cardOf(u).prizeValue??1;
   let value=raw>=hp?70+Math.max(0,3-prize)*35:0;
   if(raw>0&&cardOf(u).type===cardOf(q.active).weakness&&cid!=='MEG/56')value+=45;
-  if(cid==='JTG/56'&&q.deckId==='dragapult-hammers'&&raw>=hp)value+=75;
+  if(['JTG/56','SSP/76'].includes(cid)&&['dragapult-hammers','mega-lucario'].includes(q.deckId)&&raw>=hp)value+=75;
   if(cid==='MEG/56'&&q.deckId==='mega-lucario'&&raw>=hp)value+=50;
   if(cid==='TWM/112'&&q.deckId!=='alakazam-clefairy'&&cardOf(q.active).ability&&raw>0)value+=30;
   if(publicThreat(state,q,u)>=remainingHp(state,u)&&raw<hp)value-=45+25*(prize-1);
@@ -609,9 +609,9 @@ function basicBoxBenchValue(state,p,q,id){
   const reserve=Number(!count('SSP/76'))+Number(!count('TWM/25'));
   if(id==='SSP/76')return count(id)?-20:195;
   if(id==='TWM/25')return count(id)===0?190:count(id)===1&&room>1?155:-20;
-  if(id==='MEG/104')return count(id)===0?180:count(id)===1&&room>reserve+1?95:-20;
+  if(id==='MEG/104')return count(id)===0?(q.deckId==='mega-lucario'?85:180):count(id)===1&&room>reserve+1&&q.deckId!=='mega-lucario'?95:-20;
   if(id==='POR/62')return count(id)===0&&room>reserve&&(!p.hand.some(x=>cards[x]?.kind==='Supporter'))?165:-20;
-  if(id==='JTG/56')return !count(id)&&room>reserve&&enemy.some(u=>cardOf(u).type==='Dragon')?185:-20;
+  if(id==='JTG/56')return !count(id)&&room>reserve&&(enemy.some(u=>cardOf(u).type==='Dragon')||weak('Psychic'))?185:-20;
   if(id==='SSP/111'){
     const capacity=units.length+Math.max(0,room-reserve);
     const power=20*Math.min(9,capacity);
@@ -792,6 +792,12 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       if(cid==='MEG/104')points+=opponent.deckId==='mega-lucario'?5:65;
       if(cid==='TWM/25'&&cards[id].type==='Grass')points-=65;
       if(cid==='JTG/56'&&field(opponent).some(u=>cardOf(u).type==='Dragon'))points+=85;
+      if(cid==='SSP/76'&&cards[id].type==='Psychic'){
+        const fairy=field(player).some(u=>candidateId(u)==='JTG/56');
+        const dragon=field(opponent).some(u=>cardOf(u).type==='Dragon');
+        const psychicWeak=field(opponent).some(u=>cardOf(u).weakness==='Psychic');
+        if((fairy&&dragon)||psychicWeak)points+=75+(ready(cost)?55:0);
+      }
       if(opponent.active&&cardOf(opponent.active).weakness===cardOf(unit).type)points+=70;
       if(cid==='TEF/123')points+=30;
       if(cid==='TWM/64'&&unit.energy.length===0&&opponent.active&&cardOf(opponent.active).retreat>=2&&!nextStage(opponent,opponent.active)&&cardOf(opponent.active).attacks.every(a=>missingEnergy(opponent.active,a.cost,state)>1)&&!matchupHas(state,opponent,c=>['Switch','Switch Cart','Escape Rope'].includes(c?.rule)))points+=95;
