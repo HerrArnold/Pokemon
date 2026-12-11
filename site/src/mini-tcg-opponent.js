@@ -856,6 +856,35 @@ function hydrappleBenchValue(state,p,q,id){
  return -20;
 }
 
+function zoroarkCopyValue(state,p,q,attacker,template,index,damageOnly=false){
+ const attack=cardOf(template).attacks[index];
+ if(!attack||!q.active)return 0;
+ const hp=remainingHp(state,q.active);
+ const zekrom=candidateId(template)==='ASC/155';
+ const raw=damageAmount(state,attacker,q.active,attack.damage,zekrom&&index===0?{ignoreTargetEffects:true}:{});
+ if(damageOnly)return raw;
+ const gained=raw>=hp?boxAttackPrizes(state,q.active):0;
+ if(gained>=p.prizes.length)return 10000;
+ const lock=zekrom&&index===1;
+ const backup=benched(p).some(u=>u!==attacker&&candidateId(u)==='JTG/98'&&!missingEnergy(u,'DD',state));
+ const mobility=state.stadium?.id==='JTG/152'||field(p).some(u=>candidateId(u)==='SFA/39')||attacker.energy.length>2;
+ const danger=publicThreat(state,q,attacker)>=remainingHp(state,attacker);
+ return Math.min(raw,hp)+(gained?350+gained*30:0)-(lock&&!danger?(backup&&mobility?10:backup||mobility?35:95):0);
+}
+function zoroarkChargeValue(state,p,q,u){
+ const cid=candidateId(u);
+ if(!['JTG/97','JTG/98'].includes(cid))return -100;
+ const gap=missingEnergy(u,'DD',state);
+ if(!gap)return -100;
+ const evolved=cid==='JTG/97'?{...u,stack:[...u.stack,'JTG/98']}:u;
+ const charged={...evolved,energy:[...evolved.energy,'MEE/15']};
+ const templates=benched(p).filter(v=>v!==u&&cardOf(v).species.startsWith("N's ")&&candidateId(v)!=='JTG/98');
+ const damage=q.active?Math.max(0,...templates.flatMap(v=>cardOf(v).attacks.map((_,i)=>zoroarkCopyValue(state,p,q,charged,v,i,true)))):0;
+ const hp=q.active?remainingHp(state,q.active):Infinity;
+ const activeReady=p.active&&candidateId(p.active)==='JTG/98'&&!missingEnergy(p.active,'DD',state)&&!miniAttackLocked(p.active,0,state.turn);
+ const risk=q.active&&publicThreat(state,q,u)>=remainingHp(state,u);
+ return 140+(cid==='JTG/98'?55:0)+(gap===1?110:0)+(gap===1&&damage>=hp?90:0)+(u===p.active&&!activeReady?60:0)-(risk&&u!==p.active?45:0);
+}
 function zoroarkDiscardValue(state,p,q,id){
  const units=field(p),copies=p.hand.filter(x=>x===id).length;
  const lines=units.filter(u=>['JTG/97','JTG/98'].includes(candidateId(u)));
@@ -2088,7 +2117,10 @@ function trainerValue(state, p, q, a, strategy) {
     if(p.deckId==='ns-zoroark'&&strategy!=='easy'){
       const lines=field(p).filter(u=>['JTG/97','JTG/98'].includes(candidateId(u)));
       const need=lines.length<2||lines.some(u=>candidateId(u)==='JTG/97')&&!p.hand.includes('JTG/98');
-      if(rule==="N's PP Up")return p.discard.some(basicEnergy)&&lines.some(u=>!active(state,u)&&missingEnergy(u,'DD',state)>0)?530:-15;
+      if(rule==="N's PP Up"){
+        const value=Math.max(-100,...benched(p).map(u=>zoroarkChargeValue(state,p,q,u)));
+        return p.discard.includes('MEE/15')&&value>0?420+Math.min(300,value*.6):-15;
+      }
       if(rule==='Ultra Ball'||rule==='Poké Pad')return need||!field(p).some(u=>candidateId(u)==='ASC/155')?420:-10;
       if(rule==='Buddy-Buddy Poffin')return room&&lines.length<2?470:-10;
       if(rule==='Night Stretcher')return p.discard.includes('JTG/98')&&lines.some(u=>candidateId(u)==='JTG/97')?470:p.discard.includes('ASC/155')&&!field(p).some(u=>candidateId(u)==='ASC/155')?430:!p.hand.some(energy)&&!state.attached&&p.discard.some(basicEnergy)?310:-15;
@@ -2400,10 +2432,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     }
     if(prompt==='copyAttack'){
       if(p.deckId==='ns-zoroark'&&strategy!=='easy'&&u&&p.active&&q.active){
-        const cid=candidateId(u),n=option.attack?.damage??0,hp=remainingHp(state,q.active);
-        const damage=damageAmount(state,p.active,q.active,n,cid==='ASC/155'&&option.attackIndex===0?{ignoreTargetEffects:true}:{});
-        const lock=cid==='ASC/155'&&option.attackIndex===1;
-        return Math.min(damage,hp)+(damage>=hp?350:0)-(lock?45:0);
+        return zoroarkCopyValue(state,p,q,p.active,u,option.attackIndex??0);
       }
       if(p.deckId==='slowking'&&strategy!=='easy')return slowkingCopyScore(state,p,q,id,option.attackIndex??0);
       return option.attack?.damage??-1;
@@ -2673,8 +2702,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&u){
     const cid=candidateId(u);
-    if(['JTG/97','JTG/98'].includes(cid)&&missingEnergy(u,'DD',state)>0)return 200+(cid==='JTG/98'?50:0)+(u.energy.length===1?50:0);
-    return -20;
+    return zoroarkChargeValue(state,p,q,u);
   }
   if (prompt === 'accelerate' || prompt.startsWith('beatScales:')) {
     if (!u) return 0;
