@@ -852,7 +852,27 @@ function slowkingCopyScore(state,p,q,id,index){
       return gained+prizes(u,50)>=p.prizes.length?10000+value:value;
     }));
   }
-  if(id==='POR/52'&&index===1)return score(t,100)+55-(remainingHp(state,a)<=70?180:45);
+  if(id==='POR/52'&&index===1){
+    const direct=damageAmount(state,a,t,100),hp=remainingHp(state,t),self=remainingHp(state,a);
+    const base=score(t,100);
+    if(base>=10000)return base;
+    const blocked=hasMiniTurnEffect(t,'attackProtection',state.turn)||t.energy.includes('TEF/161')||(cardOf(t).type==='Fighting'&&t.energy.includes('POR/87'));
+    const escape=matchupHas(state,q,c=>['Switch','Switch Cart','Escape Rope','Wally\'s Compassion'].includes(c?.rule));
+    const evolution=nextStage(q,t);
+    const canEvolve=!!evolution&&remainingPublicCopies(state,q,evolution)>0;
+    const gust=matchupHas(state,q,c=>c?.rule==="Boss's Orders"||c?.rule==='Counter Catcher');
+    const brain=u=>['TWM/95','ASC/99'].includes(candidateId(u))&&u.energy.some(e=>providesMiniEnergy(u,e,'D'));
+    const ownBrain=field(p).some(brain),enemyBrain=field(q).some(brain);
+    const risk=enemyBrain?30:0;
+    if(self<=70)return base-200;
+    if(direct>=hp)return base-35;
+    if(blocked)return base-65;
+    const lock=escape||canEvolve?0.25:gust?0.65:0.9;
+    const threat=publicThreat(state,q,a);
+    const poison=Math.min(20,Math.max(0,hp-direct));
+    const followup=ownBrain?30:0;
+    return base+poison+followup+lock*(Math.min(150,threat)+65)-(self<=70+risk?130:35)-risk;
+  }
   if(id==='CRI/61'&&index===1){
     const metal=a.energy.filter(e=>providesMiniEnergy(a,e,'M')).length;
     const boosted=score(t,300);
