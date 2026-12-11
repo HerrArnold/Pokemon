@@ -1474,10 +1474,10 @@ function actionValue(state, p, q, a, strategy) {
           }
           if(a.card==='TEF/129'){
             if(a.target===p.active&&!benched(p).length)return -20;
-            if(p.deck.length<4||winning)return -20;
+            if(p.deck.length<1||winning)return -20;
             if(a.target===p.active&&current>=hp)return -20;
             if(a.target.energy.length&&a.target!==p.active&&retreatCost(p.active,state)>p.active.energy.reduce((n,e)=>n+energyUnits(p.active,e,state).length,0)&&!counterKO)return 210;
-            return p.deck.length>=5?1050:current<hp?650:120;
+            return p.deck.length<=3?1150:1050;
           }
           if(a.card==='ASC/142')return p.deck.length>=4&&!winning?1150:-20;
         }
