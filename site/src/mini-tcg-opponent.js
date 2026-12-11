@@ -809,6 +809,23 @@ function alakazamCounterDamage(state,p,target){
   if(!target||hasMiniTurnEffect(target,'attackProtection',state.turn)||target.energy.includes('TEF/161')||(cardOf(target).type==='Fighting'&&target.energy.includes('POR/87')))return 0;
   return p.hand.length*20;
 }
+// Evaluate a legal patch + manual attachment sequence without looking at deck order.
+function alakazamPatchPlan(state,p,q,u){
+  if(!q.active||!p.discard.includes('MEE/13')||u===p.active||cardOf(u).type!=='Psychic')return -100;
+  const patched={...u,energy:[...u.energy,'MEE/13']};
+  const before=guaranteedAttackDamage(state,p,q,u);
+  const options=[patched];
+  if(!state.attached)for(const e of p.hand.filter(energy))options.push({...patched,energy:[...patched.energy,e]});
+  const after=Math.max(...options.map(v=>guaranteedAttackDamage(state,p,q,v)));
+  const hp=remainingHp(state,q.active);
+  const current=guaranteedAttackDamage(state,p,q,p.active);
+  const retreatReady=!p.retreated&&!p.active.asleep&&!p.active.paralyzed&&!hasMiniTurnEffect(p.active,'retreatLock',state.turn)&&p.active.energy.reduce((n,e)=>n+energyUnits(p.active,e,state).length,0)>=retreatCost(p.active,state);
+  const cost=candidateId(u)==='JTG/56'?'PC':'P';
+  const gap=missingEnergy(u,cost,state)-missingEnergy(patched,cost,state);
+  if(!gap)return -100;
+  const prize=u.tool==='JTG/151'&&state.stadium?.id!=='TWM/153'?1:cardOf(u).prizeValue??1;
+  return gap*65+Math.min(180,Math.max(0,after-before))*.55+(after>=hp&&before<hp&&current<hp&&retreatReady?180:0)+(prize===1?25:0);
+}
 function clefairyOpportunity(state,p,q){
   const targets=field(q);
   const dragon=targets.some(u=>cardOf(u).type==='Dragon');
@@ -1051,7 +1068,10 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       if(id==='POR/88'&&gap('P')>0)points+=25;
     }else if(cid==='JTG/56'){
       const dragons=field(opponent).some(u=>cardOf(u).type==='Dragon');
-      if(gap('PC')>0)points+=Math.min(175,25+clefairyOpportunity(state,player,opponent)*.65);
+      if(gap('PC')>0){
+        points+=Math.min(175,25+clefairyOpportunity(state,player,opponent)*.65);
+        if(!isActive&&player.hand.includes('PFL/94')&&player.discard.includes('MEE/13')&&missingEnergy(withEnergy,'PC',state)>0&&!missingEnergy({...withEnergy,energy:[...withEnergy.energy,'MEE/13']},'PC',state))points+=95;
+      }
       else points-=250;
       if(dragons&&opponent.active&&cardOf(opponent.active).type==='Dragon'&&missingEnergy(withEnergy,'PC',state)===0)points+=80;
     }else if(cid==='JTG/121'){
@@ -1694,7 +1714,7 @@ function trainerValue(state, p, q, a, strategy) {
       if(rule==='Wondrous Patch'){
         if(!p.discard.includes('MEE/13'))return -20;
         const targets=benched(p).filter(u=>cardOf(u).type==='Psychic'&&['MEG/54','TWM/80','MEG/55','MEG/56','JTG/56'].includes(candidateId(u)));
-        const value=Math.max(0,...targets.map(u=>attachmentValue(state,p,q,u,'MEE/13',strategy)));
+        const value=Math.max(0,...targets.map(u=>alakazamPatchPlan(state,p,q,u)));
         return value>80?350+Math.min(230,value): -20;
       }
       const needsEvolution=field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)));
@@ -2197,6 +2217,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     const sources = context?.energies ?? [prompt.split(':')[1] ?? p.discard.find(basicEnergy) ?? p.hand.find(energy)].filter(Boolean);
     if (remainingHp(state, u) <= (context?.damage ?? 0)) return -2;
     if (context?.damage && candidateId(u) === 'BRS/21' && u.damage === 0) return 140;
+    if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&p.discard.includes('MEE/13')&&sources.every(e=>e==='MEE/13'))return alakazamPatchPlan(state,p,q,u);
     if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'){
       const candidates=sources.length?sources:['MEE/2','MEE/5','MEE/7'];
       return Math.max(...candidates.map(e=>attachmentValue(state,p,q,u,e,strategy)));
