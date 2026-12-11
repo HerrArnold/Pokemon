@@ -186,3 +186,24 @@ test('Slowking charges a reserve instead of overcharging its ready active attack
  const options=[{kind:'attach',card:'MEE/13',target:p.active},{kind:'attach',card:'MEE/13',target:reserve}];
  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},'pro'),1);
 });
+
+test('Slowking searches its missing evolution before a copy template',()=>{
+ const {state,p,q,unit}=slowkingPolicyBoard();
+ p.active=unit(0,'SCR/57',0,['MEE/13']);
+ p.hand=[];
+ const options=[{card:'SFA/47'},{card:'SCR/58'}];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchHand',options},'pro'),1);
+});
+test('Slowking prioritizes Powerglass on its main attacker over a support Pokemon',()=>{
+ const {state,p,q,unit}=slowkingPolicyBoard();
+ const support=unit(0,'MEG/104');
+ p.bench=[support];
+ p.hand=['SFA/63'];
+ const options=[{kind:'tool',card:'SFA/63',target:support},{kind:'tool',card:'SFA/63',target:p.active}];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},'pro'),1);
+});
+test('Slowking prefers a legal attack to passing with an unconfused attacker',()=>{
+ const {state,p,q}=slowkingPolicyBoard();
+ const options=[{kind:'end'},{kind:'attack',card:'SCR/58',attackIndex:0,attack:cards['SCR/58'].attacks[0]}];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},'pro'),1);
+});
