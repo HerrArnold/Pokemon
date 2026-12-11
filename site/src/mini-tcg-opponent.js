@@ -1040,8 +1040,8 @@ function actionValue(state, p, q, a, strategy) {
           }
         }
         if(p.deckId==='slowking'&&strategy!=='easy'){
-          if(a.card==='MEG/104')return p.deck.length>=3?1500:-10;
-          if(a.card==='ASC/142')return p.deck.length>=4?1480:-10;
+          if(a.card==='MEG/104')return p.deck.length>=3?(p.knownTop?.length>=2?1900:1500):-10;
+          if(a.card==='ASC/142')return p.deck.length>=4?1950:-10;
         }
         if(p.deckId==='basic-box'&&strategy!=='easy'){
           if(a.card==='MEG/104')return p.deck.length>=3?1500:-10;
@@ -1256,6 +1256,7 @@ function trainerValue(state, p, q, a, strategy) {
       const needEvolution=basics.length>p.hand.filter(id=>id==='SCR/58').length;
       const needBasic=room>0&&lines.length+p.hand.filter(id=>id==='SCR/57').length<2;
       const needEnergy=lines.some(u=>missingEnergy(u,'PC',state)>0);
+      if(rule==="Ciphermaniac's Codebreaking"&&p.active&&candidateId(p.active)==='MEG/104'&&p.runErrandTurn!==state.turn&&p.deck.length>=3&&(needEvolution||needBasic||needEnergy&&!p.hand.some(energy)))return 1800;
       if(rule==='Poké Pad')return needEvolution?680:needBasic?620:280;
       if(rule==='Ultra Ball')return needEvolution?610:needBasic?560:hand>=5?180:-15;
       if(rule==='Night Stretcher')return needEvolution&&p.discard.includes('SCR/58')?710:needBasic&&p.discard.includes('SCR/57')?650:needEnergy&&!state.attached&&!p.hand.some(energy)&&p.discard.some(basicEnergy)?600: -10;
@@ -1501,8 +1502,8 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       return 30;
     }
     if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'){
-      if(id==='SCR/57')return 250;
-      if(id==='MEG/104')return 220;
+      if(id==='SCR/57')return q.deckId==='mega-lucario'?250:195;
+      if(id==='MEG/104')return q.deckId==='mega-lucario'?180:250;
       if(id==='SSP/76')return 150;
       if(id==='POR/62')return 110;
       return 20;
