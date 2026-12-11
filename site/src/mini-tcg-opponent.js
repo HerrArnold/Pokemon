@@ -396,7 +396,7 @@ function adrenaTransferValue(state,p,q,from,to,n){
   if(!from||!to||n<=0||from.damage<n||remainingHp(state,to)<=0)return -1000;
   const hp=remainingHp(state,to),prize=cardOf(to).prizeValue??1;
   const threat=publicThreat(state,q,from),ownHp=remainingHp(state,from);
-  const heal=n*.65+(threat>=ownHp&&threat<ownHp+n?180:0);
+  const heal=n*.65+(from===p.active?30:0)+(threat>=ownHp&&threat<ownHp+n?180:0);
   const attack=p.active?guaranteedAttackDamage(state,p,q,p.active):0;
   const phantom=p.active&&candidateId(p.active)==='ASC/160'&&!missingEnergy(p.active,'RP',state)&&!p.active.confused;
   // Stadium protection from attacks does not prevent ability counter placement.
