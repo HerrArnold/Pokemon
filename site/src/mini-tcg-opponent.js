@@ -1841,8 +1841,18 @@ function actionValue(state, p, q, a, strategy) {
       }
       if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&a.card==='MEG/117')return hydrappleForestValue(state,p,q);
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'){
-        if(a.card==='JTG/152')return p.active&&cardOf(p.active).species.startsWith("N's ")&&benched(p).length?465:state.stadium&&state.stadium.owner!==p.index?310:-10;
-        if(a.card==='DRI/180')return field(q).some(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability)?460:-20;
+        if(a.card==='JTG/152'){
+          const benefit=p.active&&cardOf(p.active).species.startsWith("N's ")&&benched(p).length;
+          const locked=p.active&&miniAttackLocked(p.active,0,state.turn);
+          const useful=Math.max(-100,...benched(p).map(u=>zoroarkSwitchValue(state,p,q,u,false)));
+          return benefit&&locked&&useful>45?1250:benefit&&useful>45?650:state.stadium?.owner===q.index?390:benefit?300:-20;
+        }
+        if(a.card==='DRI/180'){
+          const blocked=field(q).filter(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability).length;
+          const own=field(p).filter(u=>cardOf(u).type==='Colorless'&&cardOf(u).ability).length;
+          const castle=state.stadium?.id==='JTG/152'&&p.active&&miniAttackLocked(p.active,0,state.turn);
+          return castle?-40:blocked*170-own*70+(state.stadium?.owner===q.index?240:0)+(blocked?100:-50);
+        }
       }
       if(state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'&&a.card==='SCR/131'){
         const tera=field(p).some(u=>cardOf(u).tera);
@@ -1886,6 +1896,12 @@ function actionValue(state, p, q, a, strategy) {
     case 'retreat': {
       const current = bestAttack(state, p, q, p.active);
       const after = bestAttack(state, p, q, a.target, { moved: true });
+      if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&q.active){
+        const value=zoroarkSwitchValue(state,p,q,a.target,false);
+        if(value>=10000)return 1800;
+        if(value>45)return 480+Math.min(180,value*.4)-a.payment.length*55;
+        if(value<0)return -30;
+      }
       if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&q.active){
         const hp=remainingHp(state,q.active);
         const raw=guaranteedAttackDamage(state,p,q,p.active);
@@ -2135,7 +2151,9 @@ function trainerValue(state, p, q, a, strategy) {
       if(rule==='Ultra Ball'||rule==='Poké Pad')return need||!field(p).some(u=>candidateId(u)==='ASC/155')?420:-10;
       if(rule==='Buddy-Buddy Poffin')return room&&lines.length<2?470:-10;
       if(rule==='Night Stretcher')return p.discard.includes('JTG/98')&&lines.some(u=>candidateId(u)==='JTG/97')?470:p.discard.includes('ASC/155')&&!field(p).some(u=>candidateId(u)==='ASC/155')?430:!p.hand.some(energy)&&!state.attached&&p.discard.some(basicEnergy)?310:-15;
-      if(rule==="Lillie's Determination"||rule==='Judge')return hand<=3?360:hand<=5?220:-20;
+      if(rule==='Special Red Card')return q.prizes.length<=3&&q.hand.length>=5?350+(q.hand.length-3)*40+(q.deckId==='alakazam-clefairy'?150:0):-20;
+      if(rule==="Lillie's Determination")return hand<=3?550:hand<=5?330:-20;
+      if(rule==='Judge')return q.deckId==='alakazam-clefairy'&&q.hand.length>=7?600:hand<=3?360:hand<=5?220:-20;
     }
     if(p.deckId==='alakazam-clefairy'&&strategy!=='easy'){
       if(rule==='Wondrous Patch'){
@@ -2538,7 +2556,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
     if (!u) return -1;
     if(prompt==='switch'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&p.active&&q.active)
-      return zoroarkSwitchValue(state,p,q,u,Boolean(field(p).some(v=>candidateId(v)==='SFA/39')&&cardOf(u).type==='Darkness'));
+      return zoroarkSwitchValue(state,p,q,u,Boolean(context?.poisonSwitch));
 
     if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&q.active){
       const raw=guaranteedAttackDamage(state,p,q,u),hp=remainingHp(state,q.active);
