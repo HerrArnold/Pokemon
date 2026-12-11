@@ -827,7 +827,11 @@ function slowkingCopyScore(state,p,q,id,index){
   const counterTargets=state.stadium?.id==='PFL/85'?[]:bench.filter(u=>!hasMiniTurnEffect(u,'attackProtection',state.turn)&&!u.energy.includes('TEF/161')&&!(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87')));
   // Losing all attached energy matters less when a replacement Slowking is ready.
   const backup=benched(p).some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,cardOf(u).attacks[0].cost,state));
-  const reloadPenalty=backup?35:65+Math.max(0,a.energy.length-2)*20;
+  const retained=a.energy.filter(e=>e==='TWM/166');
+  const restored=a.tool==='SFA/63'&&[...p.discard,...a.energy].some(basicEnergy)?['MEE/13']:[]; 
+  const recovery={...a,energy:[...retained,...restored]};
+  const recoveryGap=missingEnergy(recovery,'PC',state);
+  const reloadPenalty=Math.max(10,(backup?35:65+Math.max(0,a.energy.length-2)*20)-(recoveryGap===0?55:recoveryGap===1?25:0));
   if(id==='SFA/47'){
     const targets=field(q).map(u=>({u,d:damageAmount(state,a,u,110)}));
     let best=-reloadPenalty;
@@ -1048,6 +1052,11 @@ function actionValue(state, p, q, a, strategy) {
       return 216 + value;
     }
     case 'tool':
+      if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&a.card==='SFA/63'){
+        const cid=candidateId(a.target);
+        if(!['SCR/57','SCR/58'].includes(cid))return -20;
+        return (cid==='SCR/58'?330:260)+(a.target===p.active?100:0)+(a.target.energy.includes('TWM/166')?35:0);
+      }
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&a.card==='PRE/95'){
         const cid=candidateId(a.target);
         return cid==='JTG/98'?a.target.poison?540:350:cid==='SFA/39'?230:-20;
@@ -1697,6 +1706,7 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
       }
     }
     if(state.format==='standard'&&strategy!=='easy'&&decision.prompt==='action')score+=matchupAdjustment(state,p,q,option,score);
+    if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&decision.prompt==='action'&&option.kind==='attack'&&!p.active?.confused)score=Math.max(1,score);
     if (strategy === 'easy' && decision.prompt === 'action' && option.kind === 'attack') score += score > 0 ? 85 : 0;
     if (score > best) {
       best = score;
