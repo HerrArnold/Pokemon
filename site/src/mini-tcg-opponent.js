@@ -652,6 +652,25 @@ function dragapultSupporterValue(state,p,q,id){
   }
   return 70;
 }
+// Munkidori is a resource conversion engine, not a compulsory setup piece.
+// Use public next-turn damage estimates, never the opponent's hidden cards.
+function dragapultAdrenaSupply(state,p,q){
+  const units=field(p);
+  const available=units.reduce((n,u)=>n+Math.max(0,Math.floor(u.damage/10)*10),0);
+  const active=p.active;
+  const line=active&&['ASC/158','ASC/159','ASC/160'].includes(candidateId(active));
+  const body=line&&candidateId(active)!=='ASC/160'?{...active,stack:['ASC/158','ASC/159','ASC/160']}:active;
+  const threat=body&&q.active?publicThreat(state,q,body):0;
+  const hp=body?remainingHp(state,body):320;
+  const surviving=threat>0&&threat<hp?Math.min(60,threat):0;
+  const ruins=state.stadium?.id==='MEG/127'||p.hand.includes('MEG/127');
+  const room=p.bench.filter(u=>!u).length;
+  const basics=p.hand.filter(id=>basic(id)&&cards[id].type!=='Darkness').length;
+  const generated=ruins?20*Math.min(room,basics):0;
+  const darkAvailable=p.hand.some(e=>basicEnergy(e)&&cards[e].type==='Darkness')||remainingPublicCopies(state,p,'MEE/7')>0;
+  const charged=units.filter(u=>candidateId(u)==='ASC/99'&&u.energy.some(e=>providesMiniEnergy(u,e,'D'))).length;
+  return {available,surviving,generated,darkAvailable,charged,oneShot:threat>=hp};
+}
 function dragapultBenchValue(state,p,q,id){
   const units=field(p);
   const lines=units.filter(u=>['ASC/158','ASC/159','ASC/160'].includes(candidateId(u))).length;
@@ -661,10 +680,16 @@ function dragapultBenchValue(state,p,q,id){
   if(id==='ASC/99'){
     const count=units.filter(u=>candidateId(u)===id).length;
     if(room<=reserve)return -20;
-    if(!count)return 120;
-    const darkAvailable=p.hand.some(e=>energy(e)&&cards[e].type==='Darkness')||remainingPublicCopies(state,p,'MEE/7')>0;
-    const damage=units.reduce((n,u)=>n+Math.floor(u.damage/10),0);
-    return count===1&&darkAvailable&&damage>=4&&lines>=2?110:-20;
+    const supply=dragapultAdrenaSupply(state,p,q);
+    if(!supply.darkAvailable)return -20;
+    const useful=supply.available+supply.generated;
+    if(!count){
+      if(useful>=30)return 140;
+      if(supply.surviving>=20)return 120;
+      if(supply.oneShot)return useful>=10?55:-20;
+      return state.turn<=3&&lines>=2?65:useful>=10?75:35;
+    }
+    return count===1&&lines>=2&&useful>=40&&useful+supply.surviving>=60?110:-20;
   }
   if(id==='ASC/16')return !units.some(u=>candidateId(u)===id)&&room>reserve&&state.turn<=3?85:-15;
   if(id==='TEF/128')return !units.some(u=>['TEF/128','TEF/129','JTG/121'].includes(candidateId(u)))&&room>reserve?Math.max(95,dudunsparceOpportunity(state,p,q)*.85):-20;
@@ -1035,7 +1060,10 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
       else points-=110;
     }else if(cid==='ASC/99'){
       const dark=unit.energy.some(e=>providesMiniEnergy(unit,e,'D'));
-      points+=type==='Darkness'&&!dark?145+Math.min(30,field(player).reduce((n,u)=>n+u.damage,0)):-120;
+      const supply=dragapultAdrenaSupply(state,player,opponent);
+      const useful=Math.max(0,supply.available+supply.generated-30*supply.charged);
+      const future=Math.max(0,supply.surviving-30*supply.charged);
+      points+=type==='Darkness'&&!dark?(useful>=30?170:useful>=10?95:future>=20?100:supply.oneShot?-160:15):-120;
     }else if(cid==='JTG/121'||cid==='TEF/128'&&player.hand.includes('JTG/121')){
       const opportunity=dudunsparceOpportunity(state,player,opponent);
       points+=unit.energy.length===0&&opportunity>=150?opportunity-50:-150;
