@@ -731,6 +731,29 @@ function hydrappleAttachmentPlan(state,p,q,u,id){
  const reserve=cid==='MEG/10'&&gap>0?25:0;
  return gap*65+activeBonus+Math.max(0,after-before)*.55+(safe?55:-65)+(upcoming?gain*20:0)+reserve-(u.energy.length*9);
 }
+function hydrappleSearchValue(state,p,q,id){
+ const units=field(p),copies=p.hand.filter(x=>x===id).length;
+ const forest=state.stadium?.id==='MEG/117'||p.hand.includes('MEG/117');
+ const lines=[['TWM/17','TWM/18','SCR/14'],['ASC/8','MEG/9','MEG/10']];
+ for(const line of lines){
+  const stage=line.indexOf(id);
+  if(stage<=0)continue;
+  const immediate=units.filter(u=>candidateId(u)===line[stage-1]).length;
+  const chained=stage===2&&forest&&p.hand.includes(line[1])&&units.some(u=>candidateId(u)===line[0]);
+  const reserve=units.some(u=>candidateId(u)===line[2]);
+  return Math.max(15,65+Math.max(0,immediate-copies)*140+(chained&&!copies?130:0)+(id==='MEG/10'&&!reserve?65:0)-copies*90);
+ }
+ if(basic(id))return Math.max(10,hydrappleBenchValue(state,p,q,id)+45)-copies*100;
+ if(id==='MEG/117'){
+  if(state.stadium?.id===id||copies)return 15-copies*40;
+  return Math.max(60,hydrappleForestValue(state,p,q)>1000?320:units.some(u=>['TWM/17','TWM/18','ASC/8','MEG/9'].includes(candidateId(u)))?170:40);
+ }
+ if(id==='MEE/9'){
+  const engines=units.filter(u=>['TWM/25','SCR/14'].includes(candidateId(u))).length;
+  return Math.max(25,190+engines*35+(!state.attached?30:0)-copies*55);
+ }
+ return null;
+}
 function hydrappleSetupNeed(state,p){
  const units=field(p),hand=p.hand;
  const lines=[['TWM/17','TWM/18','SCR/14'],['ASC/8','MEG/9','MEG/10']];
@@ -973,6 +996,10 @@ function chooseCard(state, player, opponent, id, strategy) {
   const c = cards[id];
   const fieldCards = field(player);
   const duplicates = player.hand.filter(card => card === id).length;
+  if(state.format==='standard'&&player.deckId==='hydrapple'&&strategy!=='easy'){
+    const v=hydrappleSearchValue(state,player,opponent,id);
+    if(v!==null)return v;
+  }
   if(state.format==='standard'&&player.deckId==='alakazam-clefairy'&&strategy!=='easy'){
     const v=alakazamSearchValue(state,player,opponent,id);
     if(v!==null)return v;
@@ -1837,10 +1864,24 @@ function trainerValue(state, p, q, a, strategy) {
     if(p.deckId==='hydrapple'&&strategy!=='easy'){
       const needsEvolution=field(p).some(u=>nextStage(p,u)&&!p.hand.includes(nextStage(p,u)));
       const needsBasic=!field(p).some(u=>['TWM/17','TWM/18','SCR/14'].includes(candidateId(u)))||!field(p).some(u=>['ASC/8','MEG/9','MEG/10'].includes(candidateId(u)));
-      if(rule==='Bug Catching Set')return needsEvolution||needsBasic||!p.hand.some(basicEnergy)?650:420;
-      if(rule==='Ultra Ball')return needsEvolution||needsBasic?480:-20;
-      if(rule==='Night Stretcher')return p.discard.some(id=>field(p).some(u=>nextStage(p,u)===id))?620:!p.hand.some(basicEnergy)&&p.discard.some(basicEnergy)?540: -15;
-      if(rule==="Lillie's Determination"||rule==='Judge')return hand<=3?460:hand<=5&&!p.hand.some(id=>pokemon(id)&&field(p).some(u=>nextStage(p,u)===id))?270:-20;
+      const units=field(p),energies=p.hand.filter(basicEnergy).length;
+      const engines=units.filter(u=>['TWM/25','SCR/14'].includes(candidateId(u))).length;
+      const need=hydrappleSetupNeed(state,p);
+      const readyEvolution=p.hand.some(id=>pokemon(id)&&units.some(u=>nextStage(p,u)===id));
+      const missing=Object.keys(deckLists[p.deckId]??{}).filter(id=>pokemon(id)&&remainingPublicCopies(state,p,id)>p.hand.filter(x=>x===id).length);
+      const searchValue=Math.max(0,...missing.map(id=>hydrappleSearchValue(state,p,q,id)??0));
+      if(rule==='Bug Catching Set')return need>0||energies<engines+Number(!state.attached)?780:480;
+      if(rule==='Ultra Ball')return hand>=2&&searchValue>=170&&(needsEvolution||needsBasic)?Math.min(680,350+searchValue*.6):-20;
+      if(rule==='Night Stretcher'){
+        const useful=Math.max(0,...p.discard.filter(id=>pokemon(id)||basicEnergy(id)).map(id=>hydrappleSearchValue(state,p,q,id)??0));
+        if(!energies&&p.discard.includes('MEE/9')&&(engines||!state.attached))return 690;
+        return useful>=220?620:useful>=150&&need>0?380:-20;
+      }
+      if(rule==="Lillie's Determination"||rule==='Judge'){
+        if(readyEvolution||hydrappleForestValue(state,p,q)>1000)return 150;
+        if(p.deck.length<=2&&hand>=3)return -20;
+        return hand<=3?560:hand<=5&&(need>0||energies===0)?390:hand<=6&&need>=3?280:-20;
+      }
     }
     if(p.deckId==='ns-zoroark'&&strategy!=='easy'){
       const lines=field(p).filter(u=>['JTG/97','JTG/98'].includes(candidateId(u)));
@@ -2361,8 +2402,15 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(['MEG/76','MEG/77','MEG/74','MEG/75','POR/87'].includes(id)&&p.hand.filter(x=>x===id).length===1)return -100;
   }
   if(prompt==='discard'&&state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&id){
-    if(['SCR/14','MEG/10','MEG/9','TWM/18','MEG/117'].includes(id)&&p.hand.filter(x=>x===id).length===1)return -100;
-    if(basicEnergy(id)&&p.hand.filter(x=>x===id).length<=2)return -90;
+    const copies=p.hand.filter(x=>x===id).length;
+    if(basicEnergy(id)){
+      const engines=field(p).filter(u=>['TWM/25','SCR/14'].includes(candidateId(u))).length;
+      return copies<=Math.max(2,engines+Number(!state.attached))?-220:copies>=5?65:-30;
+    }
+    if(copies>1&&['MEG/117','MEG/119','MEG/114'].includes(id))return 150;
+    const value=hydrappleSearchValue(state,p,q,id);
+    if(value!==null)return 90-value;
+    if(id==='ASC/196'&&copies===1)return -80;
   }
   if(prompt==='discard'&&state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&id){
     if(basicEnergy(id)&&cards[id].type==='Darkness'){
