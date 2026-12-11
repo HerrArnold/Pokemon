@@ -657,7 +657,7 @@ export const attacks = {
   'ASC/160': [null, function* (r, attacker, target, n) {
     r.deal(attacker, target, n);
     for (let i = 0; i < 6 && r.benched(r.q).length; i++) {
-      const { target: selected } = yield* r.pickUnits(r.p, 'spreadCounter', r.benched(r.q));
+      const { target: selected } = yield* r.pickUnits(r.p, 'spreadCounter', r.benched(r.q),false,{phantomDive:true,remaining:6-i});
       r.placeCounters(selected, 10);
     }
   }],
