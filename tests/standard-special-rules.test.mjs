@@ -1466,3 +1466,32 @@ test('Alakazam matchup prioritizes hand disruption only for a large opposing han
  q.hand.length=3;
  assert.equal(matchupAdjustment(state,p,q,action,300),0);
 });
+
+test('Slowking protects last matchup template against Hydrapple and preserves needed evolution',()=>{
+ const p=player(0,u('MEG/104',0),[u('SCR/57',0)]);p.deckId='slowking';
+ const q=player(1,u('SCR/14',1));q.deckId='hydrapple';
+ p.hand=['POR/52','SCR/58','SFA/54','SFA/54'];
+ const state=board(p,q);
+ for(const strategy of ['tempo','pro']){
+  const options=['POR/52','SCR/58','SFA/54'].map(card=>({kind:'card',card}));
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'discard',options},strategy),2);
+ }
+});
+test('Slowking prefers second evolution line before Latias then prioritizes mobility',()=>{
+ const p=player(0,u('MEG/104',0),[u('SCR/57',0),null,null,null,null]);p.deckId='slowking';
+ const q=player(1,u('ASC/160',1));q.deckId='dragapult-hammers';
+ const state=board(p,q),options=['SSP/76','SCR/57'].map(card=>({kind:'card',card}));
+ for(const strategy of ['tempo','pro']){
+  p.bench[1]=null;
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),1);
+  p.bench[1]=u('SCR/57',0);
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'searchBench',options},strategy),0);
+ }
+});
+test('Slowking prioritizes Telepathic Psychic Energy for early bench setup',()=>{
+ const f=u('SCR/57',0),p=player(0,f,[null,null,null,null,null]);p.deckId='slowking';
+ const q=player(1,u('MEG/104',1));q.deckId='basic-box';
+ const state=board(p,q);
+ const options=['MEE/13','POR/88'].map(card=>({kind:'attach',card,target:f}));
+ for(const strategy of ['tempo','pro'])assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},strategy),1);
+});
