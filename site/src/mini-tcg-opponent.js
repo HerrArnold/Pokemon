@@ -355,7 +355,7 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
       if(index===0)bonus=opponent.deck.length<=5?65:8;
       break;
     case 'CRI/61':
-      if(index===1&&unit.energy.filter(e=>providesMiniEnergy(unit,e,'M')).length>=3){
+      if(index===1){
         const normal=damageAmount(state,unit,target,base);
         const boosted=damageAmount(state,unit,target,base+150);
         if(normal<remainingHp(state,target)&&boosted>=remainingHp(state,target))base+=150;
@@ -853,7 +853,11 @@ function slowkingCopyScore(state,p,q,id,index){
     }));
   }
   if(id==='POR/52'&&index===1)return score(t,100)+55-(remainingHp(state,a)<=70?180:45);
-  if(id==='CRI/61'&&index===1)return score(t,a.energy.filter(e=>providesMiniEnergy(a,e,'M')).length>=3?300:150);
+  if(id==='CRI/61'&&index===1){
+    const metal=a.energy.filter(e=>providesMiniEnergy(a,e,'M')).length;
+    const boosted=score(t,300);
+    return Math.max(score(t,150),boosted-(boosted>=10000?0:Math.min(3,metal)*30));
+  }
   return score(t,cards[id].attacks[index]?.damage??0);
 }
 function slowkingTemplateValue(state,p,q,id){
@@ -1427,7 +1431,9 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       if(!attacker||!target)return option.kind==='pass'?1:0;
       const normal=damageAmount(state,attacker,target,150);
       const boosted=damageAmount(state,attacker,target,300);
-      const useful=normal<remainingHp(state,target)&&boosted>=remainingHp(state,target);
+      const metal=attacker.energy.filter(e=>providesMiniEnergy(attacker,e,'M')).length;
+      const hp=remainingHp(state,target);
+      const useful=normal<hp&&(boosted>=hp||metal===0&&boosted>normal);
       return option.kind==='pass'?(useful?0:10):(useful?10:0);
     }
     if(prompt==='copyAttack'){
