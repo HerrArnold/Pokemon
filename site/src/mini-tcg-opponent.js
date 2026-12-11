@@ -2177,7 +2177,14 @@ function trainerValue(state, p, q, a, strategy) {
       if(rule==='Night Stretcher')return needEvolution&&p.discard.includes('SCR/58')?710:needBasic&&p.discard.includes('SCR/57')?650:needEnergy&&!state.attached&&!p.hand.some(energy)&&p.discard.some(basicEnergy)?600: -10;
       if(rule==='Wondrous Patch')return benched(p).some(u=>['SCR/57','SCR/58'].includes(candidateId(u))&&missingEnergy(u,'PC',state)>0)&&p.discard.includes('MEE/13')?660: -15;
       if(rule==='Crispin'&&needEnergy&&!state.attached)return 510;
-      if(rule==="Ciphermaniac's Codebreaking"&&academyCopyReady(state,p)&&slowkingTemplateValue(state,p,q,p.knownTop?.[0])<60)return 530;
+      if(rule==="Ciphermaniac's Codebreaking"&&academyCopyReady(state,p)){
+        const prepared=slowkingTemplateValue(state,p,q,p.knownTop?.[0]);
+        const available=Math.max(0,...Object.keys(deckLists[p.deckId]??{}).filter(id=>remainingPublicCopies(state,p,id)>p.hand.filter(x=>x===id).length).map(id=>slowkingTemplateValue(state,p,q,id)));
+        const handPlan=state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54')?Math.max(0,...p.hand.map(id=>slowkingTemplateValue(state,p,q,id))):0;
+        if(prepared<10000&&available>Math.max(prepared,handPlan)+100)return 2400+Math.min(500,available-prepared);
+        if(prepared<60&&handPlan<60)return 530;
+        return -20;
+      }
       if(rule==="Lillie's Determination"&&(needEvolution||needBasic||needEnergy&&!p.hand.some(energy))&&hand<=4)return 450;
     }
     if(p.deckId==='hydrapple'&&strategy!=='easy'){
@@ -2749,7 +2756,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(count===1){
       if(id==='CRI/61')return -190;
       if(id==='POR/52'&&['hydrapple','mega-excadrill','basic-box'].includes(q.deckId))return -170;
-      if(id==='SFA/47'&&['dragapult-hammers','alakazam-clefairy','ns-zoroark','hydrapple'].includes(q.deckId))return -175;
+      if(id==='SFA/47'&&['dragapult-hammers','alakazam-clefairy','ns-zoroark','hydrapple'].includes(q.deckId))return field(q).filter(u=>remainingHp(state,u)<=110).length>=2&&!field(q).some(u=>candidateId(u)==='DRI/10')?-260:-175;
       if(id==='DRI/78'&&q.deckId==='basic-box')return -145;
       if(id==='PBL/41'&&['mega-excadrill','dragapult-hammers'].includes(q.deckId))return -130;
       if(id==='MEE/15'&&field(p).some(u=>candidateId(u)==='TWM/95'&&!u.energy.some(e=>providesMiniEnergy(u,e,'D'))))return -140;
@@ -2877,6 +2884,8 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
     if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&decision.prompt==='action'&&academyCopyReady(state,p)&&p.knownTop?.length){
       const value=slowkingTemplateValue(state,p,q,p.knownTop[0]);
       if(value>=60&&decision.options.some(a=>a.kind==='attack'&&a.attackIndex===0)){
+        const upgrade=state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54')?Math.max(0,...p.hand.map(id=>slowkingTemplateValue(state,p,q,id))):0;
+        if(option.kind==='useStadium'&&option.card==='SFA/54'&&value<10000&&upgrade>value+40)score=Math.max(score,2400+upgrade);
         if(option.kind==='attack'&&option.attackIndex===0)score=Math.max(score,2000+value);
       }
     }
