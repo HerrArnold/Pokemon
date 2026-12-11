@@ -171,11 +171,26 @@ function dragapultGustValue(state,p,q,target){
   if(spread>=10000)return 20000;
   return Math.min(power,hp)*.55+direct*130+(direct?engineDenialValue(board,q,target):0)+spread*.7;
 }
+function excadrillGustValue(state,p,q,target){
+ const enemy={...q,active:target,bench:q.bench.map(v=>v===target?q.active:v)};
+ const board={...state,players:state.players.map(v=>v.index===q.index?enemy:v)};
+ const hp=remainingHp(board,target);
+ const raw=guaranteedAttackDamage(board,p,enemy,p.active);
+ const prize=boxAttackPrizes(board,target);
+ if(raw>=hp){
+   if(prize>=p.prizes.length)return 10000;
+   const denial=engineDenialValue(board,enemy,target);
+   const threat=publicThreat(board,enemy,p.active);
+   return 250+prize*100+denial+boxPrizeRoute(board,p,enemy,target)+Math.min(100,target.energy.length*25)+(threat>=remainingHp(board,p.active)?30:0);
+ }
+ return Math.min(raw,hp)*.4+engineDenialValue(board,enemy,target)*.2;
+}
 function standardGustValue(state,p,q,u){
   if(!p.active||!q.active)return -30;
   const target=u??q.active;
   if(p.deckId==='dragapult-hammers')return dragapultGustValue(state,p,q,target);
   if(p.deckId==='hydrapple')return hydrappleGustValue(state,p,q,target);
+  if(p.deckId==='mega-excadrill')return excadrillGustValue(state,p,q,target);
   const hp=remainingHp(state,target),prizes=p.deckId==='basic-box'?boxAttackPrizes(state,target):(cardOf(target).prizeValue??1);
   const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
   if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(p.deckId==='basic-box'?boxPrizeRoute(state,p,q,target):prizeRouteValue(p,q,target));
@@ -1794,6 +1809,19 @@ function actionValue(state, p, q, a, strategy) {
     case 'retreat': {
       const current = bestAttack(state, p, q, p.active);
       const after = bestAttack(state, p, q, a.target, { moved: true });
+      if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&q.active){
+        const hp=remainingHp(state,q.active);
+        const raw=guaranteedAttackDamage(state,p,q,p.active);
+        const next=guaranteedAttackDamage(state,p,q,a.target);
+        const price=boxAttackPrizes(state,p.active),nextPrice=boxAttackPrizes(state,a.target);
+        const cost=a.payment.length;
+        const lastEngine=candidateId(a.target)==='TEF/114'&&field(p).filter(v=>candidateId(v)==='TEF/114').length<=1;
+        const danger=publicThreat(state,q,a.target)>=remainingHp(state,a.target);
+        if(next>=hp&&boxAttackPrizes(state,q.active)>=p.prizes.length)return 1800;
+        if(next>=hp&&raw<hp)return 530-cost*35-(lastEngine&&danger?100:0);
+        if(raw>=hp&&next<hp)return -40;
+        if(raw>=hp&&next>=hp&&nextPrice<price&&!lastEngine&&cost<=2)return 445-cost*40;
+      }
       if(state.format==='standard'&&p.deckId==='hydrapple'&&strategy!=='easy'&&q.active){
         const hp=remainingHp(state,q.active),payment=a.payment.length;
         const retreated={...p.active,energy:p.active.energy.filter((_,i)=>!a.payment.includes(i))};
@@ -2436,6 +2464,13 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
   }
   if (prompt === 'promote' || prompt === 'switch' || prompt === 'forcedSwitch') {
     if (!u) return -1;
+    if(state.format==='standard'&&p.deckId==='mega-excadrill'&&strategy!=='easy'&&q.active){
+      const raw=guaranteedAttackDamage(state,p,q,u),hp=remainingHp(state,q.active);
+      const price=boxAttackPrizes(state,u);
+      const danger=publicThreat(state,q,u)>=remainingHp(state,u);
+      const engine=candidateId(u)==='TEF/114'&&field(p).filter(v=>candidateId(v)==='TEF/114').length<=1;
+      return unitValue(state,p,q,u,strategy)+Math.min(raw,hp)*.7+(raw>=hp?340+(3-price)*85:0)-(danger?price*35:0)-(engine&&danger?170:0);
+    }
     if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&q.active){
       const prepared=slowkingPreparedValue(state,p,q,u);
       return unitValue(state,p,q,u,strategy)+Math.max(prepared,bestAttack(state,p,q,u,{moved:true}))*.8+(prepared>=120?130:0);
