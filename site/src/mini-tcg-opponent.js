@@ -834,7 +834,12 @@ function slowkingCopyScore(state,p,q,id,index){
   if(!id||!p.active||!q.active||!pokemon(id)||cards[id].ruleBox||id==='SCR/58')return -10;
   const a=p.active,t=q.active;
   const prizes=(u,d)=>d>=remainingHp(state,u)&&remainingHp(state,u)>0?(cardOf(u).prizeValue??1):0;
-  const scoreDamage=(u,d)=>Math.max(0,Math.min(d,remainingHp(state,u)))+110*prizes(u,d);
+  const scoreDamage=(u,d)=>{
+    const hp=remainingHp(state,u),gained=prizes(u,d);
+    const denial=gained?Math.min(90,engineDenialValue(state,q,u)*.5):0;
+    const route=gained&&gained<p.prizes.length?Math.min(45,prizeRouteValue(p,q,u)):0;
+    return Math.max(0,Math.min(d,hp))+110*gained+denial+route;
+  };
   const score=(u,n)=>{const d=damageAmount(state,a,u,n);return prizes(u,d)>=p.prizes.length?10000+scoreDamage(u,d):scoreDamage(u,d);};
   const bench=benched(q);
   const counterTargets=state.stadium?.id==='PFL/85'?[]:bench.filter(u=>!hasMiniTurnEffect(u,'attackProtection',state.turn)&&!u.energy.includes('TEF/161')&&!(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87')));
