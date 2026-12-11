@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, unlinkSync } from 'node:fs';
 const baselinePath = new URL('../site/src/.slowking-baseline.mjs', import.meta.url);
 const baselineRef = 'b038fdece420c142d89dd2c80b6ec2878e7c580c';
+// Second optimization phase: retain original paired seeds and opponent policy.
 writeFileSync(baselinePath,execFileSync('git',['show',baselineRef+':site/src/mini-tcg-opponent.js']));
 const {chooseMiniTcgAction: baseline}=await import(baselinePath.href);
 unlinkSync(baselinePath);
