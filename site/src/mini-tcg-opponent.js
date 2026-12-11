@@ -155,9 +155,26 @@ function boxPrizeRoute(state,p,q,target){
   }
   return turns.has(left)?Math.max(0,100-25*turns.get(left)):0;
 }
+// Evaluate the direct attack plus the best legal allocation of Phantom Dive
+// counters, with attack-KO and counter-KO prizes distinguished.
+function dragapultGustValue(state,p,q,target){
+  const attacker=p.active;
+  const projected={...q,active:target,bench:q.bench.map(u=>u===target?q.active:u)};
+  const board={...state,players:state.players.map(v=>v.index===q.index?projected:v)};
+  const hp=remainingHp(board,target);
+  const power=guaranteedAttackDamage(board,p,projected,attacker);
+  const direct=power>=hp?boxAttackPrizes(board,target):0;
+  if(direct>=p.prizes.length)return 20000;
+  const phantom=candidateId(attacker)==='ASC/160'&&!missingEnergy(attacker,'RP',board)&&!miniAttackLocked(attacker,1,board.turn)&&!attacker.confused&&!attacker.asleep&&!attacker.paralyzed;
+  if(!phantom)return direct?250+direct*100+engineDenialValue(board,q,target)+prizeRouteValue(p,q,target):Math.min(power,hp)*.4;
+  const spread=phantomCounterPlan(board,{...p,prizes:p.prizes.slice(direct)},projected,6);
+  if(spread>=10000)return 20000;
+  return Math.min(power,hp)*.55+direct*130+(direct?engineDenialValue(board,q,target):0)+spread*.7;
+}
 function standardGustValue(state,p,q,u){
   if(!p.active||!q.active)return -30;
   const target=u??q.active;
+  if(p.deckId==='dragapult-hammers')return dragapultGustValue(state,p,q,target);
   const hp=remainingHp(state,target),prizes=p.deckId==='basic-box'?boxAttackPrizes(state,target):(cardOf(target).prizeValue??1);
   const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
   if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(p.deckId==='basic-box'?boxPrizeRoute(state,p,q,target):prizeRouteValue(p,q,target));
@@ -1514,7 +1531,7 @@ function actionValue(state, p, q, a, strategy) {
         const ko=raw>=remainingHp(state,q.active);
         const gained=ko?boxAttackPrizes(state,q.active):0;
         if(gained>=p.prizes.length)return 20000;
-        const spread=phantomCounterPlan(state,p,{...q,active:ko?{...q.active,damage:cardOf(q.active).hp}:q.active},6);
+        const spread=phantomCounterPlan(state,{...p,prizes:p.prizes.slice(gained)},q,6);
         if(spread>=10000)return 20000;
         if(ko||spread>=200)return 380+gained*65+Math.min(200,spread*.45);
       }
