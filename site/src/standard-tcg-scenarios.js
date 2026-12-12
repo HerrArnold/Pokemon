@@ -1,6 +1,7 @@
 const fighting='HS/120';
 export function auraJabMission(onFinish){
  return {
+  decks:['mega-lucario','dragapult-hammers'],
   hint:'Mission: Setze Aura-Hieb ein und lege alle drei Basis-Kampf-Energien aus deinem Ablagestapel an Riolu an.',
   scenario:{turn:2,players:[
    {active:{stack:['MEG/76','MEG/77'],energy:[fighting]},bench:[{stack:['MEG/76']}],hand:[],discard:[fighting,fighting,fighting],deck:[fighting,fighting],prizes:[fighting,fighting,fighting,fighting,fighting,fighting]},
@@ -100,13 +101,13 @@ export const STANDARD_DECK_MISSIONS={
  'slowking':[
  {id:'evolve',title:'Laschoking vorbereiten',create:done=>deckLesson('slowking','Entwickle Flegmon zu Laschoking.',{active:{stack:['SCR/57']},hand:['SCR/58']},s=>s.players[0].active.stack.at(-1)==='SCR/58',done)}],
  'mega-excadrill':[
- {id:'metal',title:'Metallmacher',create:done=>deckLesson('mega-excadrill','Nutze Metallmacher und lege eine Metall-Energie an Rotomurf auf der Bank.',{active:{stack:['TEF/113','TEF/114']},bench:[{stack:['PBL/46']}],deck:['MEE/16','MEG/114','MEG/114','MEG/114','MEE/16']},s=>s.players[0].bench[0]?.energy.includes('MEE/16'),done)}],
+ {id:'metal',title:'Metallmacher',create:done=>deckLesson('mega-excadrill','Nutze Metallmacher und lege eine Metall-Energie an Rotomurf auf der Bank.',{active:{stack:['TEF/113','TEF/114']},bench:[{stack:['PBL/46']}],deck:['MEG/114','MEE/16','MEG/114','MEG/114','MEG/114','MEE/16']},s=>s.players[0].bench[0]?.energy.includes('MEE/16'),done)}],
  'ns-zoroark':[
- {id:'draw',title:'Ersetzen',create:done=>deckLesson('ns-zoroark','Nutze Ersetzen. Lege eine Karte ab und ziehe zwei neue.',{active:{stack:['JTG/97','JTG/98']},hand:['MEE/15']},s=>s.players[0].discard.includes('MEE/15')&&s.players[0].hand.length===2,done)}],
+ {id:'draw',title:'Ersetzen',create:done=>deckLesson('ns-zoroark','Nutze Ersetzen. Lege eine Karte ab und ziehe zwei neue.',{active:{stack:['JTG/97','JTG/98']},hand:['MEE/15']},s=>s.players[0].discard.includes('MEE/15')&&s.players[0].hand.length===3,done)}],
  'hydrapple':[
- {id:'dance',title:'Türkisgrüner Tanz',create:done=>deckLesson('hydrapple','Nutze Ogerpons Fähigkeit, um eine Pflanzen-Energie anzulegen und eine Karte zu ziehen.',{active:{stack:['TWM/25']},hand:['MEE/9']},s=>s.players[0].active.energy.includes('MEE/9')&&s.players[0].hand.length===1,done)}],
+ {id:'dance',title:'Türkisgrüner Tanz',create:done=>deckLesson('hydrapple','Nutze Ogerpons Fähigkeit, um eine Pflanzen-Energie anzulegen und eine Karte zu ziehen.',{active:{stack:['TWM/25']},hand:['MEE/9']},s=>s.players[0].active.energy.includes('MEE/9')&&s.players[0].hand.length===2&&s.players[0].deck.length===6,done)}],
  'mega-lucario':[
- {id:'lunar',title:'Sonnfel und Lunastein',create:done=>deckLesson('mega-lucario','Nutze Lunarphase. Lege eine Kampf-Energie ab und ziehe drei Karten.',{active:{stack:['MEG/75']},bench:[{stack:['MEG/74']}],hand:['MEE/14']},s=>s.players[0].discard.includes('MEE/14')&&s.players[0].hand.length===3,done)}]
+ {id:'lunar',title:'Sonnfel und Lunastein',create:done=>deckLesson('mega-lucario','Nutze Lunarphase. Lege eine Kampf-Energie ab und ziehe drei Karten.',{active:{stack:['MEG/75']},bench:[{stack:['MEG/74']}],hand:['MEE/14']},s=>s.players[0].discard.includes('MEE/14')&&s.players[0].hand.length===4,done)}]
 };
 
 const addDeckMission=(deck,id,title,hint,own,goal,foe)=>STANDARD_DECK_MISSIONS[deck].push({id,title,create:done=>{
@@ -115,7 +116,7 @@ const addDeckMission=(deck,id,title,hint,own,goal,foe)=>STANDARD_DECK_MISSIONS[d
  return mission;
 }});
 STANDARD_DECK_MISSIONS['dragapult-hammers'].push({id:'spread',title:'Phantomsturzflug planen',create:phantomDiveMission});
-addDeckMission('alakazam-clefairy','hand','Mächtige Hand','Greife mit Mächtige Hand an. Deine sechs Handkarten ergeben zwölf Schadensmarken, unabhängig von Schwäche.',{active:{stack:['MEG/54','MEG/55','MEG/56'],energy:['MEE/13']},hand:Array(6).fill('MEG/114')},s=>s.players[1].active?.damage===120);
+addDeckMission('alakazam-clefairy','hand','Mächtige Hand','Greife mit Mächtige Hand an. Deine sechs Handkarten ergeben zwölf Schadensmarken, unabhängig von Schwäche.',{active:{stack:['MEG/54','MEG/55','MEG/56'],energy:['MEE/13']},hand:Array(5).fill('MEG/114')},s=>s.players[1].active?.damage===120);
 addDeckMission('basic-box','lock','Rückzug verhindern','Setze Schluchzer mit Brunnenmaske-Ogerpon-ex ein, um das gegnerische Pokémon am Rückzug zu hindern.',{active:{stack:['TWM/64'],energy:['MEE/12']}},s=>s.players[1].active?.damage===20,{active:{stack:['MEG/104']},bench:[{stack:['ASC/158']}]});
 addDeckMission('slowking','copy','Inspirationssuche','Spiele Akademie bei Nacht. Lege Metagross oben auf dein Deck und kopiere mit Inspirationssuche seine Attacke Zurückprallen.',{active:{stack:['SCR/57','SCR/58'],energy:['MEE/13','MEE/13']},hand:['SFA/54','CRI/61']},s=>s.players[0].discard.includes('CRI/61')&&s.players[1].active?.damage===60);
 addDeckMission('mega-excadrill','drill','Maximalbohrer','Lege die fünfte Metall-Energie an Mega-Stalobor-ex an und greife mit Maximalbohrer an.',{active:{stack:['PBL/46','PBL/65'],energy:Array(4).fill('MEE/16')},hand:['MEE/16']},s=>s.players[0].active.energy.length===5&&s.players[1].discard.includes('MEG/104'),{active:{stack:['MEG/104']},bench:[{stack:['ASC/158']}]});
