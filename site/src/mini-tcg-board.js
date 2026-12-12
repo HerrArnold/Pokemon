@@ -684,7 +684,7 @@ async function play(index, announcement) {
     await transfers;
     if (signal.aborted) return;
   }
-  if (gameSettings.tutorial && (match.state.result || match.state.current !== 0)) {
+  if (gameSettings.tutorial && (match.state.result || match.state.current !== 0 || (match.decision?.prompt === 'action' && gameSettings.tutorial.goal(match.state)))) {
     const tutorial = gameSettings.tutorial;
     const success = tutorial.goal(match.state);
     busy = false;
