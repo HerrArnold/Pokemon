@@ -70,6 +70,7 @@ const engine=engineFor(s);let changed=!clock.paused&&engine.advance(s,now);
 if(!changed&&method==='POST'&&route!=='match/start'){
 if(b.revision!==match.revision&&!(route==='match/play'&&s.mode==='tcg'&&Mini.canConfirm(s,b.sequence)))return response({error:'Spielstand geändert. Bitte aktualisieren.'},409);
 if(route==='match/coin'&&you===0)changed=engine.coin(s,b.choice,now);
+else if(route==='match/first'&&s.mode==='tcg')changed=Mini.chooseFirst(s,you,b.first,now);
 else if(route==='match/play')changed=s.mode==='tcg'?Mini.play(s,you,b.index,now):s.mode==='mes'?MES.play(s,you,b.action,now):Online.play(s,you,b.id,b.slot,now);
 else if(route==='match/forfeit'&&s.phase!=='finished'){s.phase='finished';s.winner=1-you;s.endReason='forfeit';changed=true;}
 if(!changed)return response({error:'Aktion nicht möglich.'},409);
