@@ -1670,3 +1670,34 @@ test('Actual trainer effects: Hilda, Colress, Secret Box and Bug Catching Set op
   }
  }
 });
+
+test('Actual Crispin effect: zero, one or two different basic energies and their destinations',async()=>{
+ const {MINI_DECK_CARDS:cards}=await import('../site/src/mini-tcg-catalog.js');
+ const source=Object.keys(cards).find(id=>cards[id].rule==='Crispin');
+ for(const mode of ['none','hand','field','two']){
+  const m=openingMatch(),p=m.state.players[0];
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  p.hand=[source];p.deck=Array(8).fill('ASC/158');p.knownBottom=[];
+  pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+  p.deck=['MEE/5','MEE/5','MEE/7','ASC/158'];p.knownBottom=[];
+  const before=p.active.energy.length;
+  pick(m,a=>a.kind==='play'&&a.card===source);
+  if(mode==='none')pick(m,a=>a.kind==='pass');
+  else{
+   pick(m,a=>a.kind==='card'&&a.card==='MEE/5');
+   assert.ok(!m.decision.options.some(a=>a.kind==='card'&&a.card==='MEE/5'));
+   pick(m,a=>mode==='two'?a.kind==='card'&&a.card==='MEE/7':a.kind==='pass');
+   if(mode==='two')pick(m,a=>a.kind==='card'&&a.card==='MEE/7');
+   else pick(m,a=>a.destination===mode);
+   if(m.decision.prompt==='accelerate')pick(m,a=>a.target===p.active);
+  }
+  while(m.decision?.prompt==='publicReveal')m.dispatch(0);
+  assert.equal(m.decision.prompt,'action');
+  assert.equal(p.active.energy.length,before+(['field','two'].includes(mode)?1:0));
+  assert.equal(p.hand.includes('MEE/5'),['hand','two'].includes(mode));
+  if(mode==='field')assert.ok(p.active.energy.includes('MEE/5'));
+  if(mode==='two')assert.ok(p.active.energy.includes('MEE/7'));
+  assert.equal(p.deck.filter(id=>id==='MEE/5').length,mode==='none'?2:1);
+  assert.equal(p.deck.includes('MEE/7'),mode!=='two');
+ }
+});
