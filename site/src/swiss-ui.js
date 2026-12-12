@@ -3,9 +3,10 @@ window.TCGTournament = (() => {
   const date = new Intl.DateTimeFormat('de-CH',{timeZone:'Europe/Zurich',day:'2-digit',month:'2-digit',year:'numeric'});
   let host, timer, countdown, generation = 0, matchId, current, redrawKey, pending;
   let lastPollAt = 0;
+  let miniModule,standardDecks=[];
 
   function format(t) {
-    return t.mode === 'mes' ? 'Mein erstes Spiel' : 'Pokémon Catch · ' + (t.variant === 'long' ? 6 : 4) + ' Punkte';
+    return t.mode==='tcg'?'Grosses TCG · 60 Karten':t.mode === 'mes' ? 'Mein erstes Spiel' : 'Pokémon Catch · ' + (t.variant === 'long' ? 6 : 4) + ' Punkte';
   }
   function titleInfo(t) {
     return esc(format(t)+' · '+date.format(t.createdAt));
@@ -16,6 +17,7 @@ window.TCGTournament = (() => {
   function stopMatch() {
     if (!matchId) return;
     matchId=null;
+    miniModule?.stopMiniTcgOnline();
     window.TCGMESOnline.stop();
     window.TCGOnline.stop();
   }
@@ -58,7 +60,7 @@ window.TCGTournament = (() => {
   function createForm() {
     return `<section><h2>Turnier erstellen</h2><form data-tournament-create>
       <label>Turniername<input name="name" maxlength="80" required></label>
-      <label>Spielmodus<select name="mode"><option value="mes">Mein erstes Spiel</option><option value="catch">Pokémon Catch</option></select></label>
+      <label>Spielmodus<select name="mode"><option value="mes">Mein erstes Spiel</option><option value="catch">Pokémon Catch</option><option value="tcg">Grosses TCG · 60 Karten</option></select></label>
       <label hidden>Spielziel<select name="variant"><option value="short">4 Punkte</option><option value="long">6 Punkte</option></select></label>
       <label class="tournamentCheck"><input name="flamingoPlays" type="checkbox"> Ich spiele als Flamingo mit</label>
       <button class="primary">Turnier eröffnen</button></form></section>`;
@@ -66,10 +68,10 @@ window.TCGTournament = (() => {
 
   function registration(t) {
     if (TCGAccount.admin&&!t.flamingoPlays) return '<p>Du leitest dieses Turnier.</p>';
-    const choices=Object.entries(MESEngine.deckNames).map(([type,name])=>
+    const choices=(t.mode==='tcg'?standardDecks.map(d=>[d.id,d.name]):Object.entries(MESEngine.deckNames)).map(([type,name])=>
       `<option value="${type}"${t.viewer.deck===type?' selected':''}>${esc(name)}</option>`).join('');
-    if (t.viewer.joined&&t.mode!=='mes') return '<p>Du bist angemeldet.</p>';
-    const select=t.mode==='mes'?`<label>Starterdeck<select name="deck" required>
+    if (t.viewer.joined&&t.mode==='catch') return '<p>Du bist angemeldet.</p>';
+    const select=t.mode!=='catch'?`<label>Starterdeck<select name="deck" required>
       <option value="" disabled${t.viewer.deck?'':' selected'}>Bitte wählen</option>${choices}</select></label>`:'';
     return `<form data-tournament-join>${select}<button class="primary"${t.paused?' disabled':''}>${t.viewer.joined?'Deck speichern':'Turnier beitreten'}</button></form>`;
   }
@@ -130,7 +132,7 @@ window.TCGTournament = (() => {
       create.onsubmit=event=>{
         event.preventDefault();
         const form=new FormData(create);
-        update('create',{name:form.get('name'),mode:mode.value,variant:mode.value==='mes'?'standard':variant.value,
+        update('create',{name:form.get('name'),mode:mode.value,variant:mode.value!=='catch'?'standard':variant.value,
           flamingoPlays:form.has('flamingoPlays')});
       };
     }
@@ -213,7 +215,11 @@ window.TCGTournament = (() => {
           await api('match/'+command,{...body,id:matchId,idCard:body?.id});
         if (g!==generation) return;
         const match=payload.match;
-        (match.mode==='mes'?window.TCGMESOnline:window.TCGOnline).render(block(),match,gameAction);
+        if(match.mode==='tcg'){
+          miniModule??=await import('./mini-tcg-board.js');
+          if(g!==generation||!matchId)return;
+          miniModule.renderMiniTcgOnline(match,gameAction);
+        }else (match.mode==='mes'?window.TCGMESOnline:window.TCGOnline).render(block(),match,gameAction);
       } else {
         const payload=await api(action||'current',body);
         if (g!==generation) return;
@@ -226,6 +232,10 @@ window.TCGTournament = (() => {
           }
           if (g!==generation) return;
         }
+        if(tournament?.mode==='tcg'&&!standardDecks.length){
+          standardDecks=(await import('./standard-tcg-decks.js')).STANDARD_TCG_DECKS;
+          if(g!==generation)return;
+        }
         current=tournament??(!action&&current?.status==='finished'?current:null);
         lastPollAt=Date.now();
         draw(current);
@@ -236,6 +246,7 @@ window.TCGTournament = (() => {
       if (g!==generation) return;
       if (matchId&&error.status===404) stopMatch();
       if (matchId) {
+        miniModule?.miniTcgOnlineStatus(error.message);
         window.TCGMESOnline.status(error.message);
         window.TCGOnline.status(error.message);
       }
