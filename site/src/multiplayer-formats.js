@@ -8,7 +8,7 @@ const FORMATS = {
   },
   tcg: {
     mini: Object.freeze({ durationMs: 900_000, deckSize: 30, playable: true }),
-    standard: Object.freeze({ durationMs: 1_800_000, deckSize: 60, playable: false })
+    standard: Object.freeze({ durationMs: 1_800_000, deckSize: 60, playable: true })
   }
 };
 
