@@ -23,14 +23,14 @@ export function restoreMiniLog(log) {
 
 export function newMiniLog(log) {
   return createMiniTcgMatch(log.decks, {
-    random: seeded(log.seed), first: log.first, captureMotion: true, online: true, deckLists: log.deckLists, tiebreaker: log.tiebreaker === true,
+    format: log.variant==='standard'?'standard':'mini', random: seeded(log.seed), first: log.first, captureMotion: true, online: true, deckLists: log.deckLists, tiebreaker: log.tiebreaker === true,
   });
 }
 
 export function miniVisibleGame(state, seat, spectator = false) {
   const setup = state.turn === 0;
   return {
-    turn: state.turn, current: state.current, event: state.event, stadium: state.stadium,
+    format: state.format, turn: state.turn, current: state.current, event: state.event, stadium: state.stadium,
     tiebreaker: state.tiebreaker === true,
     attackResult: state.attackResult,
     players: state.players.map(p => {
