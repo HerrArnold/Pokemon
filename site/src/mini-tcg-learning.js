@@ -142,9 +142,15 @@ function playExample(board) {
   }
 }
 
-export function mountMiniLearning(root, mode, { resume = false, onPractice } = {}) {
+const standardRules = [
+  ...rules.map(rule => rule.title==='So gewinnst du' ? {...rule,text:'Wird ein gegnerisches Pokémon kampfunfähig, nimmst du normalerweise eine Preiskarte auf die Hand. Pokémon-ex geben normalerweise zwei, Mega-Pokémon-ex drei Preise. Wer alle sechs Preise nimmt, gewinnt. Du gewinnst auch, wenn der Gegner kein Pokémon mehr im Spiel hat oder zu Beginn seines Zuges keine Karte ziehen kann.'} : rule.title==='So liegt das Spielfeld' ? {...rule,text:'Dein Deck enthält 60 Karten. Ziehe sieben Handkarten. Wähle ein Basis-Pokémon als aktives Pokémon und lege bis zu fünf weitere Basis-Pokémon auf die Bank. Hast du kein Basis-Pokémon, zeigst du deine Hand, mischst sie zurück und ziehst erneut sieben Karten. Lege sechs verdeckte Preiskarten aus.'} : rule),
+  {title:'Deckbau und Regelboxen',text:'Ein Deck enthält genau 60 Karten. Ausser Basis-Energien darfst du höchstens vier Karten mit demselben Namen verwenden. ASS-KLASSE: insgesamt höchstens eine Karte. Pokémon-ex geben normalerweise zwei Preise, Mega-Pokémon-ex drei. Beachte das jeweils gültige Standardformat.',example:illustration('trainer',[card('SSP/191','ASS-KLASSE'),card('MEG/77','Mega-Pokémon-ex')])},
+  {title:'Spezial-Energien und Kartentexte',text:'Spezial-Energien können mehrere Energien liefern oder zusätzliche Bedingungen haben. Kartentexte können allgemeine Regeln verändern. Unterscheide Angriffsschaden und direkt gelegte Schadensmarken. Lies auch die Effekte der gegnerischen Karten.',example:illustration('energy',[card('POR/87','Spezial-Energie'),card('ASC/160','Schadensmarken')])},
+  {title:'Auswahl und Bedienung',text:'Ziehe Handkarten auf das Spielfeld. Tippe eine Karte an, um sie genauer anzusehen. Bei Suchaktionen kannst du Karten in die beschrifteten Auswahlfelder legen und wieder zurücklegen. Bestätige mit «Auswählen». Freiwillige Felder dürfen leer bleiben. Schadensmarken kannst du auf das Ziel ziehen oder das Ziel antippen.',example:illustration('attack',[card('ASC/160','Katapuldra-ex'),card('TWM/95','Benesaru')])}
+];
+export function mountMiniLearning(root, mode, { resume = false, onPractice, format = 'mini' } = {}) {
   if (mode === 'rules') {
-    root.innerHTML = '<ol class="miniRuleList">' + rules.map(rule => '<li><article><div><h2>' + rule.title + '</h2><p>' +
+    root.innerHTML = '<ol class="miniRuleList">' + (format==='standard'?standardRules:rules).map(rule => '<li><article><div><h2>' + rule.title + '</h2><p>' +
       rule.text + '</p>' + (rule.details ? '<p>' + rule.details + '</p>' : '') + '</div>' + scene(rule.example) + '</article></li>').join('') + '</ol>' +
       '<p class="miniLearnReference"><a href="https://www.pokemon.com/static-assets/content-assets/cms2-de-de/pdf/trading-card-game/rulebook/tef_rulebook_de.pdf" target="_blank" rel="noopener">Offizielles Pokémon-Regelbuch</a></p>';
     root.querySelectorAll('[data-mini-demo]').forEach(button => {
