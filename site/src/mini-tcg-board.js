@@ -1304,7 +1304,7 @@ function bindCounterTray(d){
         if(!ghost&&Math.hypot(v.clientX-startX,v.clientY-startY)>6){ghost=token.cloneNode(true);ghost.classList.add('miniCounterGhost');document.body.append(ghost);}
         if(ghost){ghost.style.left=v.clientX+'px';ghost.style.top=v.clientY+'px';}
       };
-      token.onpointerup=v=>{const dragged=!!ghost;const target=document.elementFromPoint(v.clientX,v.clientY);clean();if(dragged){token.onclick=null;apply(target);setTimeout(()=>{token.onclick=()=>{if(moving&&valid()){amount=amount===i+1?i:i+1;paint();}};},0);}};
+      token.onpointerup=v=>{const dragged=!!ghost;const target=document.elementFromPoint(v.clientX,v.clientY);clean();if(token.hasPointerCapture(v.pointerId))token.releasePointerCapture(v.pointerId);if(dragged){v.preventDefault();token.onclick=null;apply(target);setTimeout(()=>{token.onclick=()=>{if(moving&&valid()){amount=amount===i+1?i:i+1;paint();}};},0);}};
       token.onpointercancel=token.onlostpointercapture=clean;
     };
     tokens.push(token);tray.append(token);
@@ -1312,8 +1312,8 @@ function bindCounterTray(d){
   if(moving){
     const to=context.to?.id??context.to;
     const target=root.querySelector('[data-unit="'+Number(to)+'"] .miniCardFace');
-    if(target){target.classList.add('miniTargetReady');target.onclick=()=>apply(target);target.oncontextmenu=e=>{e.preventDefault();const unit=match.state.players.flatMap(field).find(u=>u.id===Number(to));if(unit)inspectUnit(unit,[],[]);};}
-    confirm.type='button';confirm.className='primary';confirm.textContent='Auswählen';confirm.onclick=()=>{const index=d.options.findIndex(a=>a.number===amount);if(index>=0&&valid())play(index);};tray.append(confirm);
+    if(target){target.classList.add('miniTargetReady');target.style.touchAction='manipulation';target.onclick=()=>apply(target);target.onpointerup=e=>{if(e.pointerType==='touch'){e.preventDefault();apply(target);}};target.addEventListener('click',e=>{if(e.pointerType==='touch'){e.stopImmediatePropagation();}},true);target.oncontextmenu=e=>{e.preventDefault();const unit=match.state.players.flatMap(field).find(u=>u.id===Number(to));if(unit)inspectUnit(unit,[],[]);};}
+    confirm.type='button';confirm.className='primary';confirm.style.touchAction='manipulation';confirm.textContent='Auswählen';confirm.onclick=()=>{const index=d.options.findIndex(a=>a.number===amount);if(index>=0&&valid())play(index);};confirm.onpointerup=e=>{if(e.pointerType==='touch'){e.preventDefault();confirm.onclick();}};tray.append(confirm);
   }
   root.querySelector('.miniMessage').after(tray);paint();
 }
