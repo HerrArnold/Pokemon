@@ -1701,3 +1701,50 @@ test('Actual Crispin effect: zero, one or two different basic energies and their
   assert.equal(p.deck.includes('MEE/7'),mode!=='two');
  }
 });
+
+import {STANDARD_DECK_MISSIONS} from '../site/src/standard-tcg-scenarios.js';
+for(const [deck,missions] of Object.entries(STANDARD_DECK_MISSIONS)){
+ for(const mission of missions)test('Deck training real engine: '+deck+' / '+mission.id,()=>{
+  const t=mission.create(()=>{}),m=createMiniTcgMatch(t.decks,{format:'standard',tutorialScenario:t.scenario,random:()=>0.9});
+  const [p,q]=m.state.players;
+  assert.equal(t.goal(m.state),false);
+  const act=(kind,card)=>pick(m,a=>a.kind===kind&&(!card||a.card===card));
+  const attack=n=>pick(m,a=>a.kind==='attack'&&a.attackIndex===n);
+  const attach=(card,target=p.active)=>pick(m,a=>a.kind==='attach'&&a.card===card&&a.target===target);
+  const target=u=>pick(m,a=>a.target===u);
+  const chooseCard=id=>pick(m,a=>a.card===id);
+  const auto=()=>{while(['publicReveal','prize','promote'].includes(m.decision?.prompt))m.dispatch(0);};
+  const ability=id=>act('ability',id);
+  const evolve=id=>act('evolve',id);
+  const key=deck+':'+mission.id;
+  switch(key){
+   case 'dragapult-hammers:evolve':evolve('ASC/159');break;
+   case 'alakazam-clefairy:evolve':evolve('MEG/56');act('draw');break;
+   case 'basic-box:draw':ability('MEG/104');break;
+   case 'slowking:evolve':evolve('SCR/58');break;
+   case 'mega-excadrill:metal':ability('TEF/114');chooseCard('MEE/16');target(p.bench[0]);break;
+   case 'ns-zoroark:draw':ability('JTG/98');chooseCard('MEE/15');break;
+   case 'hydrapple:dance':ability('TWM/25');if(m.decision.prompt!=='action')chooseCard('MEE/9');break;
+   case 'mega-lucario:lunar':ability('MEG/74');if(m.decision.prompt!=='action')chooseCard('MEE/14');break;
+   case 'dragapult-hammers:spread':attack(1);for(let i=0;i<6;i++)target(q.bench[i<4?0:1]);break;
+   case 'alakazam-clefairy:hand':attack(0);break;
+   case 'basic-box:lock':attack(0);break;
+   case 'slowking:copy':case 'slowking:exam':
+    act('stadium','SFA/54');act('useStadium','SFA/54');chooseCard('CRI/61');attack(0);
+    while(m.decision.prompt==='publicReveal')m.dispatch(0);
+    pick(m,a=>a.attackIndex===0);break;
+   case 'mega-excadrill:drill':case 'mega-excadrill:exam':attach('MEE/16');attack(1);break;
+   case 'ns-zoroark:copy':case 'ns-zoroark:exam':attack(0);pick(m,a=>a.attackIndex===1);break;
+   case 'hydrapple:heal':ability('SCR/14');if(m.decision.prompt==='attachEnergy')chooseCard('MEE/9');if(m.decision.prompt==='accelerate')target(p.bench[0]);break;
+   case 'mega-lucario:aura':attack(0);for(let i=0;i<3;i++){chooseCard('HS/120');target(p.bench[0]);}break;
+   case 'dragapult-hammers:exam':
+    act('play','MEG/130');if(m.decision.prompt!=='action')target(p.bench[0]);attach('HS/119');attack(1);for(let i=0;i<6;i++)target(q.bench[0]);break;
+   case 'alakazam-clefairy:exam':evolve('MEG/56');act('draw');attack(0);break;
+   case 'basic-box:exam':act('play','MEG/114');if(m.decision.prompt!=='action')target(q.bench[0]);attack(0);break;
+   case 'hydrapple:exam':attach('MEE/9');attack(0);break;
+   case 'mega-lucario:exam':act('play','MEG/124');attack(1);break;
+   default:assert.fail(key);
+  }
+  auto();assert.equal(t.goal(m.state),true,key);
+ });
+}
