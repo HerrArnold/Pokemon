@@ -853,3 +853,32 @@ test('Search draft: Dawn categories, reversible selection and board inspection',
  await expect.poll(()=>page.evaluate(()=>window.draftSent.length)).toBe(1);
  expect(await page.evaluate(()=>window.draftSent[0].body.index)).toBe(0);
 });
+
+test('Ciphermaniac draft commits top then bottom after one confirmation',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const {renderMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+  const ids=['ASC/158','MEG/127','MEE/5'];
+  const unit=owner=>({id:owner+1,owner,stack:['ASC/158'],energy:[],tool:null,damage:0,putOnTurn:0,evolvedTurn:0});
+  const p=owner=>({index:owner,deckId:'dragapult-hammers',active:unit(owner),bench:Array(5).fill(null),hand:[],handCount:0,deckCount:40,prizeCount:6,discard:[],knownBottom:[]});
+  const now=Date.now();
+  const snapshot={id:'cipher-draft-fixture',you:0,names:['Test','Computer'],serverNow:now,revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0),p(1)],stadium:null},motion:[],startAt:now-1000,actionAt:now+30000,endAt:now+1800000};
+  const pool=ids.slice();window.cipherSent=[];
+  const paint=()=>renderMiniTcgOnline({...snapshot,decision:window.cipherSent.length<2?{prompt:'searchTop',source:'TEF/145',context:{selectionLimit:2,selectionStep:window.cipherSent.length},view:{kind:'grid',zone:'deck',cards:pool.slice()},options:pool.map((card,index)=>({kind:'card',card,index}))}:null},async(kind,body)=>{
+   if(kind!=='play')throw Error('Unexpected request');
+   window.cipherSent.push(pool.splice(body.index,1)[0]);
+   snapshot.revision++;snapshot.sequence++;
+   // Simulate a server revision arriving during the request.
+   paint();
+  });
+  paint();
+ });
+ await expect(page.locator('.miniDraftSlot').nth(0)).toContainText('Obere Karte');
+ await expect(page.locator('.miniDraftSlot').nth(1)).toContainText('Untere Karte');
+ await page.locator('.miniCardPool button').nth(2).click();
+ await page.locator('.miniCardPool button').nth(0).click();
+ expect(await page.evaluate(()=>window.cipherSent)).toEqual([]);
+ await page.locator('[data-draft-confirm]').click();
+ await expect.poll(()=>page.evaluate(()=>window.cipherSent)).toEqual(['MEE/5','ASC/158']);
+});
