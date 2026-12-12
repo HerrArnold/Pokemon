@@ -905,10 +905,13 @@ for(const amount of [1,2,3]){
    // Exercise touch drag for the first marker and tap for the remaining markers.
    const from=await page.locator('.miniCounterToken').first().boundingBox(),to=await target.boundingBox();
    const session=await context.newCDPSession(page);
-   const start={x:Math.round(from.x+from.width/2),y:Math.round(from.y+from.height/2)},end={x:Math.round(to.x+to.width/2),y:Math.round(to.y+to.height/2)};
+   // CDP coordinates are visual viewport CSS pixels, while mobile emulation can scale the layout viewport.
+   const scale=await page.evaluate(()=>window.visualViewport.scale);
+   const start={x:Math.round((from.x+from.width/2)*scale),y:Math.round((from.y+from.height/2)*scale)},end={x:Math.round((to.x+to.width/2)*scale),y:Math.round((to.y+to.height/2)*scale)};
    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
    for(let j=1;j<=10;j++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(start.x+(end.x-start.x)*j/10),y:Math.round(start.y+(end.y-start.y)*j/10)}]});
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await expect(page.locator('.miniCounterTray b')).toContainText('1 von 3');
    for(let i=1;i<amount;i++)await target.tap();
    await expect(page.locator('.miniCounterTray b')).toContainText(amount+' von 3');
    expect(await page.evaluate(()=>window.counterSent)).toEqual([]);
