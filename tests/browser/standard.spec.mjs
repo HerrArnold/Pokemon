@@ -877,7 +877,9 @@ test('Ciphermaniac draft commits top then bottom after one confirmation',async({
  });
  await expect(page.locator('.miniDraftSlot').nth(0)).toContainText('Obere Karte');
  await expect(page.locator('.miniDraftSlot').nth(1)).toContainText('Untere Karte');
+ await expect(page.locator('[data-draft-confirm]')).toBeDisabled();
  await page.locator('.miniCardPool button').nth(2).click();
+ await expect(page.locator('[data-draft-confirm]')).toBeDisabled();
  await page.locator('.miniCardPool button').nth(0).click();
  expect(await page.evaluate(()=>window.cipherSent)).toEqual([]);
  await page.locator('[data-draft-confirm]').click();
@@ -917,7 +919,7 @@ for(const amount of [1,2,3]){
  });
 }
 
-for(const mode of ['skip-stage','duplicate']){
+for(const mode of ['skip-stage','duplicate','empty']){
  test('Search draft special case: '+mode,async({page})=>{
   await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
   await page.goto('http://127.0.0.1:8765/');
@@ -929,7 +931,7 @@ for(const mode of ['skip-stage','duplicate']){
    const unit=owner=>({id:owner+1,owner,stack:[ids[0]],energy:[],tool:null,damage:0,putOnTurn:0,evolvedTurn:0});
    const p=owner=>({index:owner,deckId:'dragapult-hammers',active:unit(owner),bench:Array(5).fill(null),hand:[],handCount:0,deckCount:40,prizeCount:6,discard:[],knownBottom:[]});
    const now=Date.now(),snapshot={id:'special-'+mode,you:0,names:['Test','Computer'],serverNow:now,revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0),p(1)],stadium:null},motion:[],startAt:now-1000,actionAt:now+30000,endAt:now+1800000};
-   window.specialSent=[];window.specialExpected=duplicate?[ids[0],ids[0]]:[null,ids[1],ids[2]];
+   window.specialSent=[];window.specialExpected=duplicate?[ids[0],ids[0]]:mode==='empty'?[null,null,null]:[null,ids[1],ids[2]];
    const paint=()=>{
     const step=window.specialSent.length;
     const options=pool.flatMap((card,index)=>cards[card].stage===(duplicate?0:step)?[{kind:'card',card,index}]:[]);
@@ -945,8 +947,9 @@ for(const mode of ['skip-stage','duplicate']){
    await page.locator('.miniCardPool button:enabled:visible').first().click();
    await slots.nth(2).click();
    await page.locator('.miniCardPool button:enabled:visible').first().click();
-  }else for(let i=0;i<2;i++)await page.locator('.miniCardPool button:enabled:visible').first().click();
-  await expect(slots.locator('img')).toHaveCount(2);
+  }else if(mode==='duplicate')for(let i=0;i<2;i++)await page.locator('.miniCardPool button:enabled:visible').first().click();
+  await expect(slots.locator('img')).toHaveCount(mode==='empty'?0:2);
+  await expect(page.locator('[data-draft-confirm]')).toBeEnabled();
   expect(await page.evaluate(()=>window.specialSent)).toEqual([]);
   await page.locator('[data-draft-confirm]').click();
   await expect.poll(()=>page.evaluate(()=>window.specialSent)).toEqual(await page.evaluate(()=>window.specialExpected));
