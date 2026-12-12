@@ -684,7 +684,8 @@ test('Phantom Dive practical tutorial: wrong distribution and successful 4:2 dis
    await expect(target).toBeVisible({timeout:20000});
    await expect(page.locator('.miniCounterTray .miniCounterToken')).toHaveCount(6-i);
    if(i%2===0){
-    const from=await page.locator('.miniCounterToken').first().boundingBox(),to=await target.boundingBox();
+    await page.locator('.miniCounterToken').first().scrollIntoViewIfNeeded();
+   const from=await page.locator('.miniCounterToken').first().boundingBox(),to=await target.boundingBox();
     await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
     await page.mouse.down();
     await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});
@@ -939,8 +940,12 @@ for(const mode of ['skip-stage','duplicate']){
    };paint();
   },mode);
   const slots=page.locator('.miniDraftSlot');
-  if(mode==='skip-stage')await slots.nth(1).click();
-  for(let i=0;i<2;i++)await page.locator('.miniCardPool button:enabled:visible').first().click();
+  if(mode==='skip-stage'){
+   await slots.nth(1).click();
+   await page.locator('.miniCardPool button:enabled:visible').first().click();
+   await slots.nth(2).click();
+   await page.locator('.miniCardPool button:enabled:visible').first().click();
+  }else for(let i=0;i<2;i++)await page.locator('.miniCardPool button:enabled:visible').first().click();
   await expect(slots.locator('img')).toHaveCount(2);
   expect(await page.evaluate(()=>window.specialSent)).toEqual([]);
   await page.locator('[data-draft-confirm]').click();
