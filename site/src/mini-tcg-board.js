@@ -113,6 +113,7 @@ function onlineAllowed() {
   const s = online.snapshot, now = onlineTime(s);
   if (s.paused || s.spectator) return false;
   if (s.phase === 'coin') return s.you === 0 && now < s.coinDeadline;
+  if (s.phase === 'startChoice') return s.you===s.turn && now>=s.choiceAt && now<s.coinDeadline;
   return s.phase === 'play' && Boolean(s.decision) && now >= s.startAt && now < Math.min(s.actionAt, s.endAt);
 }
 
@@ -126,15 +127,15 @@ function updateOnlineClock() {
   const s = online.snapshot, time = onlineTime(s);
   const action = root.querySelector('.actionClock'), clock = root.querySelector('.matchClock');
   if (!action || !clock) return;
-  const remaining = s.phase === 'coin' ? s.coinDeadline - time : s.phase === 'finished'
+  const remaining = ['coin','startChoice'].includes(s.phase) ? s.coinDeadline - time : s.phase === 'finished'
     ? 0 : Math.min(s.actionAt, s.endAt) - Math.max(time, s.startAt);
   action.textContent = tableSeconds(remaining);
   action.classList.toggle('urgent', !s.paused && remaining > 0 && remaining <= 10000);
   action.classList.toggle('expired', !s.paused && s.phase !== 'finished' && remaining <= 0);
-  clock.textContent = s.phase === 'finished' ? 'Beendet' : s.endAt ? tableSeconds(s.endAt - Math.max(time, s.startAt)) : '15:00';
+  clock.textContent = s.phase === 'finished' ? 'Beendet' : s.endAt ? tableSeconds(s.endAt - Math.max(time, s.startAt)) : s.variant==='standard'?'30:00':'15:00';
   const allowed = onlineAllowed();
   root.classList.toggle('miniOnlineWaiting', !allowed);
-  root.querySelectorAll('[data-mini-coin], .miniMessageActions [data-mini-choice]').forEach(button => {
+  root.querySelectorAll('[data-mini-coin], [data-mini-first], .miniMessageActions [data-mini-choice]').forEach(button => {
     button.disabled = !allowed;
   });
 }
@@ -162,10 +163,17 @@ function onlineExit() {
 
 function coinTable() {
   const s = online.snapshot;
-  root.innerHTML = '<header class="miniHeader"><h1>Kleines TCG · ' + (s.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') + '</h1>' + timerMarkup() +
+  if(s.phase==='startChoice'){
+    root.innerHTML='<header class="miniHeader"><h1>Grosses TCG · Multiplayer</h1>'+timerMarkup()+'<button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Wer beginnt?</h2><p>'+h((s.coin.result==='heads'?'Kopf':'Zahl')+' · '+s.names[s.turn]+' gewinnt den Münzwurf.')+'</p><p role="status">'+h(s.you===s.turn&&!s.spectator?'Du entscheidest, wer beginnt.':s.names[s.turn]+' entscheidet, wer beginnt.')+'</p><button class="primary" data-mini-first="'+s.you+'">Ich beginne</button> <button class="primary" data-mini-first="'+(1-s.you)+'">Gegner beginnt</button><p class="miniNote"></p></section>';
+    root.querySelector('[data-mini-leave]').onclick=onlineExit;
+    root.querySelectorAll('[data-mini-first]').forEach(b=>{b.hidden=s.spectator||s.you!==s.turn;b.onclick=()=>{if(onlineAllowed())sendOnline('first',{first:Number(b.dataset.miniFirst)});};});
+    updateOnlineClock();
+    return;
+  }
+  root.innerHTML = '<header class="miniHeader"><h1>'+(s.variant==='standard'?'Grosses TCG':'Kleines TCG')+' · ' + (s.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') + '</h1>' + timerMarkup() +
     '<button type="button" data-mini-leave>' + (s.spectator ? 'Zuschauen beenden' : 'Verlassen') + '</button></header>' +
     '<section class="miniOnlineCoin panel">' + (s.tiebreaker ? '<h2>Gleichstand – Entscheidungsspiel</h2><p>Neue Starthand, drei Preiskarten. Wer nach einer vollständig ausgeführten Aktion weniger Preiskarten hat, gewinnt.</p>' : '') + '<h2>Kopf oder Zahl?</h2><p role="status">' + h(s.you === 0 && !s.spectator
-      ? 'Wähle eine Seite. Wer richtig tippt, beginnt.' : s.names[0] + ' wählt. Wer richtig tippt, beginnt.') +
+      ? (s.variant==='standard'?'Wähle eine Seite. Der Gewinner entscheidet, wer beginnt.':'Wähle eine Seite. Wer richtig tippt, beginnt.') : s.names[0] + (s.variant==='standard'?' wählt. Der Gewinner entscheidet, wer beginnt.':' wählt. Wer richtig tippt, beginnt.')) +
     '</p><button class="primary" data-mini-coin="heads">Kopf</button> <button class="primary" data-mini-coin="tails">Zahl</button>' +
     '<p class="miniNote" aria-live="polite"></p></section>';
   root.querySelector('[data-mini-leave]').onclick = onlineExit;
