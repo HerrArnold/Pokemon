@@ -912,10 +912,15 @@ for(const amount of [1,2,3]){
    for(let j=1;j<=10;j++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(start.x+(end.x-start.x)*j/10),y:Math.round(start.y+(end.y-start.y)*j/10)}]});
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    await expect(page.locator('.miniCounterTray b')).toContainText('1 von 3');
-   for(let i=1;i<amount;i++)await target.tap();
-   await expect(page.locator('.miniCounterTray b')).toContainText(amount+' von 3');
+   const tap=async locator=>{
+    await locator.scrollIntoViewIfNeeded();const b=await locator.boundingBox();
+    const point={x:Math.round((b.x+b.width/2)*scale),y:Math.round((b.y+b.height/2)*scale)};
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   };
+   for(let i=1;i<amount;i++){await tap(target);await expect(page.locator('.miniCounterTray b')).toContainText((i+1)+' von 3');}
    expect(await page.evaluate(()=>window.counterSent)).toEqual([]);
-   await page.locator('.miniCounterTray .primary').tap();
+   await tap(page.locator('.miniCounterTray .primary'));
    await expect.poll(()=>page.evaluate(()=>window.counterSent.length)).toBe(1);
    expect(await page.evaluate(()=>window.counterSent[0].body.index)).toBe(amount-1);
   }finally{await context.close();}
@@ -934,13 +939,14 @@ for(const mode of ['skip-stage','duplicate','empty']){
    const unit=owner=>({id:owner+1,owner,stack:[ids[0]],energy:[],tool:null,damage:0,putOnTurn:0,evolvedTurn:0});
    const p=owner=>({index:owner,deckId:'dragapult-hammers',active:unit(owner),bench:Array(5).fill(null),hand:[],handCount:0,deckCount:40,prizeCount:6,discard:[],knownBottom:[]});
    const now=Date.now(),snapshot={id:'special-'+mode,you:0,names:['Test','Computer'],serverNow:now,revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0),p(1)],stadium:null},motion:[],startAt:now-1000,actionAt:now+30000,endAt:now+1800000};
+   let currentOptions=[];
    window.specialSent=[];window.specialExpected=duplicate?[ids[0],ids[0]]:mode==='empty'?[null,null,null]:[null,ids[1],ids[2]];
    const paint=()=>{
     const step=window.specialSent.length;
     const options=pool.flatMap((card,index)=>cards[card].stage===(duplicate?0:step)?[{kind:'card',card,index}]:[]);
-    options.push({kind:'pass'});
+    options.push({kind:'pass'});currentOptions=options;
     renderMiniTcgOnline({...snapshot,decision:step<(duplicate?2:3)?{prompt:duplicate?'searchBench':'searchHand',source:duplicate?Object.keys(cards).find(id=>cards[id].rule==='Buddy-Buddy Poffin'):'PFL/87',context:{selectionLimit:duplicate?2:1,selectionStep:duplicate?step:0},view:{kind:'grid',zone:'deck',cards:pool.slice()},options}:null},async(kind,body)=>{
-     const action=options[body.index];window.specialSent.push(action.kind==='pass'?null:pool.splice(action.index,1)[0]);snapshot.revision++;snapshot.sequence++;paint();
+     const action=currentOptions[body.index];window.specialSent.push(action.kind==='pass'?null:pool.splice(action.index,1)[0]);snapshot.revision++;snapshot.sequence++;paint();
     });
    };paint();
   },mode);
