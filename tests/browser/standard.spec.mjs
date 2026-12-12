@@ -1068,3 +1068,39 @@ test('Pokepad shows separate TCG difficulty and deck stats and five new achievem
  await expect(page.locator('.achievement.complete').filter({hasText:'TCG-Profi'})).toHaveCount(1);
  await expect(page.locator('.achievement').filter({hasText:'Deckmeister'})).toContainText('1 / 24');
 });
+
+test('Regular tier account sees Standard computer and multiplayer lobby options',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ let logged=false;const requests=[];
+ await page.route('**/api/**',async r=>{
+  const req=r.request(),url=new URL(req.url()),endpoint=url.pathname;
+  const reply=(body,status=200)=>r.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
+  if(endpoint==='/api/login'){logged=true;return reply({identity:{username:'Riolu',role:'child'},values:{},revision:0});}
+  if(endpoint==='/api/profile')return logged?reply({identity:{username:'Riolu',role:'child'},values:{},revision:0}):reply({},401);
+  const directory={lobby:null,open:[],running:[],requests:[],paused:false,tournament:null};
+  if(endpoint==='/api/lobby/current')return reply(directory);
+  if(endpoint==='/api/lobby/create'){
+   requests.push(req.postDataJSON());
+   return reply({...directory,lobby:{code:'fixture',host:'Riolu',guest:null,mode:'tcg',variant:'standard',ownDeck:null,hostReady:false,guestReady:false,isHost:true,requests:[],spectators:[],expiresAt:Date.now()+600000,revision:0}});
+  }
+  return reply({locked:false});
+ });
+ await page.goto('http://127.0.0.1:8765/');
+ await page.locator('#tierLogin [name=username]').fill('Riolu');
+ await page.locator('#tierLogin [name=password]').fill('fixture');
+ await page.locator('#tierLogin button[type=submit]').click();
+ await page.locator('.menuTile[data-nav=computer]').click();
+ await page.locator('.menuTile[data-nav=standard]').click();
+ await expect(page.locator('.menuTile[data-nav=standardTutorial]')).toBeVisible();
+ await expect(page.locator('.menuTile[data-nav=standardDeckTutorial]')).toBeVisible();
+ await page.locator('.menuTile[data-nav=standardSetup]').click();
+ await expect(page.locator('select[name=own] option')).toHaveCount(9);
+ await page.locator('.arenaNav [data-nav=multi]').click();
+ await page.locator('#lobbyMode').selectOption('standard-tcg');
+ await page.locator('#lobbyCreate').click();
+ await expect.poll(()=>requests).toEqual([{mode:'tcg',variant:'standard'}]);
+ await expect(page.locator('#ownMesDeck option')).toHaveCount(10);
+ await expect(page.locator('#ownMesDeck option[value=dragapult-hammers]')).toHaveCount(1);
+ expect(await page.evaluate(()=>TCGAccount.admin)).toBe(false);
+ expect(errors).toEqual([]);
+});
