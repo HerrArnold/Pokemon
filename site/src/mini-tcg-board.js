@@ -909,6 +909,7 @@ function attackLockDialog(decision) {
 }
 
 function effectDialog(decision) {
+  if(decision?.prompt==='moveCounterCount')return '';
   if (decision?.prompt === 'lockAttack') return attackLockDialog(decision);
   if (decision?.prompt === 'mulliganReveal') return mulliganDialog(decision);
   if (decision?.prompt === 'publicReveal') return publicRevealDialog(decision);
@@ -1250,6 +1251,64 @@ function hand(player, decision) {
   }).join('');
 }
 
+// Physical counter tokens use the existing legal target/count decisions.
+function bindCounterTray(d){
+  if(!d||!['spreadCounter','moveCounterCount','moveCountersTo'].includes(d.prompt))return;
+  const context=d.context??{};
+  // Munkidori first selects a recipient, then the number of counters.
+  if(d.prompt==='moveCountersTo')return;
+  const moving=d.prompt==='moveCounterCount';
+  const count=moving?Math.max(0,...d.options.map(a=>a.number??0)):
+    context.phantomDive?(context.remaining??6):Math.max(1,(context.counterDamage??10)/10);
+  const tray=document.createElement('section');tray.className='miniCounterTray';
+  const caption=document.createElement('b');caption.textContent=moving?'Wähle die Anzahl Schadensmarken zum Verschieben':'Verbleibende Schadensmarken';tray.append(caption);
+  let amount=0;
+  const tokens=[];
+  const valid=()=>match?.decision===d&&!busy&&(!online||onlineAllowed());
+  function targetChoice(node){
+    const id=Number(node?.closest('[data-unit]')?.dataset.unit);
+    return d.options.findIndex(a=>a.kind==='target'&&a.target?.id===id);
+  }
+  function apply(node){
+    if(!valid())return;
+    if(moving){
+      const to=context.to?.id??context.to;
+      if(Number(node?.closest('[data-unit]')?.dataset.unit)!==Number(to))return;
+      amount=Math.min(count,amount+1);paint();return;
+    }
+    const index=targetChoice(node);if(index>=0)play(index);
+  }
+  function paint(){
+    tokens.forEach((t,i)=>{t.style.opacity=i<amount?'.35':'1';t.setAttribute('aria-pressed',String(i<amount));});
+    if(confirm)confirm.disabled=amount===0;
+    caption.textContent=moving?amount+' von '+count+' Schadensmarken ausgewählt':'Verbleibende Schadensmarken';
+  }
+  const confirm=moving?document.createElement('button'):null;
+  for(let i=0;i<count;i++){
+    const token=document.createElement('button');token.type='button';token.className='miniCounterToken';token.textContent='10';token.setAttribute('aria-label','Schadensmarke '+(i+1));
+    token.onclick=()=>{if(moving&&valid()){amount=amount===i+1?i:i+1;paint();}};
+    token.onpointerdown=e=>{
+      if(e.button!==0||!valid())return;
+      token.setPointerCapture(e.pointerId);let ghost=null;
+      const startX=e.clientX,startY=e.clientY;
+      const clean=()=>{ghost?.remove();token.onpointermove=token.onpointerup=token.onpointercancel=token.onlostpointercapture=null;};
+      token.onpointermove=v=>{
+        if(!ghost&&Math.hypot(v.clientX-startX,v.clientY-startY)>6){ghost=token.cloneNode(true);ghost.classList.add('miniCounterGhost');document.body.append(ghost);}
+        if(ghost){ghost.style.left=v.clientX+'px';ghost.style.top=v.clientY+'px';}
+      };
+      token.onpointerup=v=>{const dragged=!!ghost;const target=document.elementFromPoint(v.clientX,v.clientY);clean();if(dragged){token.onclick=null;apply(target);setTimeout(()=>{token.onclick=()=>{if(moving&&valid()){amount=amount===i+1?i:i+1;paint();}};},0);}};
+      token.onpointercancel=token.onlostpointercapture=clean;
+    };
+    tokens.push(token);tray.append(token);
+  }
+  if(moving){
+    const to=context.to?.id??context.to;
+    const target=root.querySelector('[data-unit="'+Number(to)+'"] .miniCardFace');
+    if(target){target.classList.add('miniTargetReady');target.onclick=()=>apply(target);target.oncontextmenu=e=>{e.preventDefault();const unit=match.state.players.flatMap(field).find(u=>u.id===Number(to));if(unit)inspectUnit(unit,[],[]);};}
+    confirm.type='button';confirm.className='primary';confirm.textContent='Auswählen';confirm.onclick=()=>{const index=d.options.findIndex(a=>a.number===amount);if(index>=0&&valid())play(index);};tray.append(confirm);
+  }
+  root.querySelector('.miniMessage').after(tray);paint();
+}
 function bind(decision) {
   root.querySelector('[data-mini-leave]').onclick = online ? onlineExit : () => leave('back');
   const restart = root.querySelector('[data-mini-restart]');
@@ -1297,6 +1356,7 @@ function bind(decision) {
     };
   });
 
+  bindCounterTray(decision);
   const dialog = root.querySelector('.miniEffectDialog');
   if (dialog) {
     dialog.querySelectorAll('[data-mini-mulligan]').forEach(control => {
