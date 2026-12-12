@@ -1736,7 +1736,7 @@ for(const [deck,missions] of Object.entries(STANDARD_DECK_MISSIONS)){
    case 'mega-excadrill:drill':case 'mega-excadrill:exam':attach('MEE/16');attack(1);break;
    case 'ns-zoroark:copy':case 'ns-zoroark:exam':attack(0);pick(m,a=>a.attackIndex===1);break;
    case 'hydrapple:heal':ability('SCR/14');if(m.decision.prompt==='attachEnergy')chooseCard('MEE/9');if(m.decision.prompt==='accelerate')target(p.bench[0]);break;
-   case 'mega-lucario:aura':attack(0);for(let i=0;i<3;i++){chooseCard('HS/120');target(p.bench[0]);}break;
+   case 'mega-lucario:aura':attack(0);for(let i=0;i<3;i++){chooseCard('HS/120');if(m.decision?.prompt==='accelerate')target(p.bench[0]);}break;
    case 'dragapult-hammers:exam':
     act('play','MEG/130');if(m.decision.prompt!=='action')target(p.bench[0]);attach('HS/119');attack(1);for(let i=0;i<6;i++)target(q.bench[0]);break;
    case 'alakazam-clefairy:exam':evolve('MEG/56');act('draw');attack(0);break;
