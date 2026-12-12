@@ -1448,7 +1448,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     : '<button type="button" class="primary" data-mini-restart>Neue Partie</button>') : '';
   const opponentCards = Array.from({ length: Math.min(6, foe.hand.length) }, back).join('');
 
-  const title = state.format==='standard' ? (state.tiebreaker?'Grosses TCG · Entscheidungsspiel':'Grosses TCG · Testversion') : online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : state.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
+  const title = state.format==='standard' ? (state.tiebreaker?'Grosses TCG · Entscheidungsspiel':'Grosses TCG') : online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : state.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
   const level = miniDifficulties.find(entry => entry.id === gameSettings.difficulty);
   root.innerHTML = '<header class="miniHeader"><div><h1>' + title + '</h1>' + (level && !gameSettings.practice ?
     '<small class="miniGameLevel">Computer · ' + h(level.label) + '</small>' : '') +
