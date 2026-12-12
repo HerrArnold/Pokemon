@@ -1367,7 +1367,9 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
         }
       }
       else points-=200;
-      if(id==='POR/88'&&gap('PC')>0)points+=35;
+      if(id==='POR/88'&&gap('PC')>0)points+=field(player).filter(u=>['SCR/57','SCR/58'].includes(candidateId(u))).length<2?95:35;
+      if(id==='TWM/166'&&gap('PC')>0&&unit.energy.some(e=>providesMiniEnergy(unit,e,'P',state)))points+=85+(unit.tool==='SFA/63'?65:0);
+      if(gap('PC')>0&&id==='MEE/13'&&unit.energy.includes('TWM/166')&&unit.tool==='SFA/63')points+=65;
     }else if(cid==='30C/66'){
       const slow=field(player).some(u=>candidateId(u)==='SCR/58');
       const budew=candidateId(opponent.active??{stack:[]})==='ASC/16';
@@ -1867,7 +1869,9 @@ function actionValue(state, p, q, a, strategy) {
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&a.card==='SFA/63'){
         const cid=candidateId(a.target);
         if(!['SCR/57','SCR/58'].includes(cid))return -20;
-        return (cid==='SCR/58'?330:260)+(a.target===p.active?100:0)+(a.target.energy.includes('TWM/166')?35:0);
+        const ready=!missingEnergy(a.target,'PC',state);
+        const danger=publicThreat(state,q,a.target)>=remainingHp(state,a.target);
+        return (cid==='SCR/58'?330:260)+(a.target===p.active?60:0)+(a.target.energy.includes('TWM/166')?120:0)+(ready?80:0)-(danger&&a.target!==p.active?75:0);
       }
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&a.card==='PRE/95'){
         const cid=candidateId(a.target);
@@ -2930,6 +2934,18 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     const sources = context?.energies ?? [prompt.split(':')[1] ?? p.discard.find(basicEnergy) ?? p.hand.find(energy)].filter(Boolean);
     if (remainingHp(state, u) <= (context?.damage ?? 0)) return -2;
     if (context?.damage && candidateId(u) === 'BRS/21' && u.damage === 0) return 140;
+    if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&p.discard.includes('MEE/13')&&sources.every(e=>e==='MEE/13')){
+      const cid=candidateId(u);
+      if(!['SCR/57','SCR/58','JTG/56','30C/66'].includes(cid))return -100;
+      const before=missingEnergy(u,'PC',state),charged={...u,energy:[...u.energy,'MEE/13']};
+      const after=missingEnergy(charged,'PC',state);
+      if(after>=before)return -80;
+      const manual=!state.attached?p.hand.filter(energy):[];
+      const final=Math.min(after,...manual.map(e=>missingEnergy({...charged,energy:[...charged.energy,e]},'PC',state)));
+      const evolved=cid==='SCR/58'||cid==='SCR/57'&&p.hand.includes('SCR/58')&&u.putOnTurn!==state.turn;
+      const backup=field(p).some(v=>v!==u&&candidateId(v)==='SCR/58'&&!missingEnergy(v,'PC',state));
+      return attachmentValue(state,p,q,u,'MEE/13',strategy)+(final===0&&evolved&&!backup?150:0)+(after===0?95:0);
+    }
     if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&p.discard.includes('MEE/13')&&sources.every(e=>e==='MEE/13'))return alakazamPatchPlan(state,p,q,u);
     if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'){
       const candidates=sources.length?sources:['MEE/2','MEE/5','MEE/7'];
