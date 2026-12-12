@@ -43,3 +43,35 @@ export function mountStandardLearning(root,{load=()=>[],save=()=>{},onPractice=n
  }
  render();
 }
+
+export function mountStandardDeckLearning(root,{load=()=>[],save=()=>{},onPractice}={}){
+ const solved=new Set(load());
+ let selected=null;
+ Promise.all([import('./standard-tcg-decks.js'),import('./standard-tcg-scenarios.js')]).then(([{STANDARD_TCG_DECKS},{STANDARD_DECK_MISSIONS}])=>{
+  if(!root.isConnected)return;
+  const key=(deck,mission)=>deck+':'+mission.id;
+  function render(message=''){
+   if(!root.isConnected)return;
+   if(!selected){
+    root.innerHTML='<h2>Decktraining</h2><p>Wähle ein Deck. Trainiere zuerst den Aufbau, dann die Kernstrategie und zuletzt die Trainerprüfung.</p><div class="menuGrid">'+STANDARD_TCG_DECKS.map(d=>'<button class="menuTile" data-deck-training="'+d.id+'"><b>'+d.name+'</b><small>'+STANDARD_DECK_MISSIONS[d.id].filter(m=>solved.has(key(d.id,m))).length+' / 3 Missionen</small></button>').join('')+'</div>';
+    root.querySelectorAll('[data-deck-training]').forEach(b=>b.onclick=()=>{selected=b.dataset.deckTraining;render();});
+    return;
+   }
+   const missions=STANDARD_DECK_MISSIONS[selected];
+   root.innerHTML='<button data-deck-training-back>← Alle Decks</button><h2>'+STANDARD_TCG_DECKS.find(d=>d.id===selected).name+'</h2><p role="status"></p><div class="menuGrid">'+missions.map((m,i)=>'<button class="menuTile" data-deck-mission="'+i+'"><b>'+(i+1)+'. '+m.title+'</b><small>'+ (solved.has(key(selected,m))?'✓ Abgeschlossen · erneut üben':'Mission starten')+'</small></button>').join('')+'</div>';
+   root.querySelector('[role=status]').textContent=message;
+   root.querySelector('[data-deck-training-back]').onclick=()=>{selected=null;render();};
+   root.querySelectorAll('[data-deck-mission]').forEach(b=>b.onclick=async()=>{
+    const deck=selected,m=missions[Number(b.dataset.deckMission)];
+    root.querySelectorAll('[data-deck-mission]').forEach(x=>x.disabled=true);
+    try{
+     await onPractice(m.create(success=>{
+      if(success){solved.add(key(deck,m));save([...solved]);}
+      selected=deck;render(success?'Mission geschafft!':'Versuche die Mission erneut.');
+     }),()=>{selected=deck;render();});
+    }catch(error){render(error.message);}
+   });
+  }
+  render();
+ }).catch(error=>{if(root.isConnected)root.textContent=error.message;});
+}
