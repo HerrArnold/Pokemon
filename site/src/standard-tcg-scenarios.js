@@ -84,3 +84,27 @@ export function trainerExamMission(onFinish){
  };
 }
 export const STANDARD_PRACTICAL_MISSIONS={optional:auraJabMission,counters:phantomDiveMission,rulebox:megaPrizeMission,energy:ignitionMission,conditions:conditionMission,interaction:stadiumMission,exam:trainerExamMission};
+
+const deckLesson=(deck,hint,own,goal,onFinish)=>({
+ decks:[deck,deck==='dragapult-hammers'?'mega-lucario':'dragapult-hammers'],hint,
+ scenario:{turn:4,players:[{bench:[],hand:[],discard:[],deck:Array(8).fill('MEG/119'),prizes:Array(6).fill('MEG/119'),...own},{active:{stack:['ASC/158','ASC/159','ASC/160']},bench:[],hand:[],discard:[],deck:Array(8).fill('MEE/5'),prizes:Array(6).fill('MEE/5')}]},
+ goal,onFinish
+});
+export const STANDARD_DECK_MISSIONS={
+ 'dragapult-hammers':[
+ {id:'evolve',title:'Phandra vorbereiten',create:done=>deckLesson('dragapult-hammers','Entwickle Grolldra zu Phandra.',{active:{stack:['ASC/158']},hand:['ASC/159']},s=>s.players[0].active.stack.at(-1)==='ASC/159',done)}],
+ 'alakazam-clefairy':[
+ {id:'evolve',title:'Simsala und Psycho-Ziehen',create:done=>deckLesson('alakazam-clefairy','Entwickle Kadabra zu Simsala und ziehe drei Karten.',{active:{stack:['MEG/54','MEG/55']},hand:['MEG/56']},s=>s.players[0].active.stack.at(-1)==='MEG/56'&&s.players[0].hand.length>=3,done)}],
+ 'basic-box':[
+ {id:'draw',title:'Mega-Kangamas Besorgung',create:done=>deckLesson('basic-box','Nutze Besorgung machen, um zwei Karten zu ziehen.',{active:{stack:['MEG/104']}},s=>s.players[0].hand.length>=2,done)}],
+ 'slowking':[
+ {id:'evolve',title:'Laschoking vorbereiten',create:done=>deckLesson('slowking','Entwickle Flegmon zu Laschoking.',{active:{stack:['SCR/57']},hand:['SCR/58']},s=>s.players[0].active.stack.at(-1)==='SCR/58',done)}],
+ 'mega-excadrill':[
+ {id:'metal',title:'Metallmacher',create:done=>deckLesson('mega-excadrill','Nutze Metallmacher und lege eine Metall-Energie an Rotomurf auf der Bank.',{active:{stack:['TEF/113','TEF/114']},bench:[{stack:['PBL/46']}],deck:['MEE/16','MEG/114','MEG/114','MEG/114','MEE/16']},s=>s.players[0].bench[0]?.energy.includes('MEE/16'),done)}],
+ 'ns-zoroark':[
+ {id:'draw',title:'Ersetzen',create:done=>deckLesson('ns-zoroark','Nutze Ersetzen. Lege eine Karte ab und ziehe zwei neue.',{active:{stack:['JTG/97','JTG/98']},hand:['MEE/15']},s=>s.players[0].discard.includes('MEE/15')&&s.players[0].hand.length===2,done)}],
+ 'hydrapple':[
+ {id:'dance',title:'Türkisgrüner Tanz',create:done=>deckLesson('hydrapple','Nutze Ogerpons Fähigkeit, um eine Pflanzen-Energie anzulegen und eine Karte zu ziehen.',{active:{stack:['TWM/25']},hand:['MEE/9']},s=>s.players[0].active.energy.includes('MEE/9')&&s.players[0].hand.length===1,done)}],
+ 'mega-lucario':[
+ {id:'lunar',title:'Sonnfel und Lunastein',create:done=>deckLesson('mega-lucario','Nutze Lunarphase. Lege eine Kampf-Energie ab und ziehe drei Karten.',{active:{stack:['MEG/75']},bench:[{stack:['MEG/74']}],hand:['MEE/14']},s=>s.players[0].discard.includes('MEE/14')&&s.players[0].hand.length===3,done)}]
+};
