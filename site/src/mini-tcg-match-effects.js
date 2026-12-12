@@ -156,7 +156,7 @@ export const trainers = {
   }),
   "Ciphermaniac's Codebreaking": effect(deckHasCards,function* (r){
     const found=[];
-    yield* take(r,'deck','searchTop',any,2,id=>found.push(id));
+    yield* take(r,'deck','searchTop',any,2,id=>found.push(id),{context:{selected:found}});
     r.shuffle(r.p.deck);
     r.p.deck.unshift(...found);
     r.p.knownTop=found.slice();
