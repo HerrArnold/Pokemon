@@ -376,7 +376,7 @@ function updateStandardClock(){
 
 async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini', tutorial = null } = {}) {
   stopStandardClock();
-  gameSettings = { decks, difficulty, practice, onExit, format, tutorial, background: typeof ownBackground === 'function' ? ownBackground() : null };
+  gameSettings = { decks, difficulty, practice, onExit, format, tutorial, account:window.TCGAccount?.name, recorded:false, background: typeof ownBackground === 'function' ? ownBackground() : null };
   clearDrag();
   stopOpponent?.();
   stopOpponent = null;
@@ -1443,6 +1443,16 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   stopOpponent?.();
   stopOpponent = null;
   const state = match.state;
+  if(!online&&!gameSettings.practice&&!gameSettings.tutorial&&!gameSettings.recorded&&state.result&&(state.format==='standard'||state.result.winner!==null)){
+    gameSettings.recorded=true;
+    if(window.TCGAccount?.name===gameSettings.account&&typeof read==='function'&&typeof recordResult==='function'){
+      const profiles=read(),p=profiles[gameSettings.account]??={},format=state.format==='standard'?'standard':'mini',deck=state.players[0].deckId,result=state.result.winner===null?'draws':state.result.winner===0?'wins':'losses';
+      recordResult(p,'tcg',gameSettings.difficulty,result,format);
+      const stats=((p.tcgDecks??={})[format]??={})[deck]??={};
+      const row=stats[gameSettings.difficulty]??={wins:0,losses:0,draws:0};row[result]++;
+      TCGStore.setItem('tcg-v21-profiles',JSON.stringify(profiles));
+    }
+  }
   applyOwnBackground(root,state.format==='standard'&&state.stadium?null:gameSettings.background??null);
   const [own, foe] = state.players;
   const d = state.result ? null : match.decision;
@@ -1451,7 +1461,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     ((decision.prompt === 'openingBench' || choosingUnits(decision)) && a.kind === 'pass'));
   const event = state.event?.kind === 'coin' ? (state.event.heads ? 'Kopf' : 'Zahl') : '';
   const note = [message, event, attackText(state.attackResult)].filter(Boolean).join(' · ');
-  const finish = !online && state.result ? (state.result.winner === null
+  const finish = !online && state.result ? (state.result.winner === null && state.format!=='standard'
     ? '<button type="button" class="primary" data-mini-tiebreak>Entscheidungsspiel starten</button>'
     : '<button type="button" class="primary" data-mini-restart>Neue Partie</button>') : '';
   const opponentCards = Array.from({ length: Math.min(6, foe.hand.length) }, back).join('');
