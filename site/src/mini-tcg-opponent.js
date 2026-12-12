@@ -1214,7 +1214,10 @@ function chooseCard(state, player, opponent, id, strategy) {
       const gap=lines.some(u=>missingEnergy(u,'PC',state)>0);
       return gap&&!player.hand.some(energy)?240:gap?100-duplicates*25:25-duplicates*15;
     }
-    if(id==='SFA/54'&&state.stadium?.id!=='SFA/54'&&!duplicates)return 145;
+    if(id==='SFA/54'&&state.stadium?.id!=='SFA/54'&&!duplicates)return 260;
+    if(id==='PFL/94'&&player.discard.includes('MEE/13')&&lines.some(u=>u!==player.active&&missingEnergy(u,'PC',state)>0)&&!duplicates)return 350;
+    if(id==='TEF/145'&&!state.supporter&&!duplicates&&lines.some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,'PC',state)))return 360;
+    if(id==='SFA/63'&&!duplicates&&lines.some(u=>!u.tool&&u.energy.length))return 240;
   }
   if (basic(id)) {
     const unit = fromCard(id, player.index);
@@ -1942,6 +1945,11 @@ function actionValue(state, p, q, a, strategy) {
         if(state.stadium?.owner===q.index&&state.stadium.id!=='PFL/85')return slowking?440:285;
         return slowking&&vulnerable?320:-20;
       }
+      if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&a.card==='SFA/54'){
+        const ready=field(p).find(u=>candidateId(u)==='SCR/58'&&academyCopyReady(state,{...p,active:u}));
+        if(ready&&p.hand.some(id=>slowkingTemplateValue(state,{...p,active:ready},q,id)>=60))return 1100;
+        if(state.stadium?.id==='DRI/180'&&field(p).some(u=>candidateId(u)==='MEG/104'))return 1450;
+      }
       if (a.card === 'SSP/177') {
         const enemy = field(q).filter(u => cardOf(u).stage === 2).length;
         return enemy ? 400 : state.stadium ? 210 : -5;
@@ -2208,6 +2216,12 @@ function trainerValue(state, p, q, a, strategy) {
       const canPrepare=copyPlayer&&(state.stadium?.id==='SFA/54'||p.hand.includes('SFA/54'))&&!state.usedStadium?.has('SFA/54');
       const current=canPrepare?Math.max(0,...p.hand.map(id=>slowkingTemplateValue(state,copyPlayer,q,id)),slowkingTemplateValue(state,copyPlayer,q,p.knownTop?.[0])):0;
       const missingTemplate=canPrepare&&Object.keys(deckLists[p.deckId]).some(id=>pokemon(id)&&!cards[id].ruleBox&&remainingPublicCopies(state,p,id)>p.hand.filter(x=>x===id).length&&slowkingTemplateValue(state,copyPlayer,q,id)>=Math.max(160,current+100));
+      if(rule==='Secret Box'&&hand>=4){
+        const academy=state.stadium?.id==='SFA/54'||p.hand.includes('SFA/54');
+        const patch=needEnergy&&p.discard.includes('MEE/13')&&!p.hand.includes('PFL/94');
+        const cipher=!state.supporter&&!p.hand.includes('TEF/145');
+        if(!academy||patch||cipher&&copyUser)return 890;
+      }
       if(rule==='Poké Pad')return missingTemplate?740:needEvolution?680:needBasic?620:280;
       if(rule==='Ultra Ball')return missingTemplate?710:needEvolution?610:needBasic?560:hand>=5?180:-15;
       if(rule==='Night Stretcher'){
