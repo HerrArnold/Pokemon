@@ -1362,7 +1362,9 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
         }
       }
       else points-=200;
-      if(id==='POR/88'&&gap('PC')>0)points+=35;
+      if(id==='POR/88'&&gap('PC')>0)points+=field(player).filter(u=>['SCR/57','SCR/58'].includes(candidateId(u))).length<2?95:35;
+      if(id==='TWM/166'&&gap('PC')>0&&unit.energy.some(e=>providesMiniEnergy(unit,e,'P',state)))points+=85+(unit.tool==='SFA/63'?65:0);
+      if(gap('PC')>0&&id==='MEE/13'&&unit.energy.includes('TWM/166')&&unit.tool==='SFA/63')points+=65;
     }else if(cid==='MEG/104'){
       if(gap('CCC')>0)points+=isActive?55:15;
       else points-=180;
