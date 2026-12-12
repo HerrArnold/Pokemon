@@ -188,7 +188,7 @@ export const trainers = {
     const found = [];
     for (let i = 0; i < 2; i++) {
       const pick = yield* r.pickLookedAtCards(r.p, 'bugCatchingSet', top,
-        id => r.cards[id].type === 'Grass' && (r.pokemon(id) || r.basicEnergy(id)), { optional: true, showEmpty: i === 0 });
+        id => r.cards[id].type === 'Grass' && (r.pokemon(id) || r.basicEnergy(id)), { optional: true, showEmpty: i === 0, context:{selectionLimit:2,selectionStep:i} });
       if (!pick) break;
       found.push(top.splice(pick.index, 1)[0]);
     }
