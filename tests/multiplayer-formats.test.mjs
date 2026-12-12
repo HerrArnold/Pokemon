@@ -131,3 +131,72 @@ test('Mini TCG non-tied timeout ends the entire match rather than creating anoth
  assert.equal(s.replay.rounds.length,1);
  assert.equal(Mini.advance(s,s.endAt+1),false);
 });
+
+test('Standard server separates deck pools, supports both coin winners and restores private state',()=>{
+ assert.equal(Mini.isDeck('fire','standard'),false);
+ assert.equal(Mini.isDeck('dragapult-hammers','mini'),false);
+ assert.throws(()=>Mini.create(['fire','dragapult-hammers'],100,[1,2,3,4],'standard'));
+ for(const winner of [0,1])for(const first of [0,1]){
+  const s=Mini.create(['dragapult-hammers','alakazam-clefairy'],100,[1,2,3,4],'standard');
+  assert.equal(s.goal,6);
+  assert.ok(s.replay.deckLists.every(d=>d.length===60));
+  Mini.coin(s,'heads',200);
+  // Fix the fixture outcome independently of the secure production RNG.
+  s.turn=winner;s.coin.result=winner===0?'heads':'tails';
+  assert.equal(s.phase,'startChoice');
+  assert.equal(Mini.publicState(s,0).game,null);
+  assert.equal(Mini.chooseFirst(s,1-winner,first,s.choiceAt),false);
+  assert.equal(Mini.chooseFirst(s,winner,first,s.choiceAt-1),false);
+  assert.equal(Mini.chooseFirst(s,winner,2,s.choiceAt),false);
+  assert.equal(Mini.chooseFirst(s,winner,first,s.choiceAt),true);
+  assert.equal(s.replay.first,first);
+  assert.equal(s.endAt-s.startAt,1800000);
+  assert.equal(Mini.chooseFirst(s,winner,first,s.startAt),false);
+  let now=s.startAt;
+  for(let i=0;i<100;i++){
+   const views=[0,1].map(seat=>Mini.publicState(s,seat));
+   for(const v of views){
+    assert.equal(v.game.format,'standard');
+    assert.equal(v.game.players[1-v.you].hand.length,0);
+    assert.equal(v.game.players[1-v.you].deck,undefined);
+    assert.equal(v.game.players[1-v.you].prizes,undefined);
+    assert.deepEqual(Mini.publicState(JSON.parse(JSON.stringify(s)),v.you),v);
+   }
+   const spectator=Mini.publicState(s,0,true);
+   assert.equal(spectator.decision,null);
+   assert.ok(spectator.game.players.every(p=>p.hand.length===0));
+   const v=views.find(v=>v.decision);
+   assert.ok(v);
+   if(v.decision.prompt==='action'){
+    assert.equal(v.game.current,first);
+    assert.ok(v.game.players.every(p=>p.active&&p.prizeCount===6&&p.bench.length===5));
+    assert.equal(v.decision.options.some(a=>a.kind==='attack'),false);
+    assert.equal(Mini.play(s,1-v.you,0,now),false);
+    assert.equal(Mini.play(s,v.you,999,now),false);
+    const end=v.decision.options.findIndex(a=>a.kind==='end');
+    assert.equal(Mini.play(s,v.you,end,now++),true);
+    assert.equal(Mini.publicState(s,1-v.you).game.current,1-first);
+    break;
+   }
+   const pass=v.decision.options.findIndex(a=>a.kind==='pass');
+   assert.equal(Mini.play(s,v.you,Math.max(0,pass),now++),true);
+   if(i===99)assert.fail('opening not finished');
+  }
+  assert.equal(Mini.advance(s,s.endAt),true);
+  assert.equal(s.phase,'finished');
+  assert.equal(s.winner,'draw');
+  assert.equal(s.replay.tiebreaker,undefined);
+ }
+});
+test('Standard start selection and action timeout are automatic and bounded',()=>{
+ const s=Mini.create(['slowking','hydrapple'],100,[9,8,7,6],'standard');
+ assert.equal(Mini.advance(s,s.coinDeadline-1),false);
+ assert.equal(Mini.advance(s,s.coinDeadline),true);
+ const winner=s.turn;
+ assert.equal(Mini.chooseFirst(s,winner,1-winner,s.coinDeadline),false);
+ assert.equal(Mini.advance(s,s.coinDeadline),true);
+ assert.equal(s.replay.first,winner);
+ assert.equal(Mini.advance(s,s.actionAt-1),false);
+ assert.equal(Mini.advance(s,s.actionAt),true);
+ assert.equal(s.replay.events.at(-1)[2],true);
+});
