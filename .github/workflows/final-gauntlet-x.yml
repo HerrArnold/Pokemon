@@ -18,6 +18,8 @@ jobs:
           node-version: '22'
       - name: Run paired matchup
         run: |
+          sed -i '/^writeFileSync(baselinePath,/d; /^const {chooseMiniTcgAction: baseline}=/c\const baseline=undefined;' scripts/slowking-policy-comparison.mjs
+          sed -i '/^unlinkSync(baselinePath);/d' scripts/slowking-policy-comparison.mjs
           sed -i 's/!ids.includes(focal)/false/g; s/0x5eeda11/0x6f1a92d3/g; s/const slow=ids.indexOf(focal);/const slow=0;/' scripts/slowking-policy-comparison.mjs
           node scripts/slowking-policy-comparison.mjs 400 "${{ matrix.pair }}" optimized all > matchup-${{ matrix.pair }}.json
           node --input-type=module -e 'import fs from "node:fs";const d=JSON.parse(fs.readFileSync(process.argv[1]));console.log("FINAL_X_GAUNTLET "+JSON.stringify(d.rows.map(({games,coverage,...r})=>({...r,gameCount:games.length,meanTurns:games.reduce((a,g)=>a+g.turns,0)/games.length,coverage}))));' matchup-${{ matrix.pair }}.json
