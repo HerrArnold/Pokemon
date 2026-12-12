@@ -1,0 +1,37 @@
+name: Slowking stage W paired comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/slowking-stage-w-comparison.yml'
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            ref: f62cac87d93fa3686b2ce488ff6c8be4baa1ff9c
+          - variant: baseline
+            ref: 890fd475ca1c1aac9d19a7b1b396b23c3731ac03
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run comparison group
+        run: |
+          if [ "${{ matrix.ref }}" != current ]; then
+            sed -i "s/const baselineRef = '[^']*'/const baselineRef = '${{ matrix.ref }}'/" scripts/slowking-policy-comparison.mjs
+          fi
+          sed -i 's/0x5eeda11/0x4e97bc21/g' scripts/slowking-policy-comparison.mjs
+          node scripts/slowking-policy-comparison.mjs 400 "" ${{ matrix.variant }} slowking > slowking-stage-w-${{ matrix.ref }}.json
+          node --input-type=module -e 'import fs from "node:fs";const d=JSON.parse(fs.readFileSync(process.argv[1]));const rows=d.rows.map(r=>{const i=r.decks.indexOf("slowking");return {opponent:r.decks[1-i],wins:r.wins[i],losses:r.wins[1-i],ties:r.ties,games:r.games.length,byFirst:r.byFirst,reasons:r.reasons}});console.log("SLOWKING_W_SUMMARY "+JSON.stringify({variant:d.variant,ref:process.argv[2],total:d.total,rows}));' slowking-stage-w-${{ matrix.ref }}.json ${{ matrix.ref }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slowking-stage-w-${{ matrix.ref }}
+          path: slowking-stage-w-${{ matrix.ref }}.json
+          if-no-files-found: error
