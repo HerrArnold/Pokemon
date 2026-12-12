@@ -840,6 +840,7 @@ function bindSelectionDraft(dialog, decision) {
   let active=0;
   const panel=document.createElement('section');panel.className='miniDraftPanel';
   panel.innerHTML='<p>Vorläufige Auswahl · Antippen zum Zurücklegen</p><div class="miniDraftSlots"></div><button type="button" class="primary" data-draft-confirm>Auswählen</button>';
+  if(pass>=0)panel.querySelector('p').textContent+=' · Felder dürfen leer bleiben';
   dialog.querySelector('.miniSelectionActions')?.remove();dialog.append(panel);
   // Build all cards, including those eligible only for later categories.
   const tiles=decision.view.cards.map((id,i)=>{
@@ -849,7 +850,7 @@ function bindSelectionDraft(dialog, decision) {
       if(!eligible(i,active))return;
       picked[active]=i;
       if(plan?.brock&&active===0&&cards[id].stage!==0)picked[1]=null;
-      const next=picked.findIndex((v,j)=>v===null&&enabled(j));if(next>=0)active=next;
+      const next=picked.findIndex((v,j)=>j>active&&v===null&&enabled(j));if(next>=0)active=next;
       paint();
     };return tile;
   });
@@ -869,6 +870,8 @@ function bindSelectionDraft(dialog, decision) {
       if(picked[j]!==null)slot.insertAdjacentHTML('beforeend',image(decision.view.cards[picked[j]],'',true));
       slot.onclick=()=>{picked[j]=null;if(plan?.brock&&j===0)picked[1]=null;active=j;paint();};area.append(slot);
     });
+    // Optional searches may be confirmed with zero cards, including every empty category.
+    // Mandatory selections are determined by the engine's legal actions, not by the number of slots.
     panel.querySelector('[data-draft-confirm]').disabled=plan?.required?picked.some(v=>v===null):pass<0&&picked.every(v=>v===null);
   }
   panel.querySelector('[data-draft-confirm]').onclick=()=>{
