@@ -334,3 +334,69 @@ test('Standard TCG full lobby lifecycle with two accounts and separate stored va
  }
  assert.fail('Standard opening did not finish');
 });
+
+import { STANDARD_TCG_DECKS } from '../site/src/standard-tcg-decks.js';
+test('Standard Swiss tournament: eight decks, three rounds, twelve recorded matches',async()=>{
+ const {call,db}=fixture(),realNow=Date.now;
+ let time=1800000000000;Date.now=()=>time;
+ try{
+  const names=['Fuchs','Otter','Dachs','Marder','Hase','Elch','Igel','Wolf'];
+  const decks=new Map(names.map((name,i)=>[name,STANDARD_TCG_DECKS[i].id]));
+  const {tournament}=await call('tournaments/create',admin,{...createBody,mode:'tcg',variant:'standard'},201);
+  const id=tournament.id;
+  await call('tournaments/join','Fuchs',{tournament:id,deck:'fire'},400);
+  for(const [name,deck] of decks){await call('tournaments/join',name,{tournament:id,deck});time++;}
+  let current=(await call('tournaments/start',admin,{tournament:id})).tournament;
+  assert.equal(current.rounds,3);assert.equal(current.ready,8);
+  await call('tournaments/join','Fuchs',{tournament:id,deck:decks.get('Otter')},409);
+  const pairs=new Set();
+  for(let round=1;round<=3;round++){
+   assert.equal(current.round,round);assert.equal(current.matches.length,4);
+   for(const pair of current.matches){
+    const key=[pair.first,pair.second].sort().join(':');
+    assert.ok(!pairs.has(key));pairs.add(key);
+    const get=name=>call('tournaments/match/current?id='+pair.game,name).then(r=>r.match);
+    let m=await get(pair.first);
+    assert.equal(m.variant,'standard');assert.equal(m.goal,6);
+    m=(await call('tournaments/match/coin',pair.first,{id:pair.game,revision:m.revision,choice:'heads'})).match;
+    assert.equal(m.phase,'startChoice');
+    const seats=[pair.first,pair.second],winner=m.turn;
+    time=m.choiceAt;
+    await call('tournaments/match/first',seats[1-winner],{id:pair.game,revision:m.revision,first:1-winner},409);
+    m=(await call('tournaments/match/first',seats[winner],{id:pair.game,revision:m.revision,first:1-winner})).match;
+    assert.equal(m.endAt-m.startAt,1800000);
+    const row=db.prepare('SELECT state FROM tcg_tournament_pairings WHERE game_id=?').get(pair.game);
+    const state=JSON.parse(row.state);
+    assert.deepEqual(state.replay.decks,seats.map(n=>decks.get(n)));
+    assert.ok(state.replay.deckLists.every(d=>d.length===60));
+    time=m.startAt;
+    for(let i=0;i<100;i++){
+     const views=await Promise.all(seats.map(get));
+     for(const v of views){assert.equal(v.game.format,'standard');assert.equal(v.game.players[1-v.you].hand.length,0);}
+     const v=views.find(v=>v.decision);assert.ok(v);
+     if(v.decision.prompt==='action'){
+      assert.ok(v.game.players.every(p=>p.prizeCount===6&&p.bench.length===5));
+      const end=v.decision.options.findIndex(a=>a.kind==='end');
+      m=(await call('tournaments/match/play',seats[v.you],{id:pair.game,revision:v.revision,index:end,sequence:v.sequence})).match;
+      break;
+     }
+     const pass=v.decision.options.findIndex(a=>a.kind==='pass');
+     await call('tournaments/match/play',seats[v.you],{id:pair.game,revision:v.revision,index:Math.max(0,pass),sequence:v.sequence});
+     if(i===99)assert.fail('opening not finished');
+    }
+    m=await get(pair.second);
+    await call('tournaments/match/forfeit',pair.second,{id:pair.game,revision:m.revision});
+   }
+   if(round<3){
+    const waiting=(await call('tournaments/current','Fuchs')).tournament;
+    assert.equal(waiting.nextAt-time,30000);
+    time=waiting.nextAt;
+    current=(await call('tournaments/current','Fuchs')).tournament;
+   }
+  }
+  const archived=(await call('tournaments/archive?id='+id,'Fuchs')).tournament;
+  assert.equal(archived.status,'finished');assert.equal(archived.results.length,12);
+  assert.equal(archived.standings.length,8);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM tcg_match_results WHERE mode='tcg' AND variant='standard'").get().n,12);
+ }finally{Date.now=realNow;}
+});
