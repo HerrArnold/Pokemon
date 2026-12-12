@@ -2028,6 +2028,7 @@ function actionValue(state, p, q, a, strategy) {
         const hp=remainingHp(state,q.active);
         if(prepared>=120&&current<hp&&prepared>currentPrepared+30&&prepared>current+30+a.payment.length*35)return 480-a.payment.length*35;
         if(candidateId(a.target)==='SCR/58'&&academyCopyReady(state,{...p,active:a.target})&&currentPrepared<60&&a.payment.length<=1&&p.hand.includes('TEF/145')&&!state.supporter)return 520-a.payment.length*35;
+        if(candidateId(a.target)==='MEG/104'&&p.runErrandTurn!==state.turn&&p.deck.length>=3&&state.stadium?.id!=='DRI/180'&&currentPrepared<60&&current<hp&&a.payment.length===0&&!field(p).some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,'PC',state)))return 440;
         if(candidateId(a.target)==='SCR/58'&&academyCopyReady(state,{...p,active:a.target})&&candidateId(p.active)!=='SCR/58'&&current<hp&&current<60&&a.payment.length<=1)return 390-a.payment.length*35;
         if(currentPrepared>=120&&after<hp)return -20;
         if(after>=hp&&currentPrepared<60&&current<hp)return 450-a.payment.length*25;
@@ -2400,7 +2401,8 @@ function trainerValue(state, p, q, a, strategy) {
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&p.active&&q.active){
         const current=slowkingPreparedValue(state,p,q,p.active);
         const best=Math.max(0,...benched(p).map(u=>slowkingPreparedValue(state,p,q,u)));
-        if(best>=160&&best>current+100&&hasMiniTurnEffect(p.active,'retreatLock',state.turn))return 800;
+        const blocked=state.retreated||hasMiniTurnEffect(p.active,'retreatLock',state.turn)||p.active.asleep||p.active.paralyzed||retreatCost(p.active,state)>p.active.energy.reduce((n,e)=>n+energyUnits(p.active,e,state).length,0);
+        if(best>=160&&best>current+100&&blocked)return 800;
       }
       if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&p.active&&q.active){
         const value=Math.max(-1000,...benched(p).map(u=>lucarioRotationValue(state,p,q,u)));
