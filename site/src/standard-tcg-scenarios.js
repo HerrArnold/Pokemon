@@ -108,3 +108,17 @@ export const STANDARD_DECK_MISSIONS={
  'mega-lucario':[
  {id:'lunar',title:'Sonnfel und Lunastein',create:done=>deckLesson('mega-lucario','Nutze Lunarphase. Lege eine Kampf-Energie ab und ziehe drei Karten.',{active:{stack:['MEG/75']},bench:[{stack:['MEG/74']}],hand:['MEE/14']},s=>s.players[0].discard.includes('MEE/14')&&s.players[0].hand.length===3,done)}]
 };
+
+const addDeckMission=(deck,id,title,hint,own,goal,foe)=>STANDARD_DECK_MISSIONS[deck].push({id,title,create:done=>{
+ const mission=deckLesson(deck,hint,own,goal,done);
+ if(foe)Object.assign(mission.scenario.players[1],foe);
+ return mission;
+}});
+STANDARD_DECK_MISSIONS['dragapult-hammers'].push({id:'spread',title:'Phantomsturzflug planen',create:phantomDiveMission});
+addDeckMission('alakazam-clefairy','hand','Mächtige Hand','Greife mit Mächtige Hand an. Deine sechs Handkarten ergeben zwölf Schadensmarken, unabhängig von Schwäche.',{active:{stack:['MEG/54','MEG/55','MEG/56'],energy:['MEE/13']},hand:Array(6).fill('MEG/114')},s=>s.players[1].active?.damage===120);
+addDeckMission('basic-box','lock','Rückzug verhindern','Setze Schluchzer mit Brunnenmaske-Ogerpon-ex ein, um das gegnerische Pokémon am Rückzug zu hindern.',{active:{stack:['TWM/64'],energy:['MEE/12']}},s=>s.players[1].active?.damage===20,{active:{stack:['MEG/104']},bench:[{stack:['ASC/158']}]});
+addDeckMission('slowking','copy','Inspirationssuche','Spiele Akademie bei Nacht. Lege Metagross oben auf dein Deck und kopiere mit Inspirationssuche seine Attacke Zurückprallen.',{active:{stack:['SCR/57','SCR/58'],energy:['MEE/13','MEE/13']},hand:['SFA/54','CRI/61']},s=>s.players[0].discard.includes('CRI/61')&&s.players[1].active?.damage===60);
+addDeckMission('mega-excadrill','drill','Maximalbohrer','Lege die fünfte Metall-Energie an Mega-Stalobor-ex an und greife mit Maximalbohrer an.',{active:{stack:['PBL/46','PBL/65'],energy:Array(4).fill('MEE/16')},hand:['MEE/16']},s=>s.players[0].active.energy.length===5&&s.players[1].discard.includes('MEG/104'),{active:{stack:['MEG/104']},bench:[{stack:['ASC/158']}]});
+addDeckMission('ns-zoroark','copy','Nachtjoker','Kopiere mit Nachtjoker die Attacke Wütender Donner von Ns Zekrom auf deiner Bank.',{active:{stack:['JTG/97','JTG/98'],energy:['MEE/15','MEE/15']},bench:[{stack:['ASC/155']}]},s=>s.players[1].active?.damage===250);
+addDeckMission('hydrapple','heal','Reifende Aufladung','Nutze Hydrapfels Fähigkeit, um eine Pflanzen-Energie an das verletzte Ogerpon anzulegen und es um 30 Schaden zu heilen.',{active:{stack:['TWM/17','TWM/18','SCR/14']},bench:[{stack:['TWM/25'],damage:60}],hand:['MEE/9']},s=>s.players[0].bench[0]?.damage===30&&s.players[0].bench[0]?.energy.includes('MEE/9'));
+STANDARD_DECK_MISSIONS['mega-lucario'].push({id:'aura',title:'Aura-Hieb und Ersatzangreifer',create:auraJabMission});
