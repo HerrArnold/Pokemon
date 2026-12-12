@@ -207,6 +207,7 @@ export function miniTcgOnlineStatus(text) {
 export function renderMiniTcgOnline(snapshot, send) {
   const previous = online?.snapshot;
   if (snapshot.id !== previous?.id) {
+    counterQueue=null;
     queuedSearch=null;
     stopMiniTcgOnline();
     online = { snapshot, send, offset: snapshot.serverNow - Date.now() };
@@ -410,6 +411,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
 }
 
 function leave(destination) {
+  counterQueue=null;
   queuedSearch=null;
   stopStandardClock();
   const { onExit } = gameSettings;
@@ -1269,13 +1271,25 @@ function hand(player, decision) {
   }).join('');
 }
 
-// Physical counter tokens use the existing legal target/count decisions.
+// Draft physical counters locally; commit legal engine decisions only on confirmation.
+let counterQueue=null;
+function continueCounterQueue(d){
+ const q=counterQueue;if(!q)return false;
+ if(!d||d.prompt!=='spreadCounter'||!d.context?.phantomDive||d.context.remaining!==q.steps.length){counterQueue=null;return false;}
+ if(online?.requesting||busy){setTimeout(()=>{if(counterQueue===q&&match?.decision===d)continueCounterQueue(d);},50);return true;}
+ const index=d.options.findIndex(a=>a.kind==='target'&&a.target?.id===q.steps[0]);
+ if(index<0){counterQueue=null;return false;}
+ q.steps.shift();if(!q.steps.length)counterQueue=null;
+ queueMicrotask(()=>{if(match?.decision===d&&!busy)play(index);else counterQueue=null;});return true;
+}
 function bindCounterTray(d){
   if(!d||!['spreadCounter','moveCounterCount','moveCountersTo'].includes(d.prompt))return;
+  if(continueCounterQueue(d))return;
   const context=d.context??{};
   // Munkidori first selects a recipient, then the number of counters.
   if(d.prompt==='moveCountersTo')return;
-  const moving=d.prompt==='moveCounterCount';
+  const moving=d.prompt==='moveCounterCount',drafting=moving||Boolean(context.phantomDive);
+  const allocations=[];
   const count=moving?Math.max(0,...d.options.map(a=>a.number??0)):
     context.phantomDive?(context.remaining??6):Math.max(1,(context.counterDamage??10)/10);
   const tray=document.createElement('section');tray.className='miniCounterTray';
@@ -1294,14 +1308,26 @@ function bindCounterTray(d){
       if(Number(node?.closest('[data-unit]')?.dataset.unit)!==Number(to))return;
       amount=Math.min(count,amount+1);paint();return;
     }
-    const index=targetChoice(node);if(index>=0)play(index);
+    const index=targetChoice(node);if(index<0)return;
+    if(!drafting){play(index);return;}
+    if(allocations.length<count){allocations.push(d.options[index].target.id);paint();}
   }
   function paint(){
-    tokens.forEach((t,i)=>{t.style.opacity=i<amount?'.35':'1';t.setAttribute('aria-pressed',String(i<amount));});
-    if(confirm)confirm.disabled=amount===0;
-    caption.textContent=moving?amount+' von '+count+' Schadensmarken ausgewählt':'Verbleibende Schadensmarken';
+    const used=moving?amount:allocations.length;
+    tokens.forEach((t,i)=>{t.style.opacity=i<used?'.25':'1';t.setAttribute('aria-pressed',String(i<used));});
+    root.querySelectorAll('.miniCounterPreview').forEach(n=>n.remove());
+    const ids=moving?Array(amount).fill(Number(context.to?.id??context.to)):allocations;
+    for(const id of new Set(ids)){
+      const card=root.querySelector('[data-unit="'+id+'"] .miniSlotCard');if(!card)continue;
+      const overlay=document.createElement('div');overlay.className='miniCounterPreview';
+      const n=ids.filter(x=>x===id).length;
+      for(let i=0;i<n;i++){const marker=document.createElement('button');marker.type='button';marker.className='miniCounterToken miniPlacedCounter';marker.textContent='10';marker.setAttribute('aria-label','Schadensmarke zurücknehmen');marker.onclick=e=>{e.stopPropagation();if(!valid())return;if(moving)amount--;else allocations.splice(allocations.lastIndexOf(id),1);paint();};overlay.append(marker);}
+      card.append(overlay);
+    }
+    if(confirm)confirm.disabled=moving?amount===0:allocations.length!==count;
+    caption.textContent=drafting?used+' von '+count+' Schadensmarken ausgewählt':'Verbleibende Schadensmarken';
   }
-  const confirm=moving?document.createElement('button'):null;
+  const confirm=drafting?document.createElement('button'):null;
   for(let i=0;i<count;i++){
     const token=document.createElement('button');token.type='button';token.style.touchAction='none';token.className='miniCounterToken';token.textContent='10';token.setAttribute('aria-label','Schadensmarke '+(i+1));
     token.onclick=()=>{if(moving&&valid()){amount=amount===i+1?i:i+1;paint();}};
@@ -1323,7 +1349,11 @@ function bindCounterTray(d){
     const to=context.to?.id??context.to;
     const target=root.querySelector('[data-unit="'+Number(to)+'"] .miniCardFace');
     if(target){target.classList.add('miniTargetReady');target.style.touchAction='manipulation';target.onclick=()=>apply(target);target.onpointerup=e=>{if(e.pointerType==='touch'){e.preventDefault();apply(target);}};target.addEventListener('click',e=>{if(e.pointerType==='touch'){e.stopImmediatePropagation();}},true);target.oncontextmenu=e=>{e.preventDefault();const unit=match.state.players.flatMap(field).find(u=>u.id===Number(to));if(unit)inspectUnit(unit,[],[]);};}
-    confirm.type='button';confirm.className='primary';confirm.style.touchAction='manipulation';confirm.textContent='Auswählen';confirm.onclick=()=>{const index=d.options.findIndex(a=>a.number===amount);if(index>=0&&valid())play(index);};confirm.onpointerup=e=>{if(e.pointerType==='touch'){e.preventDefault();confirm.onclick();}};tray.append(confirm);
+    confirm.type='button';confirm.className='primary';confirm.style.touchAction='manipulation';confirm.textContent='Bestätigen';confirm.onclick=()=>{const index=d.options.findIndex(a=>a.number===amount);if(index>=0&&valid())play(index);};confirm.onpointerup=e=>{if(e.pointerType==='touch'){e.preventDefault();confirm.onclick();}};tray.append(confirm);
+  }
+  if(!moving&&drafting){
+    root.querySelectorAll('[data-unit] .miniCardFace[data-mini-choice]').forEach(target=>{target.onclick=()=>apply(target);});
+    confirm.type='button';confirm.className='primary';confirm.textContent='Bestätigen';confirm.onclick=()=>{if(!valid()||allocations.length!==count)return;counterQueue={steps:allocations.slice()};confirm.disabled=true;continueCounterQueue(d);};tray.append(confirm);
   }
   root.querySelector('.miniMessage').after(tray);paint();
 }
@@ -1374,6 +1404,7 @@ function bind(decision) {
     };
   });
 
+  if(!decision||decision.prompt!=='spreadCounter')counterQueue=null;
   bindCounterTray(decision);
   const dialog = root.querySelector('.miniEffectDialog');
   if (dialog) {
