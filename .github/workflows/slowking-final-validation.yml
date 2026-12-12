@@ -1,0 +1,39 @@
+name: Slowking final independent validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/slowking-final-validation-comparison.yml'
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            ref: c93244b31c2ae38a45c90e41c80cd1ab75084bd7
+          - variant: baseline
+            ref: 0c1fff403bd42aa90f999d294d11c68a3ad45970
+          - variant: baseline
+            ref: 890fd475ca1c1aac9d19a7b1b396b23c3731ac03
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run comparison group
+        run: |
+          if [ "${{ matrix.ref }}" != current ]; then
+            sed -i "s/const baselineRef = '[^']*'/const baselineRef = '${{ matrix.ref }}'/" scripts/slowking-policy-comparison.mjs
+          fi
+          sed -i 's/0x5eeda11/0x9b30d7e5/g' scripts/slowking-policy-comparison.mjs
+          node scripts/slowking-policy-comparison.mjs 600 "" ${{ matrix.variant }} slowking > slowking-final-validation-${{ matrix.ref }}.json
+          node --input-type=module -e 'import fs from "node:fs";const d=JSON.parse(fs.readFileSync(process.argv[1]));const rows=d.rows.map(r=>{const i=r.decks.indexOf("slowking");return {opponent:r.decks[1-i],wins:r.wins[i],losses:r.wins[1-i],ties:r.ties,games:r.games.length,byFirst:r.byFirst,reasons:r.reasons}});console.log("SLOWKING_FINAL_SUMMARY "+JSON.stringify({variant:d.variant,ref:process.argv[2],total:d.total,rows}));' slowking-final-validation-${{ matrix.ref }}.json ${{ matrix.ref }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slowking-final-validation-${{ matrix.ref }}
+          path: slowking-final-validation-${{ matrix.ref }}.json
+          if-no-files-found: error
