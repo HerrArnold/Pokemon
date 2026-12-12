@@ -1024,3 +1024,36 @@ test('Standard rules render eleven illustrated sections and mini rules remain se
  await expect(page.locator('.miniRuleList > li')).toHaveCount(8);
  await expect(page.locator('.miniRuleList')).toContainText('30 Karten');
 });
+
+test('Deck training menu: eight decks, replay, success only and isolated progress',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const home=document.getElementById('home');home.replaceChildren();
+  const {mountStandardDeckLearning}=await import('/src/standard-tcg-learning.js');
+  const accounts={a:[],b:[]};
+  window.mountDeckTraining=who=>mountStandardDeckLearning(home,{load:()=>accounts[who],save:ids=>{accounts[who]=ids},onPractice:async (mission,exit)=>{window.finishDeckMission=mission.onFinish;window.exitDeckMission=exit;}});
+  window.deckTrainingAccounts=accounts;window.mountDeckTraining('a');
+ });
+ await expect(page.locator('[data-deck-training]')).toHaveCount(8);
+ await page.locator('[data-deck-training="dragapult-hammers"]').click();
+ await expect(page.locator('[data-deck-mission]')).toHaveCount(3);
+ await page.locator('[data-deck-mission="0"]').click();
+ await page.evaluate(()=>window.finishDeckMission(false));
+ await expect(page.getByRole('status')).toHaveText('Versuche die Mission erneut.');
+ expect(await page.evaluate(()=>window.deckTrainingAccounts.a)).toEqual([]);
+ await page.locator('[data-deck-mission="0"]').click();
+ await page.evaluate(()=>window.finishDeckMission(true));
+ await expect(page.locator('[data-deck-mission="0"]')).toContainText('Abgeschlossen');
+ await page.locator('[data-deck-mission="0"]').click();
+ await page.evaluate(()=>window.finishDeckMission(true));
+ expect(await page.evaluate(()=>window.deckTrainingAccounts.a)).toEqual(['dragapult-hammers:evolve']);
+ await page.locator('[data-deck-training-back]').click();
+ await expect(page.locator('[data-deck-training="dragapult-hammers"]')).toContainText('1 / 3');
+ await page.evaluate(()=>window.mountDeckTraining('b'));
+ await expect(page.locator('[data-deck-training="dragapult-hammers"]')).toContainText('0 / 3');
+ await page.evaluate(()=>window.mountDeckTraining('a'));
+ await expect(page.locator('[data-deck-training="dragapult-hammers"]')).toContainText('1 / 3');
+ expect(errors).toEqual([]);
+});
