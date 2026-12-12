@@ -882,3 +882,29 @@ test('Ciphermaniac draft commits top then bottom after one confirmation',async({
  await page.locator('[data-draft-confirm]').click();
  await expect.poll(()=>page.evaluate(()=>window.cipherSent)).toEqual(['MEE/5','ASC/158']);
 });
+
+for(const amount of [1,2,3]){
+ test('Munkidori counter tray touch selection '+amount,async({browser})=>{
+  const context=await browser.newContext({viewport:{width:915,height:412},hasTouch:true,isMobile:true});
+  const page=await context.newPage();
+  try{
+   await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+   await page.goto('http://127.0.0.1:8765/');
+   await page.evaluate(async()=>{
+    const {renderMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+    const unit=owner=>({id:owner+1,owner,stack:[owner?'ASC/158':'TWM/95'],energy:[],tool:null,damage:owner?0:30,putOnTurn:0,evolvedTurn:0});
+    const p=owner=>({index:owner,deckId:'dragapult-hammers',active:unit(owner),bench:Array(5).fill(null),hand:[],handCount:0,deckCount:40,prizeCount:6,discard:[],knownBottom:[]});
+    const now=Date.now();window.counterSent=[];
+    renderMiniTcgOnline({id:'adrena-fixture',you:0,names:['Test','Computer'],serverNow:now,revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0),p(1)],stadium:null},decision:{prompt:'moveCounterCount',source:'TWM/95',context:{adrena:true,from:unit(0),to:unit(1)},options:[1,2,3].map(number=>({kind:'counterCount',number}))},motion:[],startAt:now-1000,actionAt:now+30000,endAt:now+1800000},(kind,body)=>window.counterSent.push({kind,body}));
+   });
+   await expect(page.locator('.miniCounterToken')).toHaveCount(3);
+   const target=page.locator('[data-unit="2"] .miniCardFace');
+   for(let i=0;i<amount;i++)await target.tap();
+   await expect(page.locator('.miniCounterTray b')).toContainText(amount+' von 3');
+   expect(await page.evaluate(()=>window.counterSent)).toEqual([]);
+   await page.locator('.miniCounterTray .primary').tap();
+   await expect.poll(()=>page.evaluate(()=>window.counterSent.length)).toBe(1);
+   expect(await page.evaluate(()=>window.counterSent[0].body.index)).toBe(amount-1);
+  }finally{await context.close();}
+ });
+}
