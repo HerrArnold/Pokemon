@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '.github/workflows/slowking-final-validation-comparison.yml'
+      - '.github/workflows/slowking-final-validation.yml'
 jobs:
   comparison:
     runs-on: ubuntu-latest
