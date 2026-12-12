@@ -807,6 +807,41 @@ function cardSelection(decision) {
     '</dialog>';
 }
 
+// Provisional selection stays local until explicitly confirmed.
+function bindSelectionDraft(dialog, decision) {
+  const pool=dialog.querySelector('.miniCardPool');
+  if(!pool)return;
+  const candidates=[...pool.querySelectorAll('[data-mini-pool-index]')];
+  const pass=decision.options.findIndex(a=>a.kind==='pass');
+  const source=cards[decision.source]?.rule;
+  const c=decision.context??{};
+  const labels=source==="Ciphermaniac's Codebreaking"?['Obere Karte','Untere Karte']:
+    source==='Dawn'?['Basis-Pokémon','Phase-1-Pokémon','Phase-2-Pokémon']:
+    source==='Hilda'?['Entwicklungs-Pokémon','Energie']:
+    source==="Colress's Tenacity"?['Stadion','Energie']:
+    source==='Secret Box'?['Item','Pokémon-Ausrüstung','Unterstützer','Stadion']:
+    Array.from({length:c.selectionLimit??1},(_,i)=>decision.prompt==='searchBench'?'Basis-Pokémon '+(i+1):'Karte '+(i+1));
+  const step=c.selectionStep??0;
+  let selected=null;
+  const panel=document.createElement('section');panel.className='miniDraftPanel';
+  panel.innerHTML='<p>Vorläufige Auswahl · Antippen zum Zurücklegen</p><div class="miniDraftSlots"></div><button type="button" class="primary" data-draft-confirm>Auswählen</button>';
+  dialog.querySelector('.miniSelectionActions')?.remove();
+  dialog.append(panel);
+  const paint=()=>{
+    const area=panel.querySelector('.miniDraftSlots');area.replaceChildren();
+    labels.forEach((label,i)=>{
+      const slot=document.createElement('button');slot.type='button';slot.className='miniDraftSlot';
+      slot.textContent=label;
+      if(i===step&&selected){slot.append(selected.querySelector('img')?.cloneNode(true)??document.createTextNode(''));slot.onclick=()=>{selected.hidden=false;selected=null;paint();};}
+      else slot.disabled=true;
+      area.append(slot);
+    });
+    panel.querySelector('[data-draft-confirm]').disabled=!selected&&pass<0;
+  };
+  for(const tile of candidates){tile.onclick=()=>{if(selected)selected.hidden=false;selected=tile;tile.hidden=true;paint();};}
+  panel.querySelector('[data-draft-confirm]').onclick=()=>{const index=selected?Number(selected.dataset.miniChoice):pass;if(index>=0&&match?.decision===decision)play(index);};
+  paint();
+}
 function attackLockDialog(decision) {
   const { options } = decision;
   const target = options[0].target;
@@ -1244,6 +1279,10 @@ function bind(decision) {
       if (pass >= 0) play(pass);
     });
     if ($('modal').open) $('modal').close();
+    bindSelectionDraft(dialog, decision);
+    const tools=document.createElement('div');tools.className='miniSelectionActions';
+    const view=document.createElement('button');view.type='button';view.textContent='Spielfeld ansehen';tools.append(view);dialog.prepend(tools);
+    view.onclick=()=>{dialog.close();const back=document.createElement('button');back.type='button';back.className='primary';back.textContent='Zur Auswahl zurück';root.querySelector('.miniMessageActions').append(back);back.onclick=()=>{if(match?.decision!==decision)return; if($('modal').open)$('modal').close();back.remove();dialog.showModal();};};
     dialog.showModal();
   }
 }
