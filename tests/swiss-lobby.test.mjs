@@ -277,3 +277,64 @@ test('Mini-TCG lobby starts a real two-player game, protects private state, and 
   }
   assert.fail('Opening did not reach the first action');
 });
+
+test('Standard TCG full lobby lifecycle with two accounts and separate stored variant', async()=>{
+ const {call,db}=fixture();
+ // Exercise the already-prepared server path without lifting the public release gate:
+ // create an ordinary lobby, then seed the internal variant as a migration-free fixture.
+ const {lobby}=await call('lobby/create','Fuchs',{mode:'tcg',variant:'mini'});
+ const room={code:lobby.code};
+ db.prepare("UPDATE tcg_lobbies SET variant='tcg-standard' WHERE code=?").run(room.code);
+ const open=(await call('lobby/current','Otter')).open[0];
+ assert.equal(open.mode,'tcg');assert.equal(open.variant,'standard');
+ await call('lobby/request','Otter',room);
+ const {requests}=(await call('lobby/current','Fuchs')).lobby;
+ await call('lobby/decide','Fuchs',{...room,id:requests[0].id,decision:'accept'});
+ await call('lobby/deck','Fuchs',{...room,deck:'fire'},400);
+ await call('lobby/deck','Fuchs',{...room,deck:'dragapult-hammers'});
+ await call('lobby/deck','Otter',{...room,deck:'alakazam-clefairy'});
+ const names=['Fuchs','Otter'];
+ for(const name of names)await call('lobby/ready',name,{...room,ready:true});
+ let {match}=await call('match/start','Fuchs',{});
+ assert.equal(match.variant,'standard');assert.equal(match.goal,6);
+ ({match}=await call('match/coin','Fuchs',{revision:match.revision,choice:'heads'}));
+ assert.equal(match.phase,'startChoice');assert.equal(match.game,null);
+ const winner=match.turn;
+ const load=()=>JSON.parse(db.prepare('SELECT state FROM tcg_matches WHERE code=?').get(room.code).state);
+ const store=state=>db.prepare('UPDATE tcg_matches SET state=? WHERE code=?').run(JSON.stringify(state),room.code);
+ let state=load();state.choiceAt=Date.now()-10;store(state);
+ await call('match/first',names[1-winner],{revision:match.revision,first:winner},409);
+ ({match}=await call('match/first',names[winner],{revision:match.revision,first:1-winner}));
+ assert.equal(match.endAt-match.startAt,1800000);
+ state=load();assert.equal(state.replay.first,1-winner);assert.ok(state.replay.deckLists.every(d=>d.length===60));
+ state.startAt=Date.now()-10;state.actionAt=state.startAt+30000;store(state);
+ await call('lobby/watch','Dachs',room);
+ for(let i=0;i<100;i++){
+  const views=await Promise.all(names.map(name=>call('match/current',name).then(r=>r.match)));
+  for(const v of views){
+   assert.equal(v.game.format,'standard');
+   assert.equal(v.game.players[1-v.you].hand.length,0);
+   assert.equal(v.game.players[1-v.you].deck,undefined);
+  }
+  const spectator=(await call('match/current','Dachs')).match;
+  assert.equal(spectator.decision,null);assert.ok(spectator.game.players.every(p=>p.hand.length===0));
+  const v=views.find(v=>v.decision);assert.ok(v);
+  if(v.decision.prompt==='action'){
+   assert.equal(v.game.current,1-winner);
+   assert.ok(v.game.players.every(p=>p.active&&p.prizeCount===6&&p.bench.length===5));
+   const end=v.decision.options.findIndex(a=>a.kind==='end');
+   await call('match/play',names[1-v.you],{revision:v.revision,index:end},409);
+   const next=(await call('match/play',names[v.you],{revision:v.revision,index:end})).match;
+   await call('match/forfeit','Otter',{revision:next.revision});
+   const archive=(await call('results/recent','Fuchs')).results;
+   assert.equal(archive.length,1);assert.equal(archive[0].variant,'standard');assert.equal(archive[0].mode,'tcg');
+   const replay=(await call('results/replay?id='+next.id,'Fuchs')).replay;
+   assert.equal(replay.variant,'standard');assert.ok(replay.deckLists.every(d=>d.length===60));
+   await call('results/replay?id='+next.id,'Dachs',undefined,404);
+   return;
+  }
+  const pass=v.decision.options.findIndex(a=>a.kind==='pass');
+  await call('match/play',names[v.you],{revision:v.revision,index:Math.max(0,pass)});
+ }
+ assert.fail('Standard opening did not finish');
+});
