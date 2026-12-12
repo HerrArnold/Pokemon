@@ -899,12 +899,51 @@ for(const amount of [1,2,3]){
    });
    await expect(page.locator('.miniCounterToken')).toHaveCount(3);
    const target=page.locator('[data-unit="2"] .miniCardFace');
-   for(let i=0;i<amount;i++)await target.tap();
+   // Exercise touch drag for the first marker and tap for the remaining markers.
+   const from=await page.locator('.miniCounterToken').first().boundingBox(),to=await target.boundingBox();
+   const session=await context.newCDPSession(page);
+   const start={x:Math.round(from.x+from.width/2),y:Math.round(from.y+from.height/2)},end={x:Math.round(to.x+to.width/2),y:Math.round(to.y+to.height/2)};
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
+   for(let j=1;j<=10;j++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(start.x+(end.x-start.x)*j/10),y:Math.round(start.y+(end.y-start.y)*j/10)}]});
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   for(let i=1;i<amount;i++)await target.tap();
    await expect(page.locator('.miniCounterTray b')).toContainText(amount+' von 3');
    expect(await page.evaluate(()=>window.counterSent)).toEqual([]);
    await page.locator('.miniCounterTray .primary').tap();
    await expect.poll(()=>page.evaluate(()=>window.counterSent.length)).toBe(1);
    expect(await page.evaluate(()=>window.counterSent[0].body.index)).toBe(amount-1);
   }finally{await context.close();}
+ });
+}
+
+for(const mode of ['skip-stage','duplicate']){
+ test('Search draft special case: '+mode,async({page})=>{
+  await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+  await page.goto('http://127.0.0.1:8765/');
+  await page.evaluate(async mode=>{
+   const {renderMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+   const {MINI_DECK_CARDS:cards}=await import('/src/mini-tcg-catalog.js');
+   const ids=[0,1,2].map(stage=>Object.keys(cards).find(id=>cards[id].kind==='pokemon'&&cards[id].stage===stage));
+   const duplicate=mode==='duplicate',pool=duplicate?[ids[0],ids[0],ids[1]]:ids.slice();
+   const unit=owner=>({id:owner+1,owner,stack:[ids[0]],energy:[],tool:null,damage:0,putOnTurn:0,evolvedTurn:0});
+   const p=owner=>({index:owner,deckId:'dragapult-hammers',active:unit(owner),bench:Array(5).fill(null),hand:[],handCount:0,deckCount:40,prizeCount:6,discard:[],knownBottom:[]});
+   const now=Date.now(),snapshot={id:'special-'+mode,you:0,names:['Test','Computer'],serverNow:now,revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0),p(1)],stadium:null},motion:[],startAt:now-1000,actionAt:now+30000,endAt:now+1800000};
+   window.specialSent=[];window.specialExpected=duplicate?[ids[0],ids[0]]:[null,ids[1],ids[2]];
+   const paint=()=>{
+    const step=window.specialSent.length;
+    const options=pool.flatMap((card,index)=>cards[card].stage===(duplicate?0:step)?[{kind:'card',card,index}]:[]);
+    options.push({kind:'pass'});
+    renderMiniTcgOnline({...snapshot,decision:step<(duplicate?2:3)?{prompt:duplicate?'searchBench':'searchHand',source:duplicate?Object.keys(cards).find(id=>cards[id].rule==='Buddy-Buddy Poffin'):'PFL/87',context:{selectionLimit:duplicate?2:1,selectionStep:duplicate?step:0},view:{kind:'grid',zone:'deck',cards:pool.slice()},options}:null},async(kind,body)=>{
+     const action=options[body.index];window.specialSent.push(action.kind==='pass'?null:pool.splice(action.index,1)[0]);snapshot.revision++;snapshot.sequence++;paint();
+    });
+   };paint();
+  },mode);
+  const slots=page.locator('.miniDraftSlot');
+  if(mode==='skip-stage')await slots.nth(1).click();
+  for(let i=0;i<2;i++)await page.locator('.miniCardPool button:enabled:visible').first().click();
+  await expect(slots.locator('img')).toHaveCount(2);
+  expect(await page.evaluate(()=>window.specialSent)).toEqual([]);
+  await page.locator('[data-draft-confirm]').click();
+  await expect.poll(()=>page.evaluate(()=>window.specialSent)).toEqual(await page.evaluate(()=>window.specialExpected));
  });
 }
