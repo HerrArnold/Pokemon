@@ -5,7 +5,7 @@ const effect = (legal, run) => ({ legal, run });
 
 function* take(r, zone, prompt, filter, limit, receive, { optional = false, firstRequired = false, context } = {}) {
   for (let i = 0; i < limit; i++) {
-    const pick = yield* r.pickCards(r.p, prompt, zone, filter, optional && (!firstRequired || i > 0), context);
+    const pick = yield* r.pickCards(r.p, prompt, zone, filter, optional && (!firstRequired || i > 0), { ...context, selectionLimit: limit, selectionStep: i });
     if (!pick) break;
     receive(r.remove(r.p[zone], pick.index));
   }
