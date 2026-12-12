@@ -1013,5 +1013,10 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .miniCardPool button:disabled{opacity:.35;cursor:default}
 .miniDraftPanel [data-draft-confirm]{justify-self:center;min-width:140px}
 .miniCounterTray{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:6px;background:#172e37;border:1px solid #c9b36b;border-radius:8px}
-.miniCounterToken{display:inline-grid;place-items:center;border-radius:50%;width:34px;height:34px;background:#a82b30;color:#fff;border:2px solid #f6a5a5;font-weight:800;touch-action:none;cursor:grab;user-select:none}
+.miniCounterToken{display:inline-grid;place-items:center;padding:0;line-height:1;text-align:center;flex-shrink:0;font-variant-numeric:tabular-nums;border-radius:50%;width:34px;height:34px;background:#a82b30;color:#fff;border:2px solid #f6a5a5;font-weight:800;touch-action:none;cursor:grab;user-select:none}
 .miniCounterGhost{position:fixed;pointer-events:none;z-index:99999;transform:translate(-50%,-50%)}
+
+/* Pending counters remain separate from the committed damage badge. */
+.miniCounterPreview{position:absolute;inset:22% 3% auto;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px;z-index:5;pointer-events:none}
+.miniCounterPreview .miniPlacedCounter{width:clamp(18px,2.8vw,29px);height:auto;aspect-ratio:1;font-size:clamp(10px,1.3vw,15px);padding:0;line-height:1;pointer-events:auto;cursor:pointer;box-shadow:0 1px 4px #0009}
+.miniCounterToken:hover,.miniCounterToken:focus-visible{background:#bc363b}
