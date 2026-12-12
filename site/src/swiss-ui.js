@@ -216,7 +216,7 @@ window.TCGTournament = (() => {
         if (g!==generation) return;
         const match=payload.match;
         if(match.mode==='tcg'){
-          miniModule??=await import('./mini-tcg-board.js');
+          miniModule??=await import('./mini-tcg-board.js?v=0300');
           if(g!==generation||!matchId)return;
           miniModule.renderMiniTcgOnline(match,gameAction);
         }else (match.mode==='mes'?window.TCGMESOnline:window.TCGOnline).render(block(),match,gameAction);
