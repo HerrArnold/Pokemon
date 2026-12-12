@@ -682,7 +682,14 @@ test('Phantom Dive practical tutorial: wrong distribution and successful 4:2 dis
   for(let i=0;i<6;i++){
    const target=page.locator('.miniOpponentBench [data-slot="'+(i<first?0:1)+'"] [data-mini-choice]');
    await expect(target).toBeVisible({timeout:20000});
-   await target.click();
+   await expect(page.locator('.miniCounterTray .miniCounterToken')).toHaveCount(6-i);
+   if(i%2===0){
+    const from=await page.locator('.miniCounterToken').first().boundingBox(),to=await target.boundingBox();
+    await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+    await page.mouse.down();
+    await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});
+    await page.mouse.up();
+   }else await target.click();
   }
  }
  await attempt(3);
