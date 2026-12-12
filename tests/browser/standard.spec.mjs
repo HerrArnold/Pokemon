@@ -577,7 +577,7 @@ for(const mode of ['catch','mes','mini','standard']){
  });
 }
 
-test('Standard tutorial: ten missions, wrong answers, persistent progress and replay',async({page})=>{
+test('Standard tutorial: fourteen missions, wrong answers, persistent progress and replay',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await page.goto('http://127.0.0.1:8765/');
@@ -589,8 +589,8 @@ test('Standard tutorial: ten missions, wrong answers, persistent progress and re
   window.mountTutorialTest=()=>mountStandardLearning(mount,{load:()=>progress,save:ids=>{progress=ids;window.savedTutorial=ids}});
   window.mountTutorialTest();
  });
- await expect(page.locator('[data-standard-mission]')).toHaveCount(10);
- const missions=[['setup',1],['starter',1],['rulebox',2],['energy',0],['ace',0],['conditions',0],['counters',1],['optional',0],['interaction',0],['exam',1]];
+ await expect(page.locator('[data-standard-mission]')).toHaveCount(14);
+ const missions=[['setup',1],['turn',0],['evolution',1],['trainers',1],['retreat',0],['starter',1],['rulebox',2],['energy',0],['ace',0],['conditions',0],['counters',1],['optional',0],['interaction',0],['exam',1]];
  for(const [id,correct] of missions){
   await page.locator('[data-standard-mission="'+id+'"]').click();
   await page.locator('[data-standard-answer="'+(correct===0?1:0)+'"]').click();
@@ -603,11 +603,11 @@ test('Standard tutorial: ten missions, wrong answers, persistent progress and re
  }
  expect(await page.evaluate(()=>window.savedTutorial)).toEqual(missions.map(x=>x[0]));
  await page.evaluate(()=>window.mountTutorialTest());
- await expect(page.getByText('10 / 10 abgeschlossen',{exact:true})).toBeVisible();
+ await expect(page.getByText('14 / 14 abgeschlossen',{exact:true})).toBeVisible();
  await page.locator('[data-standard-mission="setup"]').click();
  await expect(page.locator('[data-standard-answer="1"]')).toBeEnabled();
  await page.locator('[data-standard-answer="1"]').click();
- expect(await page.evaluate(()=>window.savedTutorial.length)).toBe(10);
+ expect(await page.evaluate(()=>window.savedTutorial.length)).toBe(14);
  expect(errors).toEqual([]);
 });
 
@@ -1006,3 +1006,21 @@ for(const rule of ['Hilda',"Colress's Tenacity",'Secret Box','Crispin','Bug Catc
   await expect.poll(()=>page.evaluate(()=>window.cardSent)).toEqual(await page.evaluate(()=>window.cardExpected));
  });
 }
+
+test('Standard rules render eleven illustrated sections and mini rules remain separate',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const home=document.getElementById('home');home.replaceChildren();
+  const {mountMiniLearning}=await import('/src/mini-tcg-learning.js');
+  window.showRules=format=>mountMiniLearning(home,'rules',{format});
+  window.showRules('standard');
+ });
+ await expect(page.locator('.miniRuleList > li')).toHaveCount(11);
+ await expect(page.locator('.miniRuleList')).toContainText('60 Karten');
+ await expect(page.locator('.miniRuleList')).toContainText('sechs verdeckte Preiskarten');
+ await page.locator('[data-mini-demo]').last().click();
+ await page.evaluate(()=>window.showRules('mini'));
+ await expect(page.locator('.miniRuleList > li')).toHaveCount(8);
+ await expect(page.locator('.miniRuleList')).toContainText('30 Karten');
+});
