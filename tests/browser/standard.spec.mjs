@@ -658,7 +658,8 @@ test('Phantom Dive practical tutorial: wrong distribution and successful 4:2 dis
   for(let i=0;i<6;i++){
    const target=page.locator('.miniOpponentBench [data-slot="'+(i<first?0:1)+'"] [data-mini-choice]');
    await expect(target).toBeVisible({timeout:20000});
-   await expect(page.locator('.miniCounterTray .miniCounterToken')).toHaveCount(6-i);
+   await expect(page.locator('.miniCounterTray .miniCounterToken')).toHaveCount(6);
+   await expect(page.locator('.miniCounterPreview .miniPlacedCounter')).toHaveCount(i);
    if(i%2===0){
     await page.locator('.miniCounterToken').first().scrollIntoViewIfNeeded();
    const from=await page.locator('.miniCounterToken').first().boundingBox(),to=await target.boundingBox();
@@ -668,6 +669,8 @@ test('Phantom Dive practical tutorial: wrong distribution and successful 4:2 dis
     await page.mouse.up();
    }else await target.click();
   }
+  await expect(page.locator('.miniCounterPreview .miniPlacedCounter')).toHaveCount(6);
+  await page.locator('.miniCounterTray .primary').click();
  }
  await attempt(3);
  await expect(page.locator('.miniLessonFeedback')).toHaveText('Versuche die Mission erneut.',{timeout:30000});
@@ -888,6 +891,8 @@ for(const amount of [1,2,3]){
    for(let j=1;j<=10;j++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(start.x+(end.x-start.x)*j/10),y:Math.round(start.y+(end.y-start.y)*j/10)}]});
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    await expect(page.locator('.miniCounterTray b')).toContainText('1 von 3');
+   await expect(page.locator('[data-unit="2"] .miniCounterPreview .miniPlacedCounter')).toHaveCount(1);
+   await expect(page.locator('[data-unit="2"] .miniDamageMarker')).toHaveCount(0);
    const tap=async locator=>{
     await locator.scrollIntoViewIfNeeded();const b=await locator.boundingBox();
     const point={x:Math.round((b.x+b.width/2)*scale),y:Math.round((b.y+b.height/2)*scale)};
@@ -895,6 +900,7 @@ for(const amount of [1,2,3]){
     await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    };
    for(let i=1;i<amount;i++){await tap(target);await expect(page.locator('.miniCounterTray b')).toContainText((i+1)+' von 3');}
+   await expect(page.locator('[data-unit="2"] .miniPlacedCounter')).toHaveCount(amount);
    expect(await page.evaluate(()=>window.counterSent)).toEqual([]);
    await tap(page.locator('.miniCounterTray .primary'));
    await expect.poll(()=>page.evaluate(()=>window.counterSent.length)).toBe(1);
