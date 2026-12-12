@@ -25,7 +25,7 @@ function mesHandBackup(c,d){
   for(const action of list){
    const target=root.querySelector('[data-owner="0"][data-i="'+action.i+'"]');
    const b=document.createElement('button');b.type='button';b.className='mesBackupTarget';
-   const picture=target?.querySelector('.mesStack img:last-child');if(picture){const im=picture.cloneNode();im.removeAttribute('style');b.append(im);}
+   const picture=target?.querySelector('.mesStack img:last-child');if(picture){const im=picture.cloneNode();im.removeAttribute('style');im.alt='';im.setAttribute('aria-hidden','true');b.append(im);}
    const label=document.createElement('span');label.textContent=action.i===-2?'Energiezone':action.i===-1?'Aktives Pokémon':'Bankplatz '+(action.i+1);b.append(label);
    b.onclick=()=>{const current=actions().find(a=>a.i===action.i);if(!current){$('modal').close();return;}$('modal').close();act(current);};panel.append(b);
   }
