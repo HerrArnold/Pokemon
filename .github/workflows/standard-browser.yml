@@ -21,7 +21,7 @@ jobs:
           for i in {1..20}; do curl --fail --silent http://127.0.0.1:8765/ >/dev/null && exit 0; sleep 1; done
           cat /tmp/tcg-server.log
           exit 1
-      - run: npx playwright test tests/browser/standard.spec.mjs --workers=1
+      - run: npx playwright test tests/browser/standard.spec.mjs tests/browser/backup.spec.mjs --workers=1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
