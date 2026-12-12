@@ -964,3 +964,45 @@ for(const mode of ['skip-stage','duplicate','empty']){
   await expect.poll(()=>page.evaluate(()=>window.specialSent)).toEqual(await page.evaluate(()=>window.specialExpected));
  });
 }
+
+for(const rule of ['Hilda',"Colress's Tenacity",'Secret Box','Crispin','Bug Catching Set']){
+ test('Card-specific search draft: '+rule,async({page})=>{
+  await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+  await page.goto('http://127.0.0.1:8765/');
+  await page.evaluate(async rule=>{
+   const {renderMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+   const {MINI_DECK_CARDS:cards}=await import('/src/mini-tcg-catalog.js');
+   const id=f=>Object.keys(cards).find(k=>f(cards[k]));
+   const kind=k=>c=>c.kind===k;
+   const basic=id(c=>c.kind==='pokemon'&&c.stage===0);
+   const energy=id(kind('Basic Energy'));
+   const other=id(c=>c.kind==='Basic Energy'&&c.type!==cards[energy].type);
+   const grass=id(c=>c.kind==='pokemon'&&c.type==='Grass');
+   const grassEnergy=id(c=>c.kind==='Basic Energy'&&c.type==='Grass');
+   const expected=rule==='Hilda'?[id(c=>c.kind==='pokemon'&&c.stage>0),energy]:
+    rule==="Colress's Tenacity"?[id(kind('Stadium')),energy]:
+    rule==='Secret Box'?['Item','Tool','Supporter','Stadium'].map(k=>id(kind(k))):
+    rule==='Crispin'?[energy,other]:[grass,grassEnergy];
+   const source=id(c=>c.rule===rule),peek=rule==='Bug Catching Set',separate=['Hilda',"Colress's Tenacity",'Secret Box'].includes(rule);
+   const pool=[...expected,basic];window.cardExpected=expected;window.cardSent=[];
+   const unit=owner=>({id:owner+1,owner,stack:[basic],energy:[],tool:null,damage:0,putOnTurn:0,evolvedTurn:0});
+   const p=owner=>({index:owner,deckId:'dragapult-hammers',active:unit(owner),bench:Array(5).fill(null),hand:[],handCount:0,deckCount:40,prizeCount:6,discard:[],knownBottom:[]});
+   const now=Date.now(),snapshot={id:'card-specific',you:0,names:['Test','Computer'],serverNow:now,revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0),p(1)],stadium:null},motion:[],startAt:now-1000,actionAt:now+30000,endAt:now+1800000};
+   let currentOptions=[];
+   const paint=()=>{
+    const step=window.cardSent.length;
+    currentOptions=pool.flatMap((card,index)=>(separate?card===expected[step]:expected.includes(card))?[{kind:'card',card,index}]:[]);
+    currentOptions.push({kind:'pass'});
+    renderMiniTcgOnline({...snapshot,decision:step<expected.length?{prompt:peek?'bugCatchingSet':'searchHand',source,context:{selectionLimit:expected.length,selectionStep:step},view:{kind:peek?'peek':'grid',zone:'deck',cards:pool.slice()},options:currentOptions}:null},async(kind,body)=>{
+     const a=currentOptions[body.index];window.cardSent.push(a.kind==='pass'?null:pool.splice(a.index,1)[0]);snapshot.revision++;snapshot.sequence++;paint();
+    });
+   };paint();
+  },rule);
+  const count=rule==='Secret Box'?4:2;
+  await expect(page.locator('.miniDraftSlot')).toHaveCount(count);
+  for(let i=0;i<count;i++)await page.locator('.miniCardPool button:enabled:visible').first().click();
+  await expect(page.locator('.miniDraftSlot img')).toHaveCount(count);
+  await page.locator('[data-draft-confirm]').click();
+  await expect.poll(()=>page.evaluate(()=>window.cardSent)).toEqual(await page.evaluate(()=>window.cardExpected));
+ });
+}
