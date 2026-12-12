@@ -23,11 +23,11 @@ test('keeps the available modes, points, and established match durations', () =>
   assert.equal(multiplayerFormat(['catch'],'short'),null);
 });
 
-test('enables the 30-card format and keeps the 60-card format unavailable', () => {
+test('enables both 30-card and 60-card formats', () => {
   for (const [variant, size, time] of [['mini',30,900_000],['standard',60,1_800_000]]) {
     assert.equal(multiplayerFormat('tcg',variant).deckSize,size);
     assert.equal(multiplayerFormat('tcg',variant).durationMs,time);
-    assert.equal(isPlayableFormat('tcg',variant),variant==='mini');
+    assert.equal(isPlayableFormat('tcg',variant),true);
     assert.equal(deckFitsFormat('tcg',variant,Array(size).fill('test-card')),true);
     assert.equal(deckFitsFormat('tcg',variant,Array(size-1).fill('test-card')),false);
     assert.equal(deckFitsFormat('tcg',variant,Array(size+1).fill('test-card')),false);
