@@ -1637,3 +1637,36 @@ test('Run Away Draw draws exactly the available cards up to three and returns th
   assert.equal(p.bench[0],null);
  }
 });
+
+test('Actual trainer effects: Hilda, Colress, Secret Box and Bug Catching Set optional searches',async()=>{
+ const {MINI_DECK_CARDS:cards}=await import('../site/src/mini-tcg-catalog.js');
+ const id=f=>Object.keys(cards).find(k=>f(cards[k]));
+ const kind=k=>id(c=>c.kind===k);
+ const evo=id(c=>c.kind==='pokemon'&&c.stage>0);
+ const grass=id(c=>c.kind==='pokemon'&&c.type==='Grass');
+ const grassEnergy=id(c=>c.kind==='Basic Energy'&&c.type==='Grass');
+ for(const rule of ['Hilda',"Colress's Tenacity",'Secret Box','Bug Catching Set']){
+  const targets=rule==='Hilda'?[evo,'MEE/5']:rule==="Colress's Tenacity"?[kind('Stadium'),'MEE/5']:rule==='Secret Box'?['Item','Tool','Supporter','Stadium'].map(kind):[grass,grassEnergy];
+  for(const mode of ['all','none','last']){
+   const m=openingMatch(),p=m.state.players[0],source=id(c=>c.rule===rule);
+   pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+   p.hand=[source,'MEE/5','MEE/7','MEE/16'];
+   p.deck=[...targets,'ASC/158','ASC/158','ASC/158'];p.knownBottom=[];
+   // Rebuild legal actions after replacing the fixture hand.
+   pick(m,a=>a.kind==='end');pick(m,a=>a.kind==='end');
+   p.deck=[...targets,'ASC/158','ASC/158','ASC/158'];p.knownBottom=[];
+   pick(m,a=>a.kind==='play'&&a.card===source);
+   if(rule==='Secret Box')for(const e of ['MEE/5','MEE/7','MEE/16'])pick(m,a=>a.kind==='card'&&a.card===e);
+   const selected=mode==='all'?targets:mode==='last'?[targets.at(-1)]:[];
+   if(rule==='Bug Catching Set'){
+    for(const target of selected)pick(m,a=>a.kind==='card'&&a.card===target);
+    if(selected.length<2&&m.decision.prompt==='bugCatchingSet')pick(m,a=>a.kind==='pass');
+   }else for(const target of targets)pick(m,a=>selected.includes(target)?a.kind==='card'&&a.card===target:a.kind==='pass');
+   while(m.decision?.prompt==='publicReveal')m.dispatch(0);
+   for(const target of selected)assert.ok(!p.deck.includes(target),rule+' '+mode+' selected target removed');
+   for(const target of targets.filter(t=>!selected.includes(t)))assert.ok(p.deck.includes(target),rule+' '+mode+' skipped target retained');
+   assert.equal(m.decision.prompt,'action');
+   if(rule==='Secret Box')for(const e of ['MEE/5','MEE/7','MEE/16'])assert.ok(p.discard.includes(e));
+  }
+ }
+});
