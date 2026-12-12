@@ -1290,11 +1290,11 @@ function bindCounterTray(d){
   }
   const confirm=moving?document.createElement('button'):null;
   for(let i=0;i<count;i++){
-    const token=document.createElement('button');token.type='button';token.className='miniCounterToken';token.textContent='10';token.setAttribute('aria-label','Schadensmarke '+(i+1));
+    const token=document.createElement('button');token.type='button';token.style.touchAction='none';token.className='miniCounterToken';token.textContent='10';token.setAttribute('aria-label','Schadensmarke '+(i+1));
     token.onclick=()=>{if(moving&&valid()){amount=amount===i+1?i:i+1;paint();}};
     token.onpointerdown=e=>{
       if(e.button!==0||!valid())return;
-      token.setPointerCapture(e.pointerId);let ghost=null;
+      e.preventDefault();token.setPointerCapture(e.pointerId);let ghost=null;
       const startX=e.clientX,startY=e.clientY;
       const clean=()=>{ghost?.remove();token.onpointermove=token.onpointerup=token.onpointercancel=token.onlostpointercapture=null;};
       token.onpointermove=v=>{
