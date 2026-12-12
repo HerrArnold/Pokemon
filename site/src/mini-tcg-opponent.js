@@ -1214,10 +1214,7 @@ function chooseCard(state, player, opponent, id, strategy) {
       const gap=lines.some(u=>missingEnergy(u,'PC',state)>0);
       return gap&&!player.hand.some(energy)?240:gap?100-duplicates*25:25-duplicates*15;
     }
-    if(id==='SFA/54'&&state.stadium?.id!=='SFA/54'&&!duplicates)return 260;
-    if(id==='PFL/94'&&player.discard.includes('MEE/13')&&lines.some(u=>u!==player.active&&missingEnergy(u,'PC',state)>0)&&!duplicates)return 350;
-    if(id==='TEF/145'&&!state.supporter&&!duplicates&&lines.some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,'PC',state)))return 360;
-    if(id==='SFA/63'&&!duplicates&&lines.some(u=>!u.tool&&u.energy.length))return 240;
+    if(id==='SFA/54'&&state.stadium?.id!=='SFA/54'&&!duplicates)return 145;
   }
   if (basic(id)) {
     const unit = fromCard(id, player.index);
@@ -1365,7 +1362,9 @@ function attachmentValue(state, player, opponent, unit, id, strategy) {
         }
       }
       else points-=200;
-      if(id==='POR/88'&&gap('PC')>0)points+=35;
+      if(id==='POR/88'&&gap('PC')>0)points+=field(player).filter(u=>['SCR/57','SCR/58'].includes(candidateId(u))).length<2?95:35;
+      if(id==='TWM/166'&&gap('PC')>0&&unit.energy.some(e=>providesMiniEnergy(unit,e,'P',state)))points+=85+(unit.tool==='SFA/63'?65:0);
+      if(gap('PC')>0&&id==='MEE/13'&&unit.energy.includes('TWM/166')&&unit.tool==='SFA/63')points+=65;
     }else if(cid==='MEG/104'){
       if(gap('CCC')>0)points+=isActive?55:15;
       else points-=180;
@@ -1513,7 +1512,7 @@ function academyCopyReady(state,p){
     !missingEnergy(p.active,cardOf(p.active).attacks[0].cost,state);
 }
 function slowkingCopyScore(state,p,q,id,index){
-  if(!id||!p.active||!q.active||!pokemon(id)||cards[id].ruleBox||id==='SCR/58')return -10;
+  if(!id||!p.active||!q.active||!pokemon(id)||cards[id].ruleBox||id==='SCR/58'&&index===0)return -10;
   const a=p.active,t=q.active;
   const prizes=(u,d)=>d>=remainingHp(state,u)&&remainingHp(state,u)>0?(cardOf(u).prizeValue??1):0;
   const scoreDamage=(u,d)=>{
@@ -1590,11 +1589,11 @@ function slowkingCopyScore(state,p,q,id,index){
   return score(t,cards[id].attacks[index]?.damage??0);
 }
 function slowkingTemplateValue(state,p,q,id){
-  if(!id||!pokemon(id)||cards[id].ruleBox||id==='SCR/58')return -10;
+  if(!id||!pokemon(id)||cards[id].ruleBox)return -10;
   return Math.max(...cards[id].attacks.map((_,i)=>slowkingCopyScore(state,p,q,id,i)));
 }
 function academyCopyValue(id){
-  return pokemon(id)&&!cards[id].ruleBox&&id!=='SCR/58'
+  return pokemon(id)&&!cards[id].ruleBox
     ? Math.max(0,...cards[id].attacks.map(a=>a.damage),id==='SFA/47'?110:0,id==='DRI/78'?100:0):0;
 }
 function academyResetRisk(p,q){
@@ -1859,7 +1858,9 @@ function actionValue(state, p, q, a, strategy) {
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&a.card==='SFA/63'){
         const cid=candidateId(a.target);
         if(!['SCR/57','SCR/58'].includes(cid))return -20;
-        return (cid==='SCR/58'?330:260)+(a.target===p.active?100:0)+(a.target.energy.includes('TWM/166')?35:0);
+        const ready=!missingEnergy(a.target,'PC',state);
+        const danger=publicThreat(state,q,a.target)>=remainingHp(state,a.target);
+        return (cid==='SCR/58'?330:260)+(a.target===p.active?60:0)+(a.target.energy.includes('TWM/166')?120:0)+(ready?80:0)-(danger&&a.target!==p.active?75:0);
       }
       if(state.format==='standard'&&p.deckId==='ns-zoroark'&&strategy!=='easy'&&a.card==='PRE/95'){
         const cid=candidateId(a.target);
@@ -1945,11 +1946,6 @@ function actionValue(state, p, q, a, strategy) {
         if(state.stadium?.owner===q.index&&state.stadium.id!=='PFL/85')return slowking?440:285;
         return slowking&&vulnerable?320:-20;
       }
-      if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&a.card==='SFA/54'){
-        const ready=field(p).find(u=>candidateId(u)==='SCR/58'&&academyCopyReady(state,{...p,active:u}));
-        if(ready&&p.hand.some(id=>slowkingTemplateValue(state,{...p,active:ready},q,id)>=60))return 1100;
-        if(state.stadium?.id==='DRI/180'&&field(p).some(u=>candidateId(u)==='MEG/104'))return 1450;
-      }
       if (a.card === 'SSP/177') {
         const enemy = field(q).filter(u => cardOf(u).stage === 2).length;
         return enemy ? 400 : state.stadium ? 210 : -5;
@@ -2028,7 +2024,6 @@ function actionValue(state, p, q, a, strategy) {
         const hp=remainingHp(state,q.active);
         if(prepared>=120&&current<hp&&prepared>currentPrepared+30&&prepared>current+30+a.payment.length*35)return 480-a.payment.length*35;
         if(candidateId(a.target)==='SCR/58'&&academyCopyReady(state,{...p,active:a.target})&&currentPrepared<60&&a.payment.length<=1&&p.hand.includes('TEF/145')&&!state.supporter)return 520-a.payment.length*35;
-        if(candidateId(a.target)==='MEG/104'&&p.runErrandTurn!==state.turn&&p.deck.length>=3&&state.stadium?.id!=='DRI/180'&&currentPrepared<60&&current<hp&&a.payment.length===0&&!field(p).some(u=>candidateId(u)==='SCR/58'&&!missingEnergy(u,'PC',state)))return 440;
         if(candidateId(a.target)==='SCR/58'&&academyCopyReady(state,{...p,active:a.target})&&candidateId(p.active)!=='SCR/58'&&current<hp&&current<60&&a.payment.length<=1)return 390-a.payment.length*35;
         if(currentPrepared>=120&&after<hp)return -20;
         if(after>=hp&&currentPrepared<60&&current<hp)return 450-a.payment.length*25;
@@ -2217,12 +2212,6 @@ function trainerValue(state, p, q, a, strategy) {
       const canPrepare=copyPlayer&&(state.stadium?.id==='SFA/54'||p.hand.includes('SFA/54'))&&!state.usedStadium?.has('SFA/54');
       const current=canPrepare?Math.max(0,...p.hand.map(id=>slowkingTemplateValue(state,copyPlayer,q,id)),slowkingTemplateValue(state,copyPlayer,q,p.knownTop?.[0])):0;
       const missingTemplate=canPrepare&&Object.keys(deckLists[p.deckId]).some(id=>pokemon(id)&&!cards[id].ruleBox&&remainingPublicCopies(state,p,id)>p.hand.filter(x=>x===id).length&&slowkingTemplateValue(state,copyPlayer,q,id)>=Math.max(160,current+100));
-      if(rule==='Secret Box'&&hand>=4){
-        const academy=state.stadium?.id==='SFA/54'||p.hand.includes('SFA/54');
-        const patch=needEnergy&&p.discard.includes('MEE/13')&&!p.hand.includes('PFL/94');
-        const cipher=!state.supporter&&!p.hand.includes('TEF/145');
-        if(!academy||patch||cipher&&copyUser)return 890;
-      }
       if(rule==='Poké Pad')return missingTemplate?740:needEvolution?680:needBasic?620:280;
       if(rule==='Ultra Ball')return missingTemplate?710:needEvolution?610:needBasic?560:hand>=5?180:-15;
       if(rule==='Night Stretcher'){
@@ -2401,8 +2390,7 @@ function trainerValue(state, p, q, a, strategy) {
       if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&p.active&&q.active){
         const current=slowkingPreparedValue(state,p,q,p.active);
         const best=Math.max(0,...benched(p).map(u=>slowkingPreparedValue(state,p,q,u)));
-        const blocked=state.retreated||hasMiniTurnEffect(p.active,'retreatLock',state.turn)||p.active.asleep||p.active.paralyzed||retreatCost(p.active,state)>p.active.energy.reduce((n,e)=>n+energyUnits(p.active,e,state).length,0);
-        if(best>=160&&best>current+100&&blocked)return 800;
+        if(best>=160&&best>current+100&&hasMiniTurnEffect(p.active,'retreatLock',state.turn))return 800;
       }
       if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&p.active&&q.active){
         const value=Math.max(-1000,...benched(p).map(u=>lucarioRotationValue(state,p,q,u)));
@@ -2922,6 +2910,18 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     const sources = context?.energies ?? [prompt.split(':')[1] ?? p.discard.find(basicEnergy) ?? p.hand.find(energy)].filter(Boolean);
     if (remainingHp(state, u) <= (context?.damage ?? 0)) return -2;
     if (context?.damage && candidateId(u) === 'BRS/21' && u.damage === 0) return 140;
+    if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&p.discard.includes('MEE/13')&&sources.every(e=>e==='MEE/13')){
+      const cid=candidateId(u);
+      if(!['SCR/57','SCR/58','JTG/56','30C/66'].includes(cid))return -100;
+      const before=missingEnergy(u,'PC',state),charged={...u,energy:[...u.energy,'MEE/13']};
+      const after=missingEnergy(charged,'PC',state);
+      if(after>=before)return -80;
+      const manual=!state.attached?p.hand.filter(energy):[];
+      const final=Math.min(after,...manual.map(e=>missingEnergy({...charged,energy:[...charged.energy,e]},'PC',state)));
+      const evolved=cid==='SCR/58'||cid==='SCR/57'&&p.hand.includes('SCR/58')&&u.putOnTurn!==state.turn;
+      const backup=field(p).some(v=>v!==u&&candidateId(v)==='SCR/58'&&!missingEnergy(v,'PC',state));
+      return attachmentValue(state,p,q,u,'MEE/13',strategy)+(final===0&&evolved&&!backup?150:0)+(after===0?95:0);
+    }
     if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&p.discard.includes('MEE/13')&&sources.every(e=>e==='MEE/13'))return alakazamPatchPlan(state,p,q,u);
     if(prompt==='accelerate'&&state.format==='standard'&&p.deckId==='dragapult-hammers'&&strategy!=='easy'){
       const candidates=sources.length?sources:['MEE/2','MEE/5','MEE/7'];
@@ -2986,7 +2986,16 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
       }
     }
     if(state.format==='standard'&&strategy!=='easy'&&decision.prompt==='action')score+=matchupAdjustment(state,p,q,option,score);
-    if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&decision.prompt==='action'&&option.kind==='attack'&&!p.active?.confused)score=Math.max(1,score);
+    if(state.format==='standard'&&p.deckId==='slowking'&&strategy!=='easy'&&decision.prompt==='action'&&option.kind==='attack'&&!p.active?.confused){
+      if(q.active&&(option.card==='SCR/58'||option.copyCard==='SCR/58')&&option.attackIndex===1&&damageAmount(state,p.active,q.active,120)>=remainingHp(state,q.active)){
+        const direct=slowkingCopyScore(state,p,q,'SCR/58',1);
+        const known=slowkingTemplateValue(state,p,q,p.knownTop?.[0]);
+        const hand=state.stadium?.id==='SFA/54'&&!state.usedStadium?.has('SFA/54')?Math.max(0,...p.hand.map(id=>slowkingTemplateValue(state,p,q,id))):0;
+        if(direct>=10000)score=Math.max(score,20000);
+        else if(direct>=Math.max(known,hand))score=Math.max(score,known>=60?2015+direct:480);
+      }
+      score=Math.max(1,score);
+    }
     if (strategy === 'easy' && decision.prompt === 'action' && option.kind === 'attack') score += score > 0 ? 85 : 0;
     if (score > best) {
       best = score;
