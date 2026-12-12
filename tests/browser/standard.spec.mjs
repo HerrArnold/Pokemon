@@ -641,9 +641,10 @@ test('Aura Jab practical tutorial on real board: failed and successful attempts'
  await page.locator('.miniYourActive [data-inspect]').click();
  await page.locator('#modal').getByRole('button',{name:'Aura-Hieb',exact:true}).click();
  for(let i=0;i<3;i++){
-  const choice=page.locator('.miniEffectDialog[open] .miniPoolEligible').first();
+  const choice=page.locator('.miniEffectDialog[open] .miniPoolEligible:enabled:visible').first();
   await expect(choice).toBeVisible({timeout:20000});
   await choice.click();
+  await page.locator('[data-draft-confirm]').click();
   const target=page.locator('.miniYourBench [data-slot="0"] [data-mini-choice]');
   await expect(target).toBeVisible({timeout:20000});
   await target.click();
@@ -813,4 +814,35 @@ test('Standard tutorial progress syncs through real account storage and stays is
   expect(await second.evaluate(()=>TCGAccount.admin)).toBe(false);
   expect(JSON.parse(profiles.get('Flamingo').values['tcg-v21-profiles']).Flamingo.standardTutorial).toEqual(['setup']);
  }finally{for(const context of contexts)await context.close();}
+});
+
+test('Search draft: Dawn categories, reversible selection and board inspection',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const {renderMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+  const {MINI_DECK_CARDS:cards}=await import('/src/mini-tcg-catalog.js');
+  const ids=[0,1,2].map(stage=>Object.keys(cards).find(id=>cards[id].kind==='pokemon'&&cards[id].stage===stage));
+  const unit=(id,owner)=>({id:owner+1,owner,stack:[id],energy:[],tool:null,damage:0,putOnTurn:0,evolvedTurn:0});
+  const p=owner=>({index:owner,deckId:'dragapult-hammers',active:unit(ids[0],owner),bench:Array(5).fill(null),hand:[],handCount:0,deckCount:40,prizeCount:6,discard:[ids[1]],knownBottom:[]});
+  window.draftSent=[];
+  renderMiniTcgOnline({id:'draft-fixture',you:0,names:['Test','Computer'],serverNow:Date.now(),revision:1,sequence:1,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0),p(1)],stadium:null},decision:{prompt:'searchHand',source:'PFL/87',view:{kind:'grid',zone:'deck',cards:ids},options:[{kind:'card',index:0,card:ids[0]},{kind:'pass'}]},motion:[],startAt:Date.now()-1000,actionAt:Date.now()+30000,endAt:Date.now()+1800000},(kind,body)=>window.draftSent.push({kind,body}));
+ });
+ const slots=page.locator('.miniDraftSlot');
+ await expect(slots).toHaveCount(3);
+ for(let i=0;i<3;i++)await page.locator('.miniCardPool button:enabled:visible').first().click();
+ await expect(slots.locator('img')).toHaveCount(3);
+ await slots.nth(1).click();
+ await expect(slots.locator('img')).toHaveCount(2);
+ await page.locator('.miniCardPool button:enabled:visible').first().click();
+ await page.getByRole('button',{name:'Spielfeld ansehen',exact:true}).click();
+ await page.locator('.miniYourDiscard').click();
+ await expect(page.locator('#modal')).toBeVisible();
+ await page.locator('#modal').evaluate(d=>d.close());
+ await page.getByRole('button',{name:'Zur Auswahl zurück',exact:true}).click();
+ await expect(slots.locator('img')).toHaveCount(3);
+ expect(await page.evaluate(()=>window.draftSent.length)).toBe(0);
+ await page.locator('[data-draft-confirm]').click();
+ await expect.poll(()=>page.evaluate(()=>window.draftSent.length)).toBe(1);
+ expect(await page.evaluate(()=>window.draftSent[0].body.index)).toBe(0);
 });
