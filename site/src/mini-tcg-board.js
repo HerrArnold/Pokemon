@@ -886,6 +886,11 @@ function continueSearch(decision){
   if(!queuedSearch)return false;
   const q=queuedSearch;
   if(!decision||decision.player!==0||decision.source!==q.source||decision.prompt!==q.prompt||!q.steps.length){queuedSearch=null;return false;}
+  // A snapshot may arrive before the preceding request's finally handler.
+  if(online?.requesting){
+    setTimeout(()=>{if(queuedSearch===q&&match?.decision===decision)continueSearch(decision);},50);
+    return true;
+  }
   const id=q.steps.shift();
   const index=decision.options.findIndex(a=>id===null?a.kind==='pass':a.kind==='card'&&a.card===id);
   if(index<0){queuedSearch=null;return false;}
