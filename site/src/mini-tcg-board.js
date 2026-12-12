@@ -819,6 +819,8 @@ function searchPlan(d) {
   const kind=k=>id=>cards[id]?.kind===k;
   const legal=new Set(d.options.filter(a=>a.kind==='card').map(a=>a.index));
   const generic=(id,i)=>legal.has(i);
+  if(d.prompt==='bugCatchingSet'&&d.view.kind==='peek'&&(c.selectionStep??0)===0)
+    return {labels:['Pflanzen-Pokémon / Energie 1','Pflanzen-Pokémon / Energie 2'],filters:[generic,generic]};
   if(d.view.zone!=='deck'||d.view.kind==='peek')return null;
   if(rule==="Ciphermaniac's Codebreaking")return {labels:['Obere Karte','Untere Karte'].slice(0,d.view.cards.length),filters:[generic,generic],required:true};
   if(rule==='Dawn')return {labels:['Basis-Pokémon','Phase-1-Pokémon','Phase-2-Pokémon'],filters:[stage(0),stage(1),stage(2)],separate:true};
