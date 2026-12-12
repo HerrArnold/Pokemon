@@ -192,9 +192,7 @@ test('Flamingo can play and Catch keeps its chosen game format', async () => {
 
 test('normal multiplayer matches still write results through the shared recorder', async () => {
   const {call}=fixture();
-  await call('lobby/create','Fuchs',{mode:'tcg',variant:'standard'},400);
   const opened=(await call('lobby/create','Fuchs',{mode:'catch',variant:'short'})).lobby;
-  await call('lobby/configure','Fuchs',{code:opened.code,mode:'tcg',variant:'standard'},409);
   await call('lobby/request','Otter',{code:opened.code});
   const requested=(await call('lobby/current','Fuchs')).lobby.requests[0];
   await call('lobby/decide','Fuchs',{code:opened.code,id:requested.id,decision:'accept'});
@@ -280,11 +278,9 @@ test('Mini-TCG lobby starts a real two-player game, protects private state, and 
 
 test('Standard TCG full lobby lifecycle with two accounts and separate stored variant', async()=>{
  const {call,db}=fixture();
- // Exercise the already-prepared server path without lifting the public release gate:
- // create an ordinary lobby, then seed the internal variant as a migration-free fixture.
- const {lobby}=await call('lobby/create','Fuchs',{mode:'tcg',variant:'mini'});
+ const {lobby}=await call('lobby/create','Fuchs',{mode:'tcg',variant:'standard'});
  const room={code:lobby.code};
- db.prepare("UPDATE tcg_lobbies SET variant='tcg-standard' WHERE code=?").run(room.code);
+ assert.equal(db.prepare('SELECT variant FROM tcg_lobbies WHERE code=?').get(room.code).variant,'tcg-standard');
  const open=(await call('lobby/current','Otter')).open[0];
  assert.equal(open.mode,'tcg');assert.equal(open.variant,'standard');
  await call('lobby/request','Otter',room);
