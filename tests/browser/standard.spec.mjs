@@ -1057,3 +1057,38 @@ test('Deck training menu: eight decks, replay, success only and isolated progres
  await expect(page.locator('[data-deck-training="dragapult-hammers"]')).toContainText('1 / 3');
  expect(errors).toEqual([]);
 });
+
+test('Public guest menu exposes Standard rules, tutorials, decks and computer setup',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(r.request().url().includes('/profile')?{identity:null}:{locked:false})}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.getByRole('button',{name:'Als Gast fortfahren'}).click();
+ await page.locator('.menuTile[data-nav="computer"]').click();
+ await page.locator('.menuTile[data-nav="standard"]').click();
+ await expect(page.locator('.menuTile[data-nav="standardRules"]')).toBeVisible();
+ await expect(page.locator('.menuTile[data-nav="standardTutorial"]')).toBeVisible();
+ await expect(page.locator('.menuTile[data-nav="standardDeckTutorial"]')).toBeVisible();
+ await page.locator('.menuTile[data-nav="standardSetup"]').click();
+ await expect(page.locator('select[name=own] option')).toHaveCount(9);
+ expect(errors).toEqual([]);
+});
+test('Pokepad shows separate TCG difficulty and deck stats and five new achievements',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(()=>{
+ const p={results:{tcg:{mini:{easy:{wins:7}},standard:{pro:{wins:2,losses:1,draws:1}}}},tcgDecks:{standard:{'dragapult-hammers':{pro:{wins:2}}}},standardTutorial:['setup'],standardDeckTutorial:['dragapult-hammers:evolve']};
+ TCGStore.setItem('tcg-v21-profiles',JSON.stringify({Gast:p}));
+ document.getElementById('account').value='Gast';openStats();
+ });
+ await page.locator('[data-tab="standard"]').click();
+ await expect(page.locator('#statBody .statTable').first().locator('tbody tr').last()).toContainText('Profi');
+ await expect(page.locator('#statBody .statTable').first().locator('tbody tr').last().locator('td').nth(1)).toHaveText('2');
+ await page.locator('#tcgStatDeck').selectOption('dragapult-hammers');
+ await expect(page.locator('#tcgDeckRows tbody tr').last().locator('td').nth(1)).toHaveText('2');
+ await page.locator('[data-tab="mini"]').click();
+ await expect(page.locator('#statBody .statTable').first().locator('tbody tr').first().locator('td').nth(1)).toHaveText('7');
+ await page.evaluate(()=>{document.getElementById('modal').close();openAchievements();});
+ for(const name of ['TCG-Trainer','Deckmeister','Erster TCG-Sieg','TCG-Profi','Deck-Alleskönner'])await expect(page.locator('.achievement').filter({hasText:name})).toBeVisible();
+ await expect(page.locator('.achievement.complete').filter({hasText:'TCG-Profi'})).toHaveCount(1);
+ await expect(page.locator('.achievement').filter({hasText:'Deckmeister'})).toContainText('1 / 24');
+});
