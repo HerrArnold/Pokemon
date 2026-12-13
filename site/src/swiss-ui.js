@@ -62,7 +62,7 @@ window.TCGTournament = (() => {
       <label>Turniername<input name="name" maxlength="80" required></label>
       <label>Spielmodus<select name="mode"><option value="mes">Mein erstes Spiel</option><option value="catch">Pokémon Catch</option><option value="tcg">Grosses TCG · 60 Karten</option></select></label>
       <label hidden>Spielziel<select name="variant"><option value="short">4 Punkte</option><option value="long">6 Punkte</option></select></label>
-      <label class="tournamentCheck"><input name="flamingoPlays" type="checkbox"> Ich spiele als Flamingo mit</label>
+      <label>Zeitlimit<select name="timed"><option value="yes">Mit Zeit</option><option value="no">Ohne Zeit</option></select></label><label class="tournamentCheck"><input name="flamingoPlays" type="checkbox"> Ich spiele als Flamingo mit</label>
       <button class="primary">Turnier eröffnen</button></form></section>`;
   }
 
@@ -117,7 +117,7 @@ window.TCGTournament = (() => {
         ? `<button data-tournament-withdraw${t.paused?' disabled':''}>${open?'Abmelden':'Aus Turnier zurückziehen'}</button>`:'';
       const cancel=TCGAccount.admin&&t.status!=='finished'
         ? `<button data-tournament-cancel${t.paused?' disabled':''}>Turnier abbrechen</button>`:'';
-      block().innerHTML=`<section><h2>${title(t)}</h2><p>${esc(format(t))}</p>
+      block().innerHTML=`<section><h2>${title(t)}</h2><p>${esc(format(t))} · ${t.timed===false?'Ohne Zeit':'Mit Zeit'}</p>
         <p>${t.members} angemeldet${open?' · Anmeldung offen':t.status==='finished'?' · Abgeschlossen':''}</p>
         ${t.paused&&t.status==='running'?'<p>Flamingo hat alle Multiplayer-Spiele pausiert.</p>':''}
         ${open?registration(t):''}<div class="tournamentActions">${adminStart}${withdraw}${cancel}</div></section>
@@ -133,7 +133,7 @@ window.TCGTournament = (() => {
         event.preventDefault();
         const form=new FormData(create);
         update('create',{name:form.get('name'),mode:mode.value,variant:mode.value!=='catch'?'standard':variant.value,
-          flamingoPlays:form.has('flamingoPlays')});
+          flamingoPlays:form.has('flamingoPlays'),timed:form.get('timed')==='yes'});
       };
     }
     const join=block().querySelector('[data-tournament-join]');
