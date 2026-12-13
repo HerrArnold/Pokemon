@@ -436,3 +436,21 @@ test('Flamingo creates untimed Standard tournament and each launched match inher
   assert.equal(JSON.parse(db.prepare('SELECT state FROM tcg_tournament_pairings WHERE game_id=?').get(pair.game).state).timed,false);
  }
 });
+
+test('Lobby timing is propagated for Catch, MES and Mini TCG',async()=>{
+ for(const [mode,variant] of [['catch','short'],['catch','long'],['mes','standard'],['tcg','mini']]){
+  const {call}=fixture();
+  const {lobby}=await call('lobby/create','Fuchs',{mode,variant,timed:false});
+  const room={code:lobby.code};
+  assert.equal(lobby.timed,false);
+  await call('lobby/request','Otter',room);
+  const {requests}=(await call('lobby/current','Fuchs')).lobby;
+  await call('lobby/decide','Fuchs',{...room,id:requests[0].id,decision:'accept'});
+  await call('lobby/configure','Otter',{...room,mode,variant,timed:true},409);
+  for(const timed of [true,false]){
+   const v=(await call('lobby/configure','Fuchs',{...room,mode,variant,timed})).lobby;
+   assert.equal(v.timed,timed);
+   assert.equal((await call('lobby/current','Otter')).lobby.timed,timed);
+  }
+ }
+});
