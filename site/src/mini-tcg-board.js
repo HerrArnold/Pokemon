@@ -1323,13 +1323,16 @@ function bindCounterTray(d){
       const card=root.querySelector('[data-unit="'+id+'"] .miniSlotCard');if(!card)continue;
       const overlay=document.createElement('div');overlay.className='miniCounterPreview';
       const n=ids.filter(x=>x===id).length;
-      for(let i=0;i<n;i++){const marker=document.createElement('button');marker.type='button';marker.className='miniCounterToken miniPlacedCounter';marker.textContent='10';marker.setAttribute('aria-label','Schadensmarke zurücknehmen');marker.onclick=e=>{e.stopPropagation();if(!valid())return;if(moving)amount--;else allocations.splice(allocations.lastIndexOf(id),1);paint();};overlay.append(marker);}
+      for(let i=0;i<n;i++){const marker=document.createElement('button');marker.type='button';marker.className='miniCounterToken miniPlacedCounter';marker.textContent='10';marker.setAttribute('aria-label','Schadensmarke zurücknehmen');marker.setAttribute('aria-label','Vorgemerkte Schadensmarke');marker.tabIndex=-1;marker.disabled=true;overlay.append(marker);}
       card.append(overlay);
     }
     if(confirm)confirm.disabled=moving?amount===0:allocations.length!==count;
     caption.textContent=drafting?used+' von '+count+' Schadensmarken ausgewählt':'Verbleibende Schadensmarken';
+    if(undo)undo.disabled=!used;
   }
   const confirm=drafting?document.createElement('button'):null;
+  const undo=drafting?document.createElement('button'):null;
+  if(undo){undo.type='button';undo.textContent='Letzte Marke zurücknehmen';undo.onclick=()=>{if(!valid())return;if(moving)amount=Math.max(0,amount-1);else allocations.pop();paint();};}
   for(let i=0;i<count;i++){
     const token=document.createElement('button');token.type='button';token.style.touchAction='none';token.className='miniCounterToken';token.textContent='10';token.setAttribute('aria-label','Schadensmarke '+(i+1));
     token.onclick=()=>{if(moving&&valid()){amount=amount===i+1?i:i+1;paint();}};
@@ -1357,6 +1360,7 @@ function bindCounterTray(d){
     root.querySelectorAll('[data-unit] .miniCardFace[data-mini-choice]').forEach(target=>{target.onclick=()=>apply(target);});
     confirm.type='button';confirm.className='primary';confirm.textContent='Bestätigen';confirm.onclick=()=>{if(!valid()||allocations.length!==count)return;counterQueue={steps:allocations.slice()};confirm.disabled=true;continueCounterQueue(d);};tray.append(confirm);
   }
+  if(undo)tray.insertBefore(undo,confirm);
   root.querySelector('.miniMessage').after(tray);paint();
 }
 function bind(decision) {
