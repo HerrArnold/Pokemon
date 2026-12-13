@@ -297,7 +297,8 @@ test('Untimed trainer selections survive long pauses and reconnects',()=>{
      assert.equal(Mini.advance(s,now),false);
      assert.equal(s.replay.events.length,events);
      assert.equal(s.actionAt,null);
-     assert.deepEqual(Mini.publicState(s,0),before);
+     // Compare the wire representation: JSON intentionally omits undefined properties.
+     assert.deepEqual(JSON.parse(JSON.stringify(Mini.publicState(s,0))),JSON.parse(JSON.stringify(before)));
      assert.equal(Mini.play(s,1,0,now),false);
      assert.equal(Mini.play(s,0,0,now),true);
      assert.equal(s.actionAt,null);
