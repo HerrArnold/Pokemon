@@ -250,3 +250,14 @@ for(const [deck,id] of [['slowking','SCR/58'],['basic-box','MEG/104'],['ns-zoroa
   assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},'pro'),1);
  });
 }
+
+test('Basic Box gust recognizes a knockout on a Tera Pokemon moved to Active',()=>{
+ const {state,p,q,unit}=slowkingPolicyBoard();
+ p.deckId='basic-box';p.active=unit(0,'TWM/25',0,['MEE/9','MEE/9','MEE/9']);
+ p.prizes=['x','y'];p.bench=[null,null,null,null,null];
+ q.deckId='dragapult-hammers';q.active=unit(1,'ASC/160');
+ const ordinary=unit(1,'ASC/158',cards['ASC/158'].hp-10);
+ const tera=unit(1,'ASC/160',cards['ASC/160'].hp-10);
+ q.bench=[ordinary,tera,null,null,null];
+ assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'gust',options:[{target:ordinary},{target:tera}]},'pro'),1);
+});
