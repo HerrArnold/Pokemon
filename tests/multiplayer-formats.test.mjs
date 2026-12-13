@@ -269,3 +269,45 @@ test('Standard action timeout resolves all Secret Box categories and Hyper Ball 
   assert.equal(exercised,3,rule);
  }
 });
+
+test('Untimed trainer selections survive long pauses and reconnects',()=>{
+ for(const rule of ['Secret Box','Ultra Ball']){
+  const source=Object.keys(MINI_DECK_CARDS).find(id=>MINI_DECK_CARDS[id].rule===rule);
+  const basic=Object.keys(MINI_DECK_CARDS).find(id=>MINI_DECK_CARDS[id].kind==='pokemon'&&MINI_DECK_CARDS[id].stage===0);
+  const categories=['Item','Tool','Supporter','Stadium'].map(kind=>Object.keys(MINI_DECK_CARDS).find(id=>MINI_DECK_CARDS[id].kind===kind&&id!==source));
+  const energy=Object.keys(MINI_DECK_CARDS).find(id=>MINI_DECK_CARDS[id].kind==='Basic Energy');
+  let exercised=0;
+  for(let seed=1;seed<=40&&exercised<3;seed++){
+   let s=Mini.create(['dragapult-hammers','alakazam-clefairy'],100,[seed,2,3,4],'standard',false);
+   // Synthetic legal selection fixture; normal game engine and replay are used.
+   s.replay.deckLists[0]=[...Array(12).fill(source),...Array(16).fill(basic),...Array(12).fill(energy),...categories.flatMap(id=>Array(5).fill(id))];
+   Mini.coin(s,'heads',200);Mini.chooseFirst(s,s.turn,0,s.choiceAt);
+   let now=s.startAt;
+   for(let i=0;i<100;i++){
+    const v=[0,1].map(seat=>Mini.publicState(s,seat)).find(v=>v.decision);
+    if(!v)break;
+    if(v.decision.prompt==='action'){
+     const index=v.decision.options.findIndex(a=>a.kind==='play'&&a.card===source);
+     if(v.you!==0||index<0)break;
+     assert.equal(Mini.play(s,0,index,now++),true);
+     const before=Mini.publicState(s,0),events=s.replay.events.length;
+     assert.equal(before.decision.prompt,'discard');
+     now+=4*3600000;
+     s=JSON.parse(JSON.stringify(s));
+     assert.equal(Mini.advance(s,now),false);
+     assert.equal(s.replay.events.length,events);
+     assert.equal(s.actionAt,null);
+     assert.deepEqual(Mini.publicState(s,0),before);
+     assert.equal(Mini.play(s,1,0,now),false);
+     assert.equal(Mini.play(s,0,0,now),true);
+     assert.equal(s.actionAt,null);
+     assert.equal(Mini.advance(s,now+3600000),false);
+     exercised++;break;
+    }
+    const pass=v.decision.options.findIndex(a=>a.kind==='pass');
+    assert.equal(Mini.play(s,v.you,Math.max(0,pass),now++),true);
+   }
+  }
+  assert.equal(exercised,3,rule);
+ }
+});
