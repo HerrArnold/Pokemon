@@ -1,0 +1,27 @@
+name: Standard opening policy validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/standard-opening-validation.yml'
+jobs:
+  matchup:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['2-5','2-6']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare old and new opening choice on fresh paired seeds
+        run: |
+          sed -i 's/0x5eeda11/0x74ac210/g' scripts/standard-tcg-gauntlet.mjs
+          node scripts/standard-tcg-gauntlet.mjs 400 "${{ matrix.pair }}" > opening.json
+          node --input-type=module -e 'import fs from "node:fs";const d=JSON.parse(fs.readFileSync("opening.json"));for(const r of d.rows){console.log(JSON.stringify({pair:r.pair,decks:r.decks,oldWins:r.byFirst[1].wins[0],newWins:r.byFirst[0].wins[0],gamesPerPolicy:d.perPair/2}));}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opening-${{ matrix.pair }}
+          path: opening.json
