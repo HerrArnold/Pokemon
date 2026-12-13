@@ -30,7 +30,7 @@ test('Standard setup, coin, opening board and deck library',async({page})=>{
  if(await startChoice.isVisible()){await expect(page.locator('.miniCoinDeck')).toHaveText('Dein Deck: Katapuldra-ex / Hammer');await startChoice.click();}
  else console.log('Computer won coin; Stalobor chooses second.');
  await expect(page.locator('.standardTcgField')).toBeVisible({timeout:30000});
- await expect(page.locator('.matchClock')).toBeVisible();
+ await expect(page.locator('.matchClock')).toHaveCount(0);
  await expect(page.locator('[data-seat="0"][data-slot="-1"]')).toBeVisible();
  // Finish the actual opening through the same drag/drop controls as a player.
  for(let i=0;i<30;i++){
@@ -413,7 +413,7 @@ test('Mini TCG both seats transition to a fresh tiebreaker coin screen and three
  expect(errors).toEqual([]);
 });
 
-test('Local Standard timeout ends in a draw without an additional tiebreaker',async({page})=>{
+test('Local Standard remains playable without any deadline',async({page})=>{
  test.setTimeout(120000);
  const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser runtime error:',e.message);});
  await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
@@ -437,7 +437,10 @@ test('Local Standard timeout ends in a draw without an additional tiebreaker',as
  };
  await toss();
  await page.evaluate(()=>{const original=Date.now.bind(Date);Date.now=()=>original()+1801000;});
- await expect(page.getByRole('button',{name:'Neue Partie',exact:true})).toBeVisible({timeout:30000});
+ await page.waitForTimeout(1200);
+ await expect(page.locator('.standardTcgField')).toBeVisible();
+ await expect(page.locator('.miniOnlineTimers')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Neue Partie',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Entscheidungsspiel starten',exact:true})).toHaveCount(0);
  expect(errors).toEqual([]);
 });
@@ -1104,9 +1107,38 @@ test('Regular tier account sees Standard computer and multiplayer lobby options'
  await page.locator('.arenaNav [data-nav=multi]').click();
  await page.locator('#lobbyMode').selectOption('standard-tcg');
  await page.locator('#lobbyCreate').click();
- await expect.poll(()=>requests).toEqual([{mode:'tcg',variant:'standard'}]);
+ await expect.poll(()=>requests).toEqual([{mode:'tcg',variant:'standard',timed:true}]);
  await expect(page.locator('#ownMesDeck option')).toHaveCount(10);
  await expect(page.locator('#ownMesDeck option[value=dragapult-hammers]')).toHaveCount(1);
  expect(await page.evaluate(()=>TCGAccount.admin)).toBe(false);
  expect(errors).toEqual([]);
+});
+
+test('Hyper Ball shows two mandatory discard slots and commits duplicate cards separately',async({page})=>{
+ await page.route('**/api/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await page.goto('http://127.0.0.1:8765/');
+ await page.evaluate(async()=>{
+  const {renderMiniTcgOnline}=await import('/src/mini-tcg-board.js');
+  const {MINI_DECK_CARDS:cards}=await import('/src/mini-tcg-catalog.js');
+  const source=Object.keys(cards).find(id=>cards[id].rule==='Ultra Ball');
+  const energy=Object.keys(cards).find(id=>cards[id].kind==='Basic Energy');
+  const basic=Object.keys(cards).find(id=>cards[id].kind==='pokemon'&&cards[id].stage===0);
+  const hand=[energy,energy,basic];window.hyperSent=[];
+  const unit=owner=>({id:owner+1,owner,stack:[basic],energy:[],tool:null,damage:0,putOnTurn:0,evolvedTurn:0});
+  const p=owner=>({index:owner,deckId:'dragapult-hammers',active:unit(owner),bench:Array(5).fill(null),hand:owner?[]:hand,handCount:owner?0:hand.length,deckCount:40,prizeCount:6,discard:[],knownBottom:[]});
+  const now=Date.now();let revision=1;
+  const paint=()=>renderMiniTcgOnline({id:'hyper-fixture',you:0,names:['Test','Computer'],timed:false,serverNow:now,revision,sequence:revision,phase:'play',paused:false,turn:0,game:{format:'standard',turn:4,current:0,players:[p(0),p(1)],stadium:null},motion:[],startAt:now-1000,actionAt:null,endAt:null,decision:window.hyperSent.length<2?{source,prompt:'discard',context:{selectionLimit:2,selectionStep:window.hyperSent.length},view:{kind:'grid',zone:'hand',cards:hand.slice()},options:hand.map((card,index)=>({kind:'card',index,card}))}:null},async(kind,body)=>{window.hyperSent.push(hand.splice(body.index,1)[0]);revision++;paint();});
+  window.hyperEnergy=energy;paint();
+ });
+ await expect(page.locator('.miniDraftSlot')).toHaveCount(2);
+ const confirm=page.locator('[data-draft-confirm]');
+ await expect(confirm).toBeDisabled();
+ await page.locator('.miniCardPool button:visible').first().click();
+ await expect(confirm).toBeDisabled();
+ await page.locator('.miniCardPool button:visible').first().click();
+ await expect(confirm).toBeEnabled();
+ await expect(page.locator('.miniDraftSlot img')).toHaveCount(2);
+ expect(await page.evaluate(()=>window.hyperSent)).toEqual([]);
+ await confirm.click();
+ await expect.poll(()=>page.evaluate(()=>window.hyperSent)).toEqual(await page.evaluate(()=>[window.hyperEnergy,window.hyperEnergy]));
 });
