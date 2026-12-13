@@ -114,7 +114,7 @@ function onlineAllowed() {
   if (s.paused || s.spectator) return false;
   if (s.phase === 'coin') return s.you === 0 && now < s.coinDeadline;
   if (s.phase === 'startChoice') return s.you===s.turn && now>=s.choiceAt && now<s.coinDeadline;
-  return s.phase === 'play' && Boolean(s.decision) && now >= s.startAt && now < Math.min(s.actionAt, s.endAt);
+  return s.phase === 'play' && Boolean(s.decision) && now >= s.startAt && (s.timed===false||now < Math.min(s.actionAt, s.endAt));
 }
 
 function timerMarkup() {
@@ -127,6 +127,7 @@ function updateOnlineClock() {
   const s = online.snapshot, time = onlineTime(s);
   const action = root.querySelector('.actionClock'), clock = root.querySelector('.matchClock');
   if (!action || !clock) return;
+  action.closest('.miniOnlineTimers').hidden=s.timed===false&&s.phase==='play';
   const remaining = ['coin','startChoice'].includes(s.phase) ? s.coinDeadline - time : s.phase === 'finished'
     ? 0 : Math.min(s.actionAt, s.endAt) - Math.max(time, s.startAt);
   action.textContent = tableSeconds(remaining);
@@ -319,7 +320,7 @@ async function standardOpeningCoin(signal, format = 'standard') {
     };
     signal.addEventListener('abort',abort,{once:true});
     controls.forEach(b=>b.onclick=()=>finish(b.dataset.side??b.dataset.first));
-    interval=setInterval(tick,250);tick();
+    label.remove();
     if(signal.aborted)abort();
   });
   const guess=await choose('[data-side]',()=>Math.random()<.5?'heads':'tails');
@@ -396,7 +397,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
   if(first===null||signalSource.signal.aborted)return;
   match = createMiniTcgMatch(decks, { first, tiebreaker, captureMotion: true, openingHands, format, tutorialScenario: tutorial?.scenario });
   message = '';
-  if(format==='standard'&&!tutorial){standardEndAt=Date.now()+1800000;standardActionAt=Date.now()+30000;standardClock=setInterval(updateStandardClock,250);}
+
   render({ scheduleOpponent: false, showDialog: false });
   const draw = animateMiniTransfers(root, match.takeMotion(), backImage(), signalSource.signal);
   if (draw) {
@@ -831,6 +832,7 @@ function searchPlan(d) {
   const generic=(id,i)=>legal.has(i);
   if(d.prompt==='bugCatchingSet'&&d.view.kind==='peek'&&(c.selectionStep??0)===0)
     return {labels:['Pflanzen-Pokémon / Energie 1','Pflanzen-Pokémon / Energie 2'],filters:[generic,generic]};
+  if(d.prompt==='discard'&&d.view.zone==='hand'&&c.selectionLimit>1&&(c.selectionStep??0)===0)return {labels:Array.from({length:c.selectionLimit},(_,i)=>'Abwerfen '+(i+1)),filters:Array(c.selectionLimit).fill(generic),required:true};
   if(d.view.zone!=='deck'||d.view.kind==='peek')return null;
   if(rule==="Ciphermaniac's Codebreaking")return {labels:['Obere Karte','Untere Karte'].slice(0,d.view.cards.length),filters:[generic,generic],required:true};
   if(rule==='Dawn')return {labels:['Basis-Pokémon','Phase-1-Pokémon','Phase-2-Pokémon'],filters:[stage(0),stage(1),stage(2)],separate:true};
@@ -1501,7 +1503,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   const level = miniDifficulties.find(entry => entry.id === gameSettings.difficulty);
   root.innerHTML = '<header class="miniHeader"><div><h1>' + title + '</h1>' + (level && !gameSettings.practice ?
     '<small class="miniGameLevel">Computer · ' + h(level.label) + '</small>' : '') +
-    '</div>' + ((online && !online.replay || state.format==='standard'&&!gameSettings.tutorial) ? timerMarkup() : '') + '<button type="button" data-mini-leave>' +
+    '</div>' + ((online && !online.replay) ? timerMarkup() : '') + '<button type="button" data-mini-leave>' +
     (online?.replay ? 'Schliessen' : online ? (online.snapshot.spectator ? 'Zuschauen beenden' : 'Verlassen') : (state.format==='standard'?'Zurück zum grossen TCG':'Zurück zum kleinen TCG')) + '</button></header>' +
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
