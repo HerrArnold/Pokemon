@@ -733,6 +733,7 @@ for(const [id,answer] of [['rulebox',2],['energy',0],['conditions',0],['interact
     await attach('Psycho-Energie');
     await attack('Phantomsturzflug');
     for(let i=0;i<6;i++)await page.locator('.miniOpponentBench [data-slot="'+(i<5?0:1)+'"] [data-mini-choice]').click();
+    await page.locator('.miniCounterTray .primary').click();
     await prizes(4);
    }
   }
