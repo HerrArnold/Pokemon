@@ -1020,3 +1020,5 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .miniCounterPreview{position:absolute;inset:22% 3% auto;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px;z-index:5;pointer-events:none}
 .miniCounterPreview .miniPlacedCounter{width:clamp(18px,2.8vw,29px);height:auto;aspect-ratio:1;font-size:clamp(10px,1.3vw,15px);padding:0;line-height:1;pointer-events:auto;cursor:pointer;box-shadow:0 1px 4px #0009}
 .miniCounterToken:hover,.miniCounterToken:focus-visible{background:#bc363b}
+
+.miniCounterPreview,.miniCounterPreview .miniPlacedCounter{pointer-events:none}.miniCounterPreview .miniPlacedCounter:disabled{opacity:1;color:#fff;background:#a82b30}
