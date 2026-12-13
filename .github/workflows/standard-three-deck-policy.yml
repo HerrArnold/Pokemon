@@ -1,0 +1,34 @@
+name: Standard three-deck policy comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/standard-three-deck-policy.yml'
+jobs:
+  matchup:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['0-2','0-3','0-5','1-2','1-3','1-5','2-3','2-4','2-5','2-6','2-7','3-4','3-5','3-6','3-7','4-5','5-6','5-7']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare old and new policy on identical seeds and starting seats
+        run: |
+          git show 57857a1f9dd6234c1c622ca7ae4a25d63cf788c3:site/src/mini-tcg-opponent.js > site/src/mini-tcg-opponent-baseline.js
+          cp scripts/standard-tcg-gauntlet.mjs scripts/standard-tcg-gauntlet-baseline.mjs
+          sed -i 's/mini-tcg-opponent.js/mini-tcg-opponent-baseline.js/' scripts/standard-tcg-gauntlet-baseline.mjs
+          node scripts/standard-tcg-gauntlet-baseline.mjs 100 "${{ matrix.pair }}" > baseline.json
+          node scripts/standard-tcg-gauntlet.mjs 100 "${{ matrix.pair }}" > candidate.json
+          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("baseline.json")).rows[0],b=JSON.parse(fs.readFileSync("candidate.json")).rows[0];if(a.games.length!==100||b.games.length!==100||a.games.some((g,i)=>g.seed!==b.games[i].seed||g.first!==b.games[i].first))throw Error("Unpaired games");console.log(JSON.stringify({pair:a.pair,decks:a.decks,oldWins:a.wins,newWins:b.wins,oldReasons:a.reasons,newReasons:b.reasons,changedWinners:a.games.filter((g,i)=>g.winner!==b.games[i].winner).length}));'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: policy-${{ matrix.pair }}
+          path: |
+            baseline.json
+            candidate.json
