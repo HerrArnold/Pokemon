@@ -3012,6 +3012,12 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
       }
       score=Math.max(1,score);
     }
+    // Keep a mandatory next-turn draw available when a hand reset cannot refill the deck.
+    if(state.format==='standard'&&strategy!=='easy'&&decision.prompt==='action'&&option.kind==='play'&&['slowking','basic-box','ns-zoroark'].includes(p.deckId)){
+      const rule=cards[option.card]?.rule;
+      const draw=rule==='Judge'?4:rule==="Lillie's Determination"?(p.prizes.length===6?8:6):0;
+      if(draw&&p.deck.length+p.hand.length-1<=draw)score=Math.min(score,-100);
+    }
     if (strategy === 'easy' && decision.prompt === 'action' && option.kind === 'attack') score += score > 0 ? 85 : 0;
     if (score > best) {
       best = score;
