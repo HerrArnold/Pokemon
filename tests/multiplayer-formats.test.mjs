@@ -200,3 +200,30 @@ test('Standard start selection and action timeout are automatic and bounded',()=
  assert.equal(Mini.advance(s,s.actionAt),true);
  assert.equal(s.replay.events.at(-1)[2],true);
 });
+
+test('Untimed matches accept legal moves hours after opening without auto-play',()=>{
+ const c=Catch.create('long',100,[],false);Catch.coin(c,'heads',200);
+ const m=MES.create(['grass','lightning'],100,false);MES.coin(m,'heads',200);
+ for(const [engine,state] of [[Catch,c],[MES,m]]){
+  assert.equal(state.endAt,null);assert.equal(state.actionAt,null);
+  const late=state.startAt+4*3600000;
+  assert.equal(engine.advance(state,late),false);
+  assert.equal(engine.publicState(state,state.turn).timed,false);
+  if(engine===Catch)assert.equal(engine.play(state,state.turn,state.players[state.turn].hand[0].id,state.board.findIndex(Boolean),late),true);
+  else assert.equal(engine.play(state,state.turn,{kind:'end'},late),true);
+  assert.equal(state.actionAt,null);
+ }
+ for(const [variant,decks] of [['mini',['fire','solrock']],['standard',['dragapult-hammers','alakazam-clefairy']]]){
+  const state=Mini.create(decks,100,[1,2,3,4],variant,false);
+  Mini.coin(state,'heads',200);
+  if(variant==='standard')Mini.chooseFirst(state,state.turn,0,state.choiceAt);
+  const late=state.startAt+4*3600000;
+  assert.equal(state.endAt,null);assert.equal(state.actionAt,null);
+  assert.equal(Mini.advance(state,late),false);
+  const v=[0,1].map(seat=>Mini.publicState(state,seat)).find(v=>v.decision);
+  assert.equal(v.timed,false);
+  assert.equal(Mini.play(state,v.you,0,late),true);
+  assert.equal(state.actionAt,null);
+  assert.equal(Mini.advance(JSON.parse(JSON.stringify(state)),late+3600000),false);
+ }
+});
