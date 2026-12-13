@@ -400,3 +400,39 @@ test('Standard Swiss tournament: eight decks, three rounds, twelve recorded matc
   assert.equal(db.prepare("SELECT count(*) AS n FROM tcg_match_results WHERE mode='tcg' AND variant='standard'").get().n,12);
  }finally{Date.now=realNow;}
 });
+
+test('Lobby host controls untimed Standard matches; guests cannot change timing',async()=>{
+ const {call,db}=fixture();
+ const {lobby}=await call('lobby/create','Fuchs',{mode:'tcg',variant:'standard',timed:false});
+ const room={code:lobby.code};
+ assert.equal(lobby.timed,false);
+ assert.equal((await call('lobby/current','Otter')).open[0].timed,false);
+ await call('lobby/request','Otter',room);
+ const {requests}=(await call('lobby/current','Fuchs')).lobby;
+ await call('lobby/decide','Fuchs',{...room,id:requests[0].id,decision:'accept'});
+ await call('lobby/configure','Otter',{...room,mode:'tcg',variant:'standard',timed:true},409);
+ for(const timed of [true,false]){
+  const v=(await call('lobby/configure','Fuchs',{...room,mode:'tcg',variant:'standard',timed})).lobby;
+  assert.equal(v.timed,timed);
+  assert.equal((await call('lobby/current','Otter')).lobby.timed,timed);
+ }
+ await call('lobby/deck','Fuchs',{...room,deck:'dragapult-hammers'});
+ await call('lobby/deck','Otter',{...room,deck:'alakazam-clefairy'});
+ for(const name of ['Fuchs','Otter'])await call('lobby/ready',name,{...room,ready:true});
+ const {match}=await call('match/start','Fuchs',{});
+ assert.equal(match.timed,false);assert.equal(match.variant,'standard');
+ assert.equal(JSON.parse(db.prepare('SELECT state FROM tcg_matches WHERE code=?').get(room.code).state).timed,false);
+});
+test('Flamingo creates untimed Standard tournament and each launched match inherits timing',async()=>{
+ const {call,db}=fixture();
+ const {tournament}=await call('tournaments/create',admin,{...createBody,mode:'tcg',variant:'standard',timed:false},201);
+ assert.equal(tournament.timed,false);assert.equal(tournament.variant,'standard');
+ for(const [name,deck] of [['Fuchs','dragapult-hammers'],['Otter','alakazam-clefairy']])await call('tournaments/join',name,{tournament:tournament.id,deck});
+ const active=(await call('tournaments/start',admin,{tournament:tournament.id})).tournament;
+ assert.equal(active.timed,false);
+ for(const pair of active.matches){
+  const {match}=await call('tournaments/match/current?id='+pair.game,pair.first);
+  assert.equal(match.timed,false);assert.equal(match.variant,'standard');
+  assert.equal(JSON.parse(db.prepare('SELECT state FROM tcg_tournament_pairings WHERE game_id=?').get(pair.game).state).timed,false);
+ }
+});
