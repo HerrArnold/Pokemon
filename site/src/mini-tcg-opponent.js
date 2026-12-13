@@ -228,10 +228,13 @@ function standardGustValue(state,p,q,u){
     const unlock=shaymin&&kyurem&&direct>=remainingHp(board,target)?90:0;
     return prepared>=10000?10000:prepared+unlock;
   }
-  const hp=remainingHp(state,target),prizes=p.deckId==='basic-box'?boxAttackPrizes(state,target):(cardOf(target).prizeValue??1);
-  const power=guaranteedAttackDamage(state,p,{...q,active:target},p.active);
-  if(power>=hp)return 250+prizes*100+engineDenialValue(state,q,target)+(p.deckId==='basic-box'?boxPrizeRoute(state,p,q,target):prizeRouteValue(p,q,target));
-  return Math.min(power,hp)*.4+engineDenialValue(state,q,target)*.2+wellspringTrapValue(state,p,q,target);
+  // Damage and retreat-lock evaluation must see the same projected board as the gust.
+  const enemy=target===q.active?q:{...q,active:target,bench:q.bench.map(v=>v===target?q.active:v)};
+  const board={...state,players:state.players.map(v=>v.index===q.index?enemy:v)};
+  const hp=remainingHp(board,target),prizes=p.deckId==='basic-box'?boxAttackPrizes(board,target):(cardOf(target).prizeValue??1);
+  const power=guaranteedAttackDamage(board,p,enemy,p.active);
+  if(power>=hp)return 250+prizes*100+engineDenialValue(board,enemy,target)+(p.deckId==='basic-box'?boxPrizeRoute(board,p,enemy,target):prizeRouteValue(p,enemy,target));
+  return Math.min(power,hp)*.4+engineDenialValue(board,enemy,target)*.2+wellspringTrapValue(board,p,enemy,target);
 }
 function matchupAttackerValue(state,p,q,u){
   if(!u||!q.active)return 0;
