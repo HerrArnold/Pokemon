@@ -9,7 +9,7 @@ export const MATCHUP_ORDER=['dragapult-hammers','alakazam-clefairy','basic-box',
 export const MATCHUP_START=Object.freeze({
  'dragapult-hammers': 'FSSFFSFS', // item lock versus Poffin/ball engines; evolution race versus other decks
  'alakazam-clefairy': 'FFFFFFFF', // early evolution and draw engine
- 'basic-box':        'SSSSSSSS', // turn-one supporter and Ogerpon acceleration; deny evolution decks first turn only if useful
+ 'basic-box':        'SSSSSFFS', // paired gauntlet favors first vs Zoroark and Hydrapple; other preferences retained
  'slowking':         'FFFFSFFF', // stage-one evolution before pressure; setup versus slower metal engine
  'mega-excadrill':   'SFFFFSFF', // Family Call going second, otherwise earlier Metang
  'ns-zoroark':      'FFSFFFFF', // early Trade, item lock versus basic box
