@@ -1,0 +1,36 @@
+name: Standard Basic Box gust comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/standard-box-gust-comparison.yml'
+jobs:
+  matchup:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['0-2','1-2','2-3','2-4','2-5','2-6','2-7']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare isolated Basic Box policy
+        run: |
+          git show 54276368441a31e1978440d1fbf9dc940994e57a:site/src/mini-tcg-opponent.js > site/src/mini-tcg-opponent-baseline.js
+          cp scripts/standard-tcg-gauntlet.mjs scripts/standard-tcg-gauntlet-baseline.mjs
+          sed -i 's/mini-tcg-opponent.js/mini-tcg-opponent-baseline.js/' scripts/standard-tcg-gauntlet-baseline.mjs
+          node scripts/standard-tcg-gauntlet-baseline.mjs 200 "${{ matrix.pair }}" > baseline.json
+          sed -i "/import { chooseMiniTcgAction }/a import { chooseMiniTcgAction as baseline } from '../site/src/mini-tcg-opponent-baseline.js';" scripts/standard-tcg-gauntlet.mjs
+          sed -i "s/chooseMiniTcgAction(m.state,d,'pro')/(m.state.players[d.player].deckId==='basic-box'?chooseMiniTcgAction:baseline)(m.state,d,'pro')/" scripts/standard-tcg-gauntlet.mjs
+          node scripts/standard-tcg-gauntlet.mjs 200 "${{ matrix.pair }}" > candidate.json
+          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("baseline.json")).rows[0],b=JSON.parse(fs.readFileSync("candidate.json")).rows[0];if(a.games.length!==200||b.games.length!==200||a.games.some((g,i)=>g.seed!==b.games[i].seed||g.first!==b.games[i].first))throw Error("Unpaired games");console.log(JSON.stringify({pair:a.pair,decks:a.decks,oldWins:a.wins,newWins:b.wins,oldReasons:a.reasons,newReasons:b.reasons}));'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: box-gust-${{ matrix.pair }}
+          path: |
+            baseline.json
+            candidate.json
