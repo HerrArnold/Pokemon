@@ -238,3 +238,15 @@ test('Slowking chooses boosted Metallic Hammer without Metal energy',()=>{
  const options=[{kind:'pass'},{kind:'confirm'}];
  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'metalHammer',options},'pro'),1);
 });
+
+for(const [deck,id] of [['slowking','SCR/58'],['basic-box','MEG/104'],['ns-zoroark','JTG/98']]){
+ test(deck+' avoids a hand reset that consumes the entire remaining deck',()=>{
+  const {state,p,q,unit}=slowkingPolicyBoard();
+  p.deckId=deck;p.active=unit(0,id);p.prizes=['x','y'];p.bench=[null,null,null,null,null];
+  q.hand=Array(8).fill('MEE/13');
+  const trainer=Object.keys(cards).find(id=>cards[id].rule==='Judge');
+  p.hand=[trainer,'MEE/13'];p.deck=Array(3).fill('MEE/13');
+  const options=[{kind:'play',card:trainer},{kind:'end'}];
+  assert.equal(chooseMiniTcgAction(state,{player:0,prompt:'action',options},'pro'),1);
+ });
+}
