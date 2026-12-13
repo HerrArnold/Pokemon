@@ -1549,7 +1549,10 @@ function slowkingCopyScore(state,p,q,id,index){
     }
     return best;
   }
-  if(id==='DRI/78'&&index===1)return Math.max(0,...bench.filter(u=>cardOf(u).ruleBox&&(cardOf(u).prizeValue??1)>=2).map(u=>score(u,210)))-reloadPenalty;
+  if(id==='DRI/78'&&index===1){
+    const value=Math.max(0,...bench.filter(u=>cardOf(u).ruleBox&&(cardOf(u).prizeValue??1)>=2).map(u=>score(u,210)));
+    return value>=10000?value:value-reloadPenalty;
+  }
   if(id==='PBL/41'){
     const d=damageAmount(state,a,t,100),base=scoreDamage(t,d),gained=prizes(t,d);
     return Math.max(gained>=p.prizes.length?10000+base:base,...counterTargets.map(u=>{
