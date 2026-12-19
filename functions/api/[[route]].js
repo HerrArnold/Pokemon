@@ -1,3 +1,4 @@
+import {archivedCatchCounts} from '../../lib/catch-archive.js';
 import * as Online from '../../lib/catch-online.js';
 import * as MES from '../../lib/mes-online.js';
 import * as Mini from '../../lib/mini-tcg-online.js';
@@ -84,6 +85,11 @@ else if(s.phase==='finished'){const exists=await db.prepare('SELECT 1 AS ok FROM
 
 return response({match:{...engine.publicState(s,row.spectator?0:you,!!row.spectator),spectator:!!row.spectator,revision:match.revision,names:[row.host_name,row.guest_name],serverNow:now,paused:clock.paused}});
 }
+if(route==='results/catches'&&method==='GET'){
+ const expected=r.headers.get('X-Party-Account');
+ if(expected&&expected!==p.username)return response({error:'Konto gewechselt. Bitte erneut anmelden.'},401);
+ return response(await archivedCatchCounts(env.TCG_DB,p.key));
+}
 if(route==='results/mine'&&method==='GET'){const db=env.TCG_DB;const rows=(await db.prepare('SELECT CASE WHEN player0_key=? THEN player1_key ELSE player0_key END AS opponent_key, CASE WHEN player0_key=? THEN player1_name ELSE player0_name END AS opponent, mode, COUNT(*) AS games, SUM(CASE WHEN (player0_key=? AND winner=0) OR (player1_key=? AND winner=1) THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN (player0_key=? AND winner=1) OR (player1_key=? AND winner=0) THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN winner IS NULL THEN 1 ELSE 0 END) AS draws FROM tcg_match_results WHERE player0_key=? OR player1_key=? GROUP BY opponent_key, opponent, mode ORDER BY games DESC, opponent').bind(p.key,p.key,p.key,p.key,p.key,p.key,p.key,p.key).all()).results||[];const variants=(await db.prepare('SELECT CASE WHEN player0_key=? THEN player1_name ELSE player0_name END AS opponent, variant, COUNT(*) AS games, SUM(CASE WHEN (player0_key=? AND winner=0) OR (player1_key=? AND winner=1) THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN (player0_key=? AND winner=1) OR (player1_key=? AND winner=0) THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN winner IS NULL THEN 1 ELSE 0 END) AS draws FROM tcg_match_results WHERE mode=\'tcg\' AND (player0_key=? OR player1_key=?) GROUP BY opponent,variant').bind(p.key,p.key,p.key,p.key,p.key,p.key,p.key).all()).results||[];return response({opponents:rows.map(({opponent_key,...x})=>x),tcgVariants:variants});}
 if(route==='results/backgrounds'&&method==='GET'){
 const rows=(await env.TCG_DB.prepare(`SELECT mode,variant,deck,COUNT(*) AS wins FROM (
@@ -114,3 +120,4 @@ const changed=await env.TCG_DB.prepare('UPDATE tcg_profiles SET payload=?,revisi
 if(route==='profile'&&method==='GET')return response(await load(env,p));if(route==='profile'&&method==='PUT'){const raw=await r.text();if(raw.length>250000)return response({error:'Zu viele Daten.'},413);const b=JSON.parse(raw);if(b.username!==p.username)return response({error:"Konto gewechselt. Bitte erneut anmelden."},409);if(!Number.isSafeInteger(b.revision)||b.revision<0||!b.values||Array.isArray(b.values)||typeof b.values!=='object')return response({error:'Ungültige Daten.'},400);for(const [k,v] of Object.entries(b.values)){if(typeof v!=='string'||!(k==='tcg-v21-profiles'||k==='tcg-access:v21:'+p.username||k.startsWith('mesWarn:v21:'+p.username+':')))return response({error:'Ungültige Profildaten.'},400);if(k==='tcg-v21-profiles'){const obj=JSON.parse(v);if(!obj||Array.isArray(obj)||Object.keys(obj).some(x=>x!==p.username))return response({error:'Fremdes Konto.'},403);}}
 const result=await env.TCG_DB.prepare('INSERT INTO tcg_profiles (account_key, revision, payload) SELECT ?, 1, ? WHERE ? = 0 OR EXISTS (SELECT 1 FROM tcg_profiles WHERE account_key = ?) ON CONFLICT(account_key) DO UPDATE SET revision=tcg_profiles.revision+1,payload=excluded.payload,updated_at=CURRENT_TIMESTAMP WHERE tcg_profiles.revision=?').bind(p.key,JSON.stringify(b.values),b.revision,p.key,b.revision).run();if(result.meta.changes!==1)return response({error:'Konto wurde auf einem anderen Gerät geändert. Bitte erneut anmelden.'},409);return response({revision:b.revision+1});}return response({error:'Nicht gefunden.'},404);}catch(e){const diagnostic=stage.startsWith('Lernsafari')?' / '+(env.LERNSAFARI_SERVICE?'Service Binding':'HTTPS')+(e.safeDiagnostic?' / '+e.safeDiagnostic:''):'';console.warn('TCG request failed at '+stage+diagnostic);return response({error:'Server momentan nicht erreichbar ('+stage+diagnostic+').'},503);}}
 // Deployment retry: login diagnostics.
+
